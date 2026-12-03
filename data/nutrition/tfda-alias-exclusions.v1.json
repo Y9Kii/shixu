@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "tfda:D0100101",
+      "alias": "羅漢果",
+      "officialAliases": "鳳果,都捻子,倒稔子,羅漢果,莽吉柿,果中之后",
+      "sourceUrl": "https://data.fda.gov.tw/data/opendata/export/20/json",
+      "snapshotSha256": "f85d7aaaca361fb0d3188e7d38918ac72030634145f9246a3472bbb2c58b1366",
+      "reason": "官方山竹俗名字段含羅漢果，但该词存在另一食物身份的歧义，不能据此无歧义自动采用山竹。保留官方证据原文，仅排除自动别名。"
+    },
+    {
+      "id": "tfda:E1900101",
+      "alias": "生姜",
+      "officialAliases": "薑仔,生薑,生姜,羌,蘘荷,茗荷,甘露子,紫薑",
+      "sourceUrl": "https://data.fda.gov.tw/data/opendata/export/20/json",
+      "snapshotSha256": "f85d7aaaca361fb0d3188e7d38918ac72030634145f9246a3472bbb2c58b1366",
+      "reason": "与既有 srlegacy:11216 的标准名生姜冲突；保持原有稳定身份，避免将该通称新增映射到特定嫩薑样品。"
+    },
+    {
+      "id": "tfda:E1900103",
+      "alias": "生姜",
+      "officialAliases": "薑仔,生薑,生姜,羌,蘘荷,茗荷,甘露子,紫薑",
+      "sourceUrl": "https://data.fda.gov.tw/data/opendata/export/20/json",
+      "snapshotSha256": "f85d7aaaca361fb0d3188e7d38918ac72030634145f9246a3472bbb2c58b1366",
+      "reason": "与既有 srlegacy:11216 的标准名生姜冲突；保持原有稳定身份，避免将该通称新增映射到特定老薑样品。"
+    },
+    {
+      "id": "tfda:D4410101",
+      "alias": "無花果",
+      "officialAliases": "無花果",
+      "sourceUrl": "https://data.fda.gov.tw/data/opendata/export/20/json",
+      "snapshotSha256": "f85d7aaaca361fb0d3188e7d38918ac72030634145f9246a3472bbb2c58b1366",
+      "reason": "与 tfda:D4400101 的鲜無花果标准名冲突；干制记录不采用未明确干制状态的通称，避免混淆鲜果与干果。"
+    }
+  ]
+}

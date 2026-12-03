@@ -1,0 +1,217 @@
+html:has(> body.overlay-open),
+body.overlay-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.overlay-layer {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+}
+
+.overlay-layer:has(> .overlay-dialog) {
+  padding: 1.25rem;
+}
+
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: #18231c66;
+  touch-action: none;
+}
+
+.overlay-surface {
+  position: relative;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+
+.overlay-surface > header > h2 {
+  min-width: 0;
+  margin: 0;
+}
+
+.overlay-surface > header > button,
+.overlay-dialog .form-actions > button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.overlay-sheet {
+  align-self: end;
+  width: min(100%, 36rem);
+  max-height: min(82dvh, 42rem);
+  padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  border-radius: 1rem 1rem 0 0;
+}
+
+.overlay-sheet > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.overlay-sheet > header > h2 {
+  font-size: 1.125rem;
+}
+
+.overlay-dialog {
+  width: min(100%, 28rem);
+  max-height: 100%;
+  padding: 1.5rem;
+  border-radius: 0.8rem;
+  box-shadow: 0 1.5rem 4rem #1424191a;
+}
+
+.overlay-dialog > header > h2 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.overlay-dialog > p {
+  margin-top: 0.9rem;
+  color: var(--c-muted);
+  font-size: 0.85rem;
+  line-height: 1.9;
+}
+
+.overlay-dialog .form-actions {
+  align-items: stretch;
+}
+
+.date-trigger,
+.date-picker button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.date-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  text-align: start;
+}
+
+.date-trigger > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.date-trigger > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--c-muted);
+}
+
+.date-trigger[aria-invalid="true"] {
+  border-color: var(--c-error);
+  background: var(--c-error-soft);
+}
+
+.overlay-sheet:has(> .date-picker) {
+  /* Seven 44px days plus the sheet borders fit even at a width of 320px. */
+  padding-inline: clamp(5px, (100% - 310px) / 2, 1.25rem);
+}
+
+.date-picker,
+.date-calendar {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.date-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.date-quick > button,
+.date-picker .date-expand {
+  background: var(--c-soft);
+}
+
+.date-picker .date-expand,
+.date-picker .date-today {
+  color: var(--c-accent);
+}
+
+.date-month {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.date-month > h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.date-month > button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.date-grid [role="row"] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.date-weekdays {
+  text-align: center;
+  color: var(--c-muted);
+  font-size: 0.85rem;
+}
+
+.date-grid button {
+  width: 100%;
+  padding: 0;
+  border-color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-grid button[data-outside-month] {
+  color: var(--c-muted);
+}
+
+.date-grid button[aria-current="date"] {
+  border-color: var(--c-accent);
+}
+
+.date-grid button:focus-visible {
+  outline-offset: -3px;
+}
+
+.date-quick > button[aria-pressed="true"],
+.date-grid [aria-selected="true"] > button {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+.date-grid [aria-selected="true"] > button:focus-visible {
+  outline-color: var(--c-on-accent);
+}

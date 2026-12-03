@@ -1,0 +1,15 @@
+.nutrition-amounts { min-width: 0; padding-block: 14px; border-top: 1px solid var(--c-line); }
+.nutrition-amounts-heading { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--c-muted); font-size: .8rem; }
+.nutrition-amounts-status { display: flex; flex-wrap: wrap; gap: 8px; }
+.nutrition-amounts-gap { margin: 6px 0 0; color: var(--c-muted); font-size: .8rem; }
+.nutrition-amounts-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.nutrition-amounts-list dt { font-size: .75rem; color: var(--c-muted); margin-bottom: 6px; }
+.nutrition-amounts-list dd { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: .9rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nutrition-amounts-list strong { font-weight: 600; }
+.nutrition-amounts-list small { color: var(--c-muted); font-size: .7rem; }
+.nutrition-amount-energy strong { color: var(--c-accent); }
+@media (max-width: 480px) {
+  .nutrition-amounts-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+  .nutrition-amount-energy { grid-column: 1 / -1; }
+  .nutrition-amount-energy strong { font-size: 1.2rem; }
+}

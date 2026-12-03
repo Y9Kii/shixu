@@ -1,0 +1,47 @@
+/* High-frequency recording shares compact grouping, not one compulsory field shape. */
+.nutrition-editor-journal { max-width:780px; margin-inline:auto; min-width:0; container-type:inline-size; }
+.nutrition-editor-journal :is(.recording-flow-header,.page-heading) { margin-block:8px var(--sx-density-section,16px); }
+.nutrition-editor-journal :is(.recording-flow-header h1,.page-heading h1) { font:400 1.65rem/1.4 var(--sx-font-display); }
+.nutrition-editor-journal > form > fieldset { padding:0; margin:0; border:0; min-width:0; }
+.app-frame .nutrition-editor-journal :is(.package-food-editor,.recipe-editor,.meal-basics,.item-annotation) { background:none; border:0; border-radius:0; padding:0; margin-block:var(--sx-density-section,16px); }
+.nutrition-editor-journal :is(.food-draft-list,.recipe-ingredients) { display:grid; gap:var(--sx-density-section,16px); }
+.nutrition-editor-journal :is(.recipe-ingredient,.food-draft-row) { border:0; border-top:1px solid var(--c-line); border-radius:0; padding:12px 0; background:none; }
+.nutrition-editor-journal :is(.food-row-fields,.form-grid) { gap:var(--sx-density-group,8px); }
+.nutrition-editor-journal .food-row-fields { grid-template-columns:minmax(0,1fr) minmax(76px,5rem) minmax(76px,5rem); }
+.nutrition-editor-journal.food-editor .food-row-fields .field > span { font-size:.875rem; }
+.nutrition-editor-journal .recipe-editor:not(.cookbook-review) > :is(.nutrition-amounts,.recipe-portion) { margin-block:var(--sx-density-section,16px); }
+.nutrition-editor-journal :is(.ingredient-reference-note,.nutrition-amounts-gap) { border:0; border-left:2px solid var(--sx-warning); border-radius:0; background:none; padding:0 0 0 10px; }
+.app-frame .nutrition-editor-journal .nutrition-amounts { padding:12px 0; background:none; border:0; border-radius:0; }
+.app-frame .nutrition-editor-journal .form-actions { position:static; padding-block:12px; margin-top:8px; gap:12px; }
+.nutrition-editor-journal :is(input,.select-trigger,button,summary) { min-height:44px; }
+.nutrition-editor-journal :is(button,.select-trigger) { min-width:44px; }
+.nutrition-editor-journal .package-nutrients { gap:var(--sx-density-group,8px); margin-top:12px; }
+.nutrition-editor-journal .package-input-unit { grid-template-columns:minmax(0,1fr) minmax(72px,4.5rem); }
+.nutrition-editor-journal .package-fixed-unit { grid-template-columns:minmax(0,1fr) minmax(36px,2.25rem); }
+.nutrition-editor-journal .package-input-unit .select-trigger { font-size:.875rem; }
+.nutrition-editor-journal .package-amount { grid-template-columns:minmax(0,1fr) minmax(90px,6rem); }
+.nutrition-editor-journal .package-heading .eyebrow { color:var(--c-muted); }
+.nutrition-editor-journal .package-preview { border-top:1px solid var(--c-line); padding-top:12px; }
+.nutrition-editor-journal .package-preview strong { font-weight:500; }
+.nutrition-editor-journal :is(.nutrient-row,.item-annotation,.source-history) { min-width:0; }
+.nutrition-editor-journal :is(.source-history a,code) { overflow-wrap:anywhere; }
+
+.nutrition-editor-journal .nutrition-amounts-list strong { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; }
+.nutrition-editor-journal :is(.nutrition-point-value,.nutrition-point-unit) { white-space:nowrap; }
+
+.nutrition-editor-journal :is(.nutrition-point-value,.core-interval > strong) { min-width:0; max-width:100%; overflow-x:auto; white-space:nowrap; overflow-wrap:normal; }
+@container (max-width:18rem) {
+ .app-frame .nutrition-editor-journal .form-actions { display:grid; grid-template-columns:minmax(0,1fr); }
+ .nutrition-editor-journal :is(.food-row-fields,.package-nutrients,.package-amount) { grid-template-columns:minmax(0,1fr); }
+ .nutrition-editor-journal .food-row-fields > .field { grid-column:auto; }
+ .nutrition-editor-journal .package-add-nutrient { grid-template-columns:minmax(0,1fr); }
+ .nutrition-editor-journal .recipe-editor .nutrition-amounts-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .nutrition-editor-journal .recipe-portion { grid-template-columns:minmax(0,1fr); }
+ .nutrition-editor-journal.food-editor .recipe-editor .compact-food-row .food-row-fields { grid-template-columns:minmax(0,1fr); }
+ .nutrition-editor-journal.food-editor .recipe-editor .compact-food-row .food-row-fields > .field { grid-column:auto; }
+}
+
+/* Keep explanatory text below the amount, including legacy recipe energy rows. */
+.nutrition-editor-journal .nutrition-amounts-list dd,
+.nutrition-editor-journal .recipe-editor > .nutrition-amounts .nutrition-amount-energy dd { flex-direction:column; align-items:stretch; }
+.nutrition-editor-journal .nutrition-overflow-hint { display:block; width:100%; max-width:100%; }

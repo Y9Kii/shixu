@@ -1,0 +1,27 @@
+.package-food-editor { min-width:0; margin:12px 0; padding:20px; border:1px solid var(--c-line); border-radius:16px; background:var(--c-surface); }
+.package-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.package-food-editor .field { min-width:0; margin-bottom:0; }
+.package-food-editor input, .package-food-editor .select-trigger { width:100%; min-width:0; min-height:44px; }
+.package-basis { margin-top:14px; }
+.package-nutrients { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; }
+.package-food-editor .package-input-unit { display:grid; grid-template-columns:minmax(0,1fr) 72px; border:1px solid var(--c-line); border-radius:10px; overflow:hidden; }
+.package-food-editor .package-input-unit input { border:0; border-radius:0; padding-inline:10px; }
+.package-food-editor .package-input-unit .select-trigger { border:0; border-left:1px solid var(--c-line); border-radius:0; padding-inline:8px; font-size:.75rem; }
+.package-food-editor .package-fixed-unit { grid-template-columns:minmax(0,1fr) 36px; }
+.package-unit { display:flex; align-items:center; justify-content:center; color:var(--c-muted); font-size:.8rem; }
+.package-energy { grid-column:1/-1; }
+.package-add-nutrient { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-block:12px; }
+.package-food-editor .field>label,.package-food-editor .field>span { font-size:.8rem; }
+.package-intake { margin-top:18px; padding-top:16px; border-top:1px solid var(--c-line); }
+.package-section-label { display:block; font-size:.85rem; font-weight:600; margin-bottom:10px; }
+.package-amount { display:grid; grid-template-columns:minmax(0,1fr) 90px; gap:10px; margin-top:10px; }
+.package-presets { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.package-presets button { min-height:44px; padding:8px 14px; }
+.package-presets span { font-size:.75rem; color:var(--c-muted); }
+.package-preview { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:16px; padding:12px 0 0; color:var(--c-accent); }
+.package-preview>span { font-size:.8rem; }
+.package-extra { border-top:1px solid var(--c-line); margin-top:12px; }
+.package-extra>summary { min-height:44px; display:flex; align-items:center; font-size:.8rem; color:var(--c-muted); cursor:pointer; }
+.package-food-editor button:active { transform:translateY(1px); }
+@media(max-width:400px) { .package-food-editor { padding:14px; } .package-nutrients { gap:10px; } }
+@media(max-width:340px) { .package-nutrients { grid-template-columns:minmax(0,1fr); } }

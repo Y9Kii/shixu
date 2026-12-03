@@ -1,0 +1,56 @@
+@import "../design-system/foundations.css";
+
+:root {
+  font-family:
+    "Geist Variable", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --font-number: "Geist Variable", system-ui, sans-serif;
+  background: #fafbf9;
+  color-scheme: light;
+}
+.app-frame {
+  --c-page: #fff;
+  --c-surface: #fff;
+  --c-soft: #f4f7f2;
+  --c-ink: #252e27;
+  --c-muted: #647067;
+  --c-faint: #748078;
+  --c-line: #e4e9e2;
+  --c-accent: #246a40;
+  --c-on-accent: #fff;
+  --c-error: #a33c30;
+  --c-error-soft: #fcf0eb;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  .app-frame[data-theme="auto"] {
+    --c-page: #1b211e;
+    --c-surface: #222a25;
+    --c-soft: #29332c;
+    --c-ink: #e8eee9;
+    --c-muted: #bac6bd;
+    --c-faint: #a0afa5;
+    --c-line: #3b483f;
+    --c-accent: #b2d8bf;
+    --c-on-accent: #213b2a;
+    --c-error: #f0ada0;
+    --c-error-soft: #392a25;
+    color-scheme: dark;
+  }
+}
+.app-frame[data-theme="dark"] {
+  --c-page: #1b211e;
+  --c-surface: #222a25;
+  --c-soft: #29332c;
+  --c-ink: #e8eee9;
+  --c-muted: #bac6bd;
+  --c-faint: #a0afa5;
+  --c-line: #3b483f;
+  --c-accent: #b2d8bf;
+  --c-on-accent: #213b2a;
+  --c-error: #f0ada0;
+  --c-error-soft: #392a25;
+  color-scheme: dark;
+}

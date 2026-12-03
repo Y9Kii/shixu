@@ -1,0 +1,42 @@
+import { Apple, ArrowLeft, ChevronRight, CookingPot, Package } from "lucide-react";
+import type { JSX } from "react";
+import type { UserRecordingMode } from "./recordingMode";
+import "./mealRecording.css";
+
+export interface RecordingModePickerProps {
+  busy: boolean;
+  onSelect: (mode: UserRecordingMode) => void;
+  onCancel: () => void;
+}
+
+const choices = [
+  { mode: "food", title: "食物与份量", description: "知道食物和数量", icon: Apple },
+  { mode: "dish", title: "整道菜", description: "按菜名估算，或按称重食物计算", icon: CookingPot },
+  { mode: "package", title: "包装食品", description: "照包装营养表填写", icon: Package },
+] as const;
+
+export function RecordingModePicker({ busy, onSelect, onCancel }: RecordingModePickerProps): JSX.Element {
+  return (
+    <section className="editor-view recording-mode-picker">
+      <button type="button" className="text-button back-button recording-back" disabled={busy} onClick={onCancel}>
+        <ArrowLeft size={18} aria-hidden="true" />
+        返回饮食
+      </button>
+      <header className="page-heading recording-picker-heading">
+        <h1>这餐怎么记？</h1>
+      </header>
+      <div className="recording-mode-choices">
+        {choices.map(({ mode, title, description, icon: Icon }) => (
+          <button key={mode} type="button" className="recording-mode-choice" disabled={busy} onClick={() => onSelect(mode)}>
+            <span className="recording-mode-icon" aria-hidden="true"><Icon size={20} /></span>
+            <span className="recording-mode-copy">
+              <span className="recording-mode-title">{title}</span>
+              <span className="recording-mode-description">{description}</span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

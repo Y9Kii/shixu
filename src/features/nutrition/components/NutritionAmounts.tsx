@@ -1,0 +1,59 @@
+import type { FoodItem } from '../domain/food';
+import type { Ref } from 'react';
+import { newFoodItem } from '../domain/food';
+import type { Nutrients } from '../domain/types';
+import { calculateFoodItem } from '../domain/foodCalculation';
+import { buildItem, itemDraft, type ItemDraft } from './foodEditorDraft';
+import { numberText } from './DailySummary';
+import './nutritionAmounts.css';
+import { useChineseNutrition, nutritionUnit, useNumberOverflow } from './NutritionPresentation';
+
+/** Read-only preview: invalid ingredients remain unknown, while valid siblings still count.
+ * These temporary items never replace the draft or enter the save path. */
+export function previewDraftItem(row: ItemDraft, index: number): { item: FoodItem; needsReview: boolean } {
+  try {
+    const item = buildItem(row, index);
+    calculateFoodItem(item);
+    return { item, needsReview: false };
+  } catch {
+    if (row.recipeDraft) {
+      const children = row.recipeDraft.ingredients.map(previewDraftItem);
+      try {
+        const item = buildItem({ ...row, recipeDraft: { ...row.recipeDraft, ingredients: children.map(child => itemDraft(child.item)) } }, index);
+        calculateFoodItem(item);
+        return { item, needsReview: true };
+      } catch { /* Invalid parent share or annotation cannot safely be used. */ }
+    }
+    return { item: { ...newFoodItem(row.name.trim() || '待核对食物'), id: row.item.id }, needsReview: true };
+  }
+}
+
+
+function NutritionPoint({value,unit}:{value:number;unit:string}) {
+  const text = numberText(value);
+  const { numberRef, overflowing } = useNumberOverflow(text);
+  return <><strong><span ref={numberRef} className="nutrition-point-value" tabIndex={overflowing ? 0 : undefined}>{text}</span>{" "}<span className="nutrition-point-unit">{nutritionUnit(unit,true)}</span></strong>{overflowing && <small className="nutrition-overflow-hint">数值较长，可左右滑动核对</small>}</>;
+}
+
+const fields = [['energy', '能量', 'kcal'], ['protein', '蛋白质', 'g'], ['fat', '脂肪', 'g'], ['carbs', '碳水', 'g'], ['fiber', '纤维', 'g']] as const;
+export function NutritionAmounts({ nutrients, title, needsReview = false, energyTestId, missingEnergyItems = 0, summaryRef }: {
+  nutrients?: Nutrients;
+  title: string;
+  needsReview?: boolean;
+  energyTestId?: string;
+  missingEnergyItems?: number;
+  summaryRef?: Ref<HTMLElement>;
+}) {
+  const estimated = fields.some(([key]) => nutrients?.[key]?.value != null && nutrients[key].source === 'estimate');
+  const chinese=useChineseNutrition();
+  return <section className="nutrition-amounts" aria-label={title} ref={summaryRef} tabIndex={summaryRef ? -1 : undefined}>
+    <div className="nutrition-amounts-heading"><span>{title}</span><span className="nutrition-amounts-status">{needsReview && <span>待核对</span>}{estimated && <span>含估算</span>}</span></div>
+    {missingEnergyItems > 0 && <p className="nutrition-amounts-gap" role="status">{missingEnergyItems} 项未计入热量</p>}
+    <dl className="nutrition-amounts-list">{fields.map(([key, label, unit]) => {
+      const fact = nutrients?.[key];
+      return <div key={key} className={key === 'energy' ? 'nutrition-amount-energy' : undefined}>
+        <dt>{label}</dt><dd data-testid={key === 'energy' ? energyTestId : undefined}>{chinese && fact?.value != null ? <NutritionPoint value={fact.value} unit={unit}/> : <strong>{fact?.value == null ? key === 'energy' ? '热量待补充' : '待补' : `${numberText(fact.value)} ${unit}`}</strong>}{fact?.value != null && fact.coverage === 'partial' && <small>已知部分</small>}</dd>
+      </div>;
+    })}</dl>
+  </section>;
+}

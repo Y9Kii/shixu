@@ -1,0 +1,87 @@
+/* Experiments only. No selector applies outside the independent preview entry. */
+.sx-concept-tools { padding: 16px max(20px, calc((100vw - 1400px) / 2)); background: var(--sx-palette-oat); color: var(--sx-palette-ink); font-size: 13px; line-height: 1.6; }
+.sx-concept-tools nav { display: flex; gap: 8px 20px; flex-wrap: wrap; }
+.sx-concept-tools a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+.sx-concept-tools > p:last-child { max-width: 70ch; color: var(--sx-palette-sage); }
+.sx-concept-shell .app-frame:not(:has(.cookbook-dish)) {
+  --c-page: var(--sx-background); --c-surface: var(--sx-surface); --c-soft: var(--sx-soft);
+  --c-ink: var(--sx-text-primary); --c-muted: var(--sx-text-secondary); --c-line: var(--sx-border-subtle);
+  --c-accent: var(--sx-brand-primary); --c-on-accent: var(--sx-on-brand);
+}
+.sx-concept-shell .app-frame { background: var(--c-page); }
+.sx-concept-shell .workspace-footer { border-top: 0; }
+.sx-concept-shell .workspace { container-type: inline-size; container-name: sx-workspace; }
+.sx-concept-shell .mobile-brand { min-height: 44px; min-width: 44px; padding-block: 7px; margin-block: -7px; }
+.sx-concept-shell .feature-row > span:last-child { color: var(--c-muted); }
+.sx-concept-shell .topbar, .sx-concept-shell .sidebar { border-color: var(--c-line); }
+.sx-concept-shell .page-heading h1 { font-family: var(--sx-font-display); font-weight: 400; }
+.sx-concept-shell .daily-overview { border: 0; border-radius: 0; background: none; padding: 0; }
+.sx-concept-shell .daily-overview-intake { padding: 0; }
+.sx-concept-shell .daily-overview-energy { font-family: var(--sx-font-display); font-size: clamp(3.25rem, 14vw, 4.75rem); font-weight: 400; line-height: 1.2; }
+.sx-concept-shell .daily-overview-energy-line { align-items: baseline; gap: 4px 8px; }
+.sx-concept-shell .daily-overview[data-coverage="partial"] .daily-overview-energy { font-size: 2.35rem; }
+.sx-concept-shell .daily-overview[data-coverage="partial"] .daily-overview-energy-line > small { order: -1; width: 100%; color: var(--sx-warning); border-left: 2px solid currentColor; padding-left: 8px; }
+.sx-concept-shell .daily-overview-nutrients { border: 0; gap: 16px 20px; margin-top: 16px; }
+.sx-concept-shell .daily-overview-nutrients strong { font-size: 1.2rem; font-weight: 500; }
+.sx-concept-shell .daily-overview-note { font-size: .8rem; line-height: 1.6; }
+.sx-concept-shell .meal-entry { border-bottom: 0; padding-block: 12px; }
+.sx-concept-shell .meal-entry strong { font-weight: 500; }
+.sx-concept-shell .section-heading { border-bottom: 1px solid var(--c-line); padding-bottom: 12px; margin-bottom: 4px; }
+.sx-concept-shell .section-heading h2 { font-family: var(--sx-font-display); font-weight: 400; font-size: 1.5rem; }
+.sx-concept-a .diet-heading { display: flex; align-items: start; flex-direction: column; gap: 16px; margin-bottom: 28px; }
+.sx-concept-a .diet-heading .date-control { order: -1; }
+.sx-concept-a .diet-heading h1 { font-size: 2.5rem; }
+.sx-concept-a .diet-home { gap: 28px; }
+.sx-concept-a .daily-overview-motif { display: none; }
+.sx-concept-a .daily-overview-nutrients { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sx-concept-a .record-button { justify-self: start; min-width: min(100%, 12rem); }
+.sx-concept-a .training-intro { text-align: left; padding: 48px 0 36px; max-width: 38rem; }
+.sx-concept-a .training-intro .empty-icon { margin: 0 0 24px; width: 44px; height: 44px; background: none; color: var(--c-accent); }
+.sx-concept-a .training-intro h2 { font-family: var(--sx-font-display); font-size: clamp(28px, 7vw, 40px); font-weight: 400; line-height: 1.4; }
+.sx-concept-a .training-intro p { margin-top: 24px; line-height: 1.8; }
+.sx-concept-a .feature-row { max-width: 38rem; border-color: var(--c-line); background: none; border-radius: 0; padding-inline: 0; }
+.sx-concept-b .diet-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; margin-bottom: 32px; }
+.sx-concept-b .diet-heading h1 { font-size: 2.8rem; max-width: 2.5em; line-height: 1.12; }
+.sx-concept-b .date-control { max-width: 11rem; }
+.sx-concept-b .daily-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; container-type: inline-size; }
+.sx-concept-b .daily-overview-intake { min-width: 0; display: block; }
+.sx-concept-b .daily-overview-energy-line { display: flex; flex-wrap: wrap; }
+.sx-concept-b .daily-overview-motif { display: none; }
+.sx-concept-b .daily-overview > .daily-overview-note { grid-column: 1 / -1; order: 2; }
+.sx-concept-b .daily-overview > button { grid-column: 1 / -1; order: 3; justify-self: start; }
+.sx-concept-b .daily-overview-nutrients { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; border-left: 1px solid var(--c-line); padding-left: 16px; gap: 16px 8px; }
+.sx-concept-b .diet-home { gap: 32px; }
+.sx-concept-b .meal-entry:nth-child(even) { margin-left: 20px; }
+.sx-concept-b .record-button { justify-self: end; min-width: min(100%, 10rem); width: min(100%, 12rem); }
+.sx-concept-b .workspace:has(.training-intro) main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.sx-concept-b .workspace:has(.training-intro) .page-heading { margin-block: 20px 0; grid-column: 1 / -1; }
+.sx-concept-b .workspace:has(.training-intro) .page-heading h1 { font-size: clamp(64px, 22vw, 104px); line-height: 1.08; }
+.sx-concept-b .training-intro { grid-column: 1 / -1; text-align: left; margin-left: 12%; padding: 36px 0 52px; }
+.sx-concept-b .training-intro .empty-icon { background: none; border-radius: 0; justify-content: start; margin: 0 0 20px; }
+.sx-concept-b .training-intro h2 { font-family: var(--sx-font-display); font-size: 1.65rem; font-weight: 400; line-height: 1.6; }
+.sx-concept-b .training-intro p { margin-top: 24px; line-height: 1.8; }
+.sx-concept-b .feature-row { display: flex; flex-direction: column; align-items: start; gap: 12px; border-radius: 0; border: 0; border-top: 1px solid var(--c-line); padding: 20px 0; background: none; }
+@container (max-width: 18rem) {
+  .sx-concept-b .daily-overview-intake, .sx-concept-b .daily-overview-nutrients { grid-column: 1 / -1; }
+  .sx-concept-b .daily-overview-nutrients { border-left: 0; padding-left: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container sx-workspace (max-width: 20rem) {
+  .sx-concept-b .diet-heading { grid-template-columns: minmax(0, 1fr); }
+  .sx-concept-b .diet-heading h1 { max-width: none; }
+  .sx-concept-b .date-control { max-width: 100%; justify-self: start; }
+  .sx-concept-b .feature-row { grid-column: 1 / -1; }
+  .sx-concept-b .training-intro { margin-left: 0; }
+}
+@media (min-width: 900px) {
+  .sx-concept-a .diet-home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); column-gap: 8%; align-items: start; }
+  .sx-concept-a .diet-home > .daily-overview { grid-column: 1; grid-row: 1 / 4; }
+  .sx-concept-a .diet-home > :not(.daily-overview) { grid-column: 2; }
+  .sx-concept-b .diet-heading h1 { max-width: none; font-size: 4rem; }
+  .sx-concept-b .daily-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); max-width: none; }
+  .sx-concept-b .daily-overview-nutrients { grid-template-columns: repeat(4, minmax(0, 1fr)); align-self: end; }
+  .sx-concept-b .diet-home > section:not(.daily-overview) { margin-left: 20%; }
+  .sx-concept-b .record-button { min-width: 14rem; }
+  .sx-concept-b .workspace:has(.training-intro) main { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); column-gap: 10%; }
+  .sx-concept-b .workspace:has(.training-intro) .page-heading { grid-column: 1; grid-row: 1 / 4; }
+  .sx-concept-b .training-intro, .sx-concept-b .feature-row { grid-column: 2; margin-left: 0; }
+}

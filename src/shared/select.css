@@ -1,0 +1,161 @@
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.select-trigger > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.select-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+  margin: 0 3px 4px;
+}
+.select-trigger:hover {
+  border-color: var(--c-accent);
+}
+.select-trigger:focus-visible,
+.choice-panel :is(button, input):focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.select-trigger:disabled,
+.choice-options button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.choice-layer {
+  position: relative;
+  z-index: 70;
+  color: var(--c-ink);
+}
+.choice-panel {
+  position: fixed;
+  top: var(--choice-top);
+  left: var(--choice-left);
+  width: var(--choice-width);
+  max-height: var(--choice-height);
+  display: flex;
+  flex-direction: column;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border: 1px solid var(--c-line);
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #172d2024;
+  overflow: hidden;
+}
+.choice-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--c-line);
+  overflow-wrap: anywhere;
+}
+.choice-heading button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.choice-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  min-height: 0;
+}
+.choice-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--c-ink);
+  background: var(--c-surface);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.choice-options button[aria-selected="true"],
+.choice-options button:hover:not(:disabled) {
+  background: var(--c-soft);
+  color: var(--c-accent);
+}
+.choice-options small {
+  display: block;
+  color: var(--c-muted);
+  margin-top: 4px;
+}
+.choice-panel fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+}
+.choice-panel fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.choice-panel fieldset input {
+  flex-shrink: 0;
+  accent-color: var(--c-accent);
+}
+.appearance .select-trigger {
+  width: auto;
+}
+.nutrient-label .select-trigger {
+  width: auto;
+  font-size: 0.8rem;
+  padding: 6px 9px;
+}
+.nutrient-input .select-trigger {
+  width: auto;
+  min-width: 76px;
+}
+.choice-layer[data-mobile] {
+  position: fixed;
+  inset: 0;
+}
+.choice-layer[data-mobile] > .choice-panel {
+  position: absolute;
+  top: auto;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: 0;
+  width: auto;
+  max-height: min(70dvh, 560px);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+}

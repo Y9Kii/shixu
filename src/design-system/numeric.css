@@ -1,0 +1,6 @@
+.sx-numeric { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .22em; font-variant-numeric: tabular-nums; max-width: 100%; }
+.sx-numeric strong { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+.sx-numeric .sx-unit { font-size: .75em; color: var(--sx-text-secondary); }
+.sx-numeric-prominent { font-family: var(--sx-font-display); font-size: clamp(3rem, 14vw, 4.875rem); line-height: 1.2; }
+.sx-numeric-prominent strong { font-weight: 400; }
+.sx-numeric-prominent .sx-unit { font-family: var(--sx-font-body); font-size: 1rem; }

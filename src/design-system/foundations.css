@@ -1,0 +1,90 @@
+/* V5.1 source values. Opt-in semantic theme; legacy --c-* names stay supported. */
+:root {
+  --sx-palette-paper: #f8f4e9;
+  --sx-palette-cream: #fffaf0;
+  --sx-palette-oat: #f0e9da;
+  --sx-palette-ink: #193327;
+  --sx-palette-sage: #566457;
+  --sx-palette-rule: #cfcdbd;
+  --sx-palette-forest: #21553e;
+  --sx-palette-annotation: #984629;
+  --sx-background: var(--sx-palette-paper);
+  --sx-surface: var(--sx-palette-cream);
+  --sx-soft: var(--sx-palette-oat);
+  --sx-text-primary: var(--sx-palette-ink);
+  --sx-text-secondary: var(--sx-palette-sage);
+  --sx-border-subtle: var(--sx-palette-rule);
+  --sx-brand-primary: var(--sx-palette-forest);
+  --sx-warning: var(--sx-palette-annotation);
+  --sx-text-muted: #748078;
+  --sx-error: #a33c30;
+  --sx-error-soft: #fcf0eb;
+  --sx-on-brand: #fff;
+  --sx-focus: var(--sx-brand-primary);
+  --sx-font-display: "Songti SC", "Noto Serif CJK SC", SimSun, "宋体", serif;
+  --sx-font-body: "Geist Variable", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --sx-space-related: 8px;
+  --sx-space-group: 24px;
+  --sx-space-section: 32px;
+  --sx-touch-target: 44px;
+  --sx-motion-feedback: 150ms;
+  --sx-motion-state: 220ms;
+}
+.app-frame {
+  --sx-focus: var(--sx-brand-primary);
+}
+.app-frame[data-theme="dark"] {
+  --sx-background: #202922;
+  --sx-surface: #263329;
+  --sx-soft: #303a2e;
+  --sx-text-primary: #f2eee0;
+  --sx-text-secondary: #c2ccbd;
+  --sx-border-subtle: #465548;
+  --sx-brand-primary: #b6d9bf;
+  --sx-warning: #f1ac86;
+  --sx-text-muted: #a0afa5;
+  --sx-error: #f0ada0;
+  --sx-error-soft: #392a25;
+  --sx-on-brand: #213b2a;
+}
+@media (prefers-color-scheme: dark) {
+  .app-frame[data-theme="auto"] {
+    --sx-background: #202922;
+    --sx-surface: #263329;
+    --sx-soft: #303a2e;
+    --sx-text-primary: #f2eee0;
+    --sx-text-secondary: #c2ccbd;
+    --sx-border-subtle: #465548;
+    --sx-brand-primary: #b6d9bf;
+    --sx-warning: #f1ac86;
+    --sx-text-muted: #a0afa5;
+    --sx-error: #f0ada0;
+    --sx-error-soft: #392a25;
+    --sx-on-brand: #213b2a;
+  }
+}
+.app-frame[data-design="editorial"][data-theme] {
+  --c-page: var(--sx-background);
+  --c-surface: var(--sx-surface);
+  --c-soft: var(--sx-soft);
+  --c-ink: var(--sx-text-primary);
+  --c-muted: var(--sx-text-secondary);
+  --c-faint: var(--sx-text-muted);
+  --c-line: var(--sx-border-subtle);
+  --c-accent: var(--sx-brand-primary);
+  --c-on-accent: var(--sx-on-brand);
+  --c-error: var(--sx-error);
+  --c-error-soft: var(--sx-error-soft);
+  --cookbook-note-ink: var(--sx-warning);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-frame[data-design="editorial"] {
+    --sx-motion-feedback: 0ms;
+    --sx-motion-state: 0ms;
+  }
+}
+
+/* Density changes grouping, never body type or minimum interactive targets. */
+[data-density="spacious"] { --sx-density-group:24px; --sx-density-section:32px; }
+[data-density="standard"] { --sx-density-group:16px; --sx-density-section:24px; }
+[data-density="compact"] { --sx-density-group:8px; --sx-density-section:16px; }

@@ -1,0 +1,48 @@
+/* Batch 3 settings only. The default component and other routes keep their styles. */
+.app-frame[data-theme]:has(.settings-editorial) {
+  --c-page:var(--sx-background); --c-surface:var(--sx-surface); --c-soft:var(--sx-soft);
+  --c-ink:var(--sx-text-primary); --c-muted:var(--sx-text-secondary); --c-faint:var(--sx-text-muted);
+  --c-line:var(--sx-border-subtle); --c-accent:var(--sx-brand-primary); --c-on-accent:var(--sx-on-brand);
+  --c-error:var(--sx-error); --c-error-soft:var(--sx-error-soft);
+  background:var(--c-page);
+}
+main:has(.settings-editorial) { max-width:1100px; margin-inline:auto; padding-bottom:calc(var(--mobile-nav-height,64px) + 32px); }
+main:has(.settings-editorial) > .page-heading { margin-block:8px 28px; }
+main:has(.settings-editorial) > .page-heading h1 { font:400 1.75rem/1.4 var(--sx-font-display); }
+.settings-editorial { container-type:inline-size; min-width:0; }
+.settings-editorial > :is(.panel,.settings-group) { min-width:0; padding:var(--sx-density-section,24px) 0; border:0; border-top:1px solid var(--c-line); border-radius:0; background:none; margin:0; box-shadow:none; }
+.settings-editorial .eyebrow { font-size:.85rem; color:var(--c-accent); letter-spacing:.04em; }
+.settings-editorial .content-heading { font:400 1.25rem/1.6 var(--sx-font-display); margin-block:8px 12px; }
+.settings-editorial .helper { font-size:.85rem; line-height:1.8; }
+.settings-editorial .field { font-size:.85rem; gap:8px; }
+.settings-editorial .personal-profile-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:12px var(--sx-density-group,16px); margin-block:var(--sx-density-group,20px) 12px; }
+.settings-editorial :is(input:not([type="checkbox"]),.select-trigger) { min-height:44px; font-size:1rem; padding:10px 12px; }
+.settings-editorial .target-form { margin-top:var(--sx-density-group,20px); max-width:none; }
+.settings-editorial .target-form > .field { max-width:24rem; }
+.settings-editorial .special-conditions { margin-block:var(--sx-density-group,20px); }
+.settings-editorial .special-conditions-trigger { border-radius:.55rem; }
+.settings-editorial .special-conditions-trigger strong { font-weight:500; }
+.settings-editorial .form-actions { margin-top:var(--sx-density-group,20px); gap:8px 12px; }
+.settings-editorial .form-actions button { min-height:44px; min-width:44px; white-space:normal; }
+.settings-editorial .form-actions .primary-button { flex:0 1 auto; }
+.settings-editorial .personal-preview { margin-block:var(--sx-density-section,24px); padding:var(--sx-density-group,16px) 0 0; border:0; border-top:1px solid var(--c-line); }
+.settings-editorial .personal-preview h3 { font:500 1rem/1.6 var(--sx-font-body); margin-bottom:12px; }
+.settings-editorial .personal-preview-item { padding-block:8px; border-bottom:1px solid var(--c-line); }
+.settings-editorial :is(.personal-preview p,.personal-sources p,.personal-reference) { font-size:.85rem; line-height:1.8; overflow-wrap:anywhere; }
+.settings-editorial .personal-preview > .primary-button { margin-top:var(--sx-density-group,16px); min-height:44px; }
+.settings-editorial .personal-sources { margin-top:var(--sx-density-group,20px); font-size:.85rem; }
+.settings-editorial :is(summary,.personal-sources a) { min-height:44px; align-content:center; padding-block:10px; cursor:pointer; }
+.settings-editorial .personal-sources a { display:inline-block; max-width:100%; overflow-wrap:anywhere; text-underline-offset:4px; }
+.settings-editorial .personal-reference-missing { color:var(--c-muted); margin-block:8px; }
+.settings-editorial .settings-effective-date { color:var(--c-ink); margin-top:var(--sx-density-group,20px); font-variant-numeric:tabular-nums; }
+.settings-editorial .settings-group h2 { font:400 1.1rem/1.6 var(--sx-font-display); margin-bottom:12px; }
+.settings-editorial .preference-note { border:0; padding:0; }
+.settings-editorial .preference-note > svg { flex:0 0 auto; }
+.settings-editorial .preference-note p { font-size:.85rem; }
+.settings-editorial .success-message { font-size:.85rem; }
+main:has(.settings-editorial) > .settings-appearance { max-width:none; margin-top:0; padding-block:24px; flex-wrap:wrap; gap:12px; }
+main:has(.settings-editorial) > .settings-appearance > span { font:400 1.1rem/1.6 var(--sx-font-display); }
+main:has(.settings-editorial) > .settings-appearance .select-trigger { min-height:44px; }
+@media (min-width:1100px) {
+  .settings-editorial { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); column-gap:calc(var(--sx-density-section,24px) + var(--sx-density-group,16px)); align-items:start; }
+}

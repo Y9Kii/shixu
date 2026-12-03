@@ -1,0 +1,127 @@
+/* Editorial presentation is opt-in; cookbook retains its independent frozen layout. */
+.app-frame[data-core-design="editorial"]:has(:is(.history-journal,.food-editor-journal,.nutrition-editor-journal,.settings-editorial,.recording-mode-picker,.core-status,.core-overlay)) {
+  --c-page:var(--sx-background); --c-surface:var(--sx-surface); --c-soft:var(--sx-soft);
+  --c-ink:var(--sx-text-primary); --c-muted:var(--sx-text-secondary); --c-faint:var(--sx-text-muted);
+  --c-line:var(--sx-border-subtle); --c-accent:var(--sx-brand-primary); --c-on-accent:var(--sx-on-brand);
+  --c-error:var(--sx-error); --c-error-soft:var(--sx-error-soft);
+  background:var(--c-page);
+}
+.app-frame[data-core-design="editorial"]:has(:is(.history-journal,.food-editor-journal,.nutrition-editor-journal,.settings-editorial,.recording-mode-picker)) .app-layout { padding-inline:18px; }
+main:has(.history-journal) { max-width:1000px; margin-inline:auto; padding-bottom:calc(var(--mobile-nav-height,64px) + 32px); }
+.history-journal { container-type:inline-size; min-width:0; }
+.history-journal-heading { margin-block:8px 12px; }
+.history-journal h1 { font:400 1.75rem/1.4 var(--sx-font-display); }
+.history-journal-heading p { margin-top:6px; color:var(--c-muted); font-size:.875rem; }
+.history-date-spread { margin-bottom:12px; min-width:0; }
+.history-date-trigger .history-date-number { min-width:0; max-width:100%; flex:0 0 auto; }
+.history-date-number > span { color:var(--c-muted); font-size:.875rem; }
+.history-date-number strong { display:flex; flex-wrap:wrap; align-items:baseline; font:400 4.5rem/1.12 Georgia,"Times New Roman",serif; letter-spacing:-.04em; }
+.history-day-digits { flex:0 0 auto; white-space:nowrap; overflow-wrap:normal; }
+.history-date-number small { font:400 .875rem/1.5 var(--sx-font-body); letter-spacing:0; margin-left:8px; }
+.history-date-spread .date-control { width:100%; min-width:0; display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin:0; }
+.history-date-spread button { min-height:44px; min-width:44px; }
+.history-result { padding-block:12px 16px; border-top:1px solid var(--c-line); margin-bottom:12px; min-width:0; }
+.history-result p { color:var(--c-muted); font-size:.875rem; margin-bottom:8px; }
+.history-result h2 { font:400 1.5rem/1.5 var(--sx-font-display); }
+.history-result-value { display:flex; align-items:baseline; gap:8px; overflow-x:auto; max-width:100%; white-space:nowrap; padding-bottom:4px; }
+.history-result-value strong { font:400 clamp(2rem,11cqi,3.5rem)/1.15 Georgia,"Times New Roman",serif; white-space:nowrap; overflow-wrap:normal; }
+.history-result-value span { color:var(--c-muted); font-size:.875rem; }
+.history-meals-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.history-meals-heading h2 { font:400 1.35rem/1.5 var(--sx-font-display); }
+.history-meals-heading button { min-height:44px; }
+.history-empty { color:var(--c-muted); max-width:32ch; line-height:1.9; padding-block:20px 48px; }
+.history-journal .meal-entry-journal { border:0; border-top:1px solid var(--c-line); border-radius:0; margin:0; padding-block:12px 14px; align-items:end; }
+.history-journal .meal-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 16px; padding:0; border:0; border-radius:0; text-align:left; }
+.history-journal .journal-meal-type { grid-column:1/-1; font:400 1.15rem/1.5 var(--sx-font-display); color:var(--c-accent); }
+.history-journal .meal-description { min-width:0; grid-column:1; grid-row:2; }
+.history-journal .meal-description strong { font-size:1rem; font-weight:500; line-height:1.6; }
+.history-journal .meal-description small { font-size:.8rem; line-height:1.6; margin-top:4px; }
+.history-journal .meal-energy { grid-column:2; grid-row:2; align-self:start; font-size:1.25rem; overflow-wrap:normal; white-space:nowrap; }
+.history-journal .meal-energy small { color:var(--c-muted); font-size:.75rem; }
+.history-journal .meal-menu { align-self:end; min-width:44px; min-height:44px; }
+.history-journal .meal-summary:hover { background:transparent; color:var(--c-accent); }
+.app-frame[data-core-design="editorial"]:has(:is(.sx-journal-final,.history-journal,.food-editor-journal,.nutrition-editor-journal,.settings-editorial,.recording-mode-picker,.core-overlay)) :is(.overlay-surface,.choice-panel) { border-color:var(--c-line); box-shadow:none; }
+.app-frame[data-core-design="editorial"]:has(:is(.sx-journal-final,.history-journal,.food-editor-journal,.nutrition-editor-journal,.settings-editorial,.recording-mode-picker,.core-overlay)) .overlay-surface > header { align-items:start; gap:12px; margin-bottom:24px; }
+.app-frame[data-core-design="editorial"]:has(:is(.sx-journal-final,.history-journal,.food-editor-journal,.nutrition-editor-journal,.settings-editorial,.recording-mode-picker,.core-overlay)) .overlay-surface > header > h2 { font:400 1.5rem/1.5 var(--sx-font-display); max-width:100%; }
+.core-overlay { max-width:100%; }
+.core-overlay > header > button { flex:0 0 auto; }
+.core-overlay .meal-action-options { display:grid; gap:0; }
+.core-overlay .meal-action-options > button { border:0; border-radius:0; background:none; border-bottom:1px solid var(--c-line); padding-block:16px; justify-content:start; }
+.core-overlay .meal-action-options > button:last-child { color:var(--c-error); border-bottom:0; }
+.meal-detail-result { margin-bottom:28px; min-width:0; }
+.meal-detail-result > p { color:var(--c-muted); font-size:.875rem; line-height:1.7; margin-bottom:10px; }
+.meal-detail-result .detail-coverage { color:var(--sx-warning); border-left:2px solid currentColor; padding-left:10px; }
+.meal-detail-energy { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:baseline; overflow-x:auto; white-space:nowrap; max-width:100%; padding-bottom:4px; }
+.meal-detail-energy strong { flex:0 0 auto; font:400 clamp(2.5rem,12vw,4rem)/1.12 Georgia,"Times New Roman",serif; white-space:nowrap; overflow-wrap:normal; }
+.meal-detail-energy span { color:var(--c-muted); font-size:.875rem; }
+.meal-detail-result dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 24px; margin-top:24px; }
+.meal-detail-result dt { color:var(--c-muted); font-size:.875rem; margin-bottom:5px; }
+.meal-detail-result dd { margin:0; line-height:1.6; }
+.meal-detail-result dd strong { font-size:1.25rem; font-weight:500; }
+.meal-detail-result dd small { display:block; color:var(--sx-warning); }
+.meal-detail-editorial .logged-food { border:0; padding-block:14px; column-gap:16px; }
+.meal-detail-editorial .logged-food[data-coverage="unknown"] { border-left:2px solid var(--sx-warning); padding-left:10px; }
+.meal-detail-editorial .logged-food-name strong { font-weight:500; font-size:1rem; }
+.meal-detail-editorial .logged-food-name small { line-height:1.8; }
+.meal-detail-editorial .food-quantity { font-size:1rem; font-weight:400; }
+.meal-detail-editorial .saved-food-detail { border:0; border-top:1px solid var(--c-line); background:none; border-radius:0; padding:18px 0; margin-top:16px; }
+.meal-detail-editorial .saved-food-detail > summary { min-height:44px; font-size:1rem; color:var(--c-accent); cursor:pointer; }
+.meal-detail-editorial :is(.recipe-source-evidence,.food-source-evidence) { padding-block:20px; }
+.meal-detail-editorial :is(.recipe-source-evidence,.food-source-evidence) + :is(.recipe-source-evidence,.food-source-evidence) { border-top:1px solid var(--c-line); }
+.meal-detail-editorial .helper { font-size:.875rem; line-height:1.85; margin-block:8px; }
+.meal-detail-editorial :is(a,code) { overflow-wrap:anywhere; word-break:normal; }
+.meal-detail-editorial a { text-underline-offset:4px; }
+.meal-detail-editorial code { font-size:inherit; }
+.food-editor-journal { max-width:780px; margin-inline:auto; container-type:inline-size; }
+.food-editor-journal .recording-flow-header { margin-block:8px 28px; }
+.food-editor-journal .recording-flow-header h1 { font:400 2rem/1.4 var(--sx-font-display); }
+.food-editor-journal .food-compose { border:0; border-radius:0; padding:0 0 28px; background:none; }
+.food-editor-journal .food-compose > .field { font-weight:500; font-size:1rem; }
+.food-editor-journal .food-compose textarea { border:0; border-bottom:1px solid var(--c-line); background:var(--c-surface); border-radius:0; padding:16px; font-size:1.1rem; line-height:1.75; min-height:120px; resize:vertical; }
+.food-editor-journal .food-result { border:0; border-radius:0; background:none; padding:0; }
+.food-editor-journal .food-result-summary { margin-block:8px 0; gap:16px; }
+.food-editor-journal .food-result-summary h2 { font:500 1.35rem/1.7 var(--sx-font-body); }
+.food-editor-journal .food-draft-list { display:grid; gap:28px; }
+.food-editor-journal .food-draft-list > .food-draft-row { border:0; border-top:1px solid var(--c-line); border-radius:0; padding:18px 0; background:none; }
+.food-editor-journal :is(.ingredient-reference-note,.nutrition-amounts-gap) { border:0; border-left:2px solid var(--sx-warning); background:none; color:var(--sx-warning); border-radius:0; padding:0 0 0 10px; }
+.food-editor-journal :is(.nutrition-amounts,.lightweight-nutrition-card) { border:0; border-radius:0; background:none; padding:4px 0 8px; }
+.food-editor-journal .lightweight-energy strong { font-family:Georgia,"Times New Roman",serif; font-weight:400; }
+.food-editor-journal .lightweight-reference { border-radius:0; border-inline:0; padding-inline:0; background:none; margin-block:0; }
+.food-editor-journal .form-actions { gap:12px; padding-block:12px; }
+.food-editor-journal :is(.form-actions button,.text-button,.select-trigger) { min-height:44px; }
+.app-frame[data-core-design="editorial"] :is(.recording-mode-picker,.food-editor-journal) .recording-mode-choice { border-radius:0; border:0; border-top:1px solid var(--c-line); background:none; padding:20px 4px; }
+.app-frame[data-core-design="editorial"] :is(.recording-mode-picker,.food-editor-journal) .recording-mode-icon { background:none; }
+@container (max-width:18rem) {
+  .history-journal .meal-summary { grid-template-columns:minmax(0,1fr); }
+  .history-journal .meal-energy { grid-column:1; grid-row:3; text-align:left; }
+  .history-journal .meal-energy small { display:inline; margin-left:6px; }
+}
+@media (min-width:1000px) {
+  .history-journal { display:grid; grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr); column-gap:64px; }
+  .history-journal-heading,.history-date-spread,.history-result { grid-column:1; }
+  .history-journal .history-meals-heading { grid-column:2; grid-row:1; }
+  .history-journal > .meal-list,.history-journal > .history-empty { grid-column:2; grid-row:2 / span 2; }
+}
+
+.food-editor-journal > form > fieldset { border:0; padding:0; margin:0; min-width:0; }
+.food-editor-journal .core-interval { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; }
+.food-editor-journal .core-interval > strong { font-size:1.25rem; font-weight:500; overflow-wrap:anywhere; }
+.food-editor-journal .core-interval > span { font-size:.875rem; color:var(--c-muted); }
+.food-editor-journal .lightweight-energy .core-interval > strong { font:400 2.5rem/1.3 Georgia,"Times New Roman",serif; }
+
+
+.history-date-number > span { display:flex; flex-wrap:wrap; gap:4px 10px; }
+.history-date-number > span > span { white-space:nowrap; }
+
+/* Route focus targets the reading landmark; interactive controls retain their visible focus rings. */
+.app-frame[data-core-design="editorial"] #main-content:focus { outline:none; }
+
+
+
+.history-date-spread .history-date-trigger { display:flex; flex-wrap:wrap; flex:1 1 15rem; min-width:0; justify-content:space-between; align-items:end; gap:12px; width:auto; padding:8px 0; border:0; border-radius:0; background:none; text-align:left; color:var(--c-ink); }
+.history-date-trigger .history-date-affordance { flex:0 0 auto; max-width:100%; display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding-bottom:8px; color:var(--c-accent); font-size:.875rem; }
+.history-date-affordance svg { width:18px; height:18px; }
+.meal-detail-editorial { padding:16px 16px max(16px,env(safe-area-inset-bottom)); }
+.app-frame .nutrition-editor-journal .food-result.panel { display:grid; gap:12px; padding:0; }
+
+.app-frame[data-core-design="editorial"] .core-status :is(.content-heading,.training-intro h2) { font-family:var(--sx-font-display); }

@@ -1,0 +1,19 @@
+# 第三方许可与素材说明
+
+项目自行维护的代码与文档按根目录[MIT许可](LICENSE)提供。依赖、字体和原始数据保留各自的许可与版权声明，不能因为本仓库采用MIT就统一改授为MIT。项目名称与标识不构成第三方商标授权。
+
+| 内容 | 原始来源与许可 | 仓库中的声明 |
+| --- | --- | --- |
+| React / React DOM | Meta与贡献者，MIT | [软件许可全文](public/software-licenses.txt)；依赖版本由package-lock.json固定 |
+| Lucide图标 | Lucide贡献者，ISC；部分Feather衍生图标保留原MIT声明 | 同上，保留安装包的完整复合声明；[官方许可](https://lucide.dev/license) |
+| Geist字体 | The Geist Project Authors，SIL OFL 1.1 | [原字体版权及许可全文](public/geist-OFL.txt)；不重授为MIT |
+| USDA FoodData Central / SR Legacy数据 | 美国农业部；公开数据按其原始公共领域/CC0说明使用 | [食品来源及使用声明](public/food-sources.md)、[核验记录](docs/food-source-verification.md)；[官方API指南](https://fdc.nal.usda.gov/api-guide/) |
+| 食品營養成分資料集 | 衛生福利部食品藥物管理署，政府資料開放授權條款第1版 | 原始数据保留署名、recordId、快照日期与摘要；[显名声明](public/food-sources.md)、[原许可](https://data.gov.tw/license) |
+
+## 项目视觉资源
+
+`src/assets/illustrations/`中的碗与苹果、稻穗、叶片、谷粒和菌菇来自本项目开发过程中的生成与处理，不宣称纯人工绘制。生成与接入记录保留在公开前私有归档，技术范围见[公开交接记录](docs/decisions/2026-12-03-public-source-cutover.md)；确定性缩放脚本为`scripts/prepare-illustration.ps1`。生成原图与私人过程资料不随仓库发布；现有记录不足以逐项重建每张素材的完整生成参数，也不作可独占性或无第三方权利的额外保证。维护者有权授权的项目内容遵循MIT，第三方原有权利不因本声明改变。
+
+`docs/screenshots/`是项目界面示例与合成验收场景，不是用户真实餐食、身体资料或手机私录。历史截图不代表当前默认布局，当前示例在README单独注明。
+
+其他开发依赖遵循各安装包的原许可；分发额外依赖、修改字体或替换素材时，应一并检查并保留对应声明。MIT授权不改变外部模型提供商的API服务条款，也不提供其密钥或付费额度。

@@ -1,0 +1,26 @@
+/* Reviewed B/B+ art and training exceptions: preview entry only. */
+.sx-journal-plus .sx-journal-header { padding-block: 8px 12px; overflow: clip; }
+.sx-journal-plus .sx-journal-header h1 { font-size: clamp(4rem, 31cqi, 8rem); line-height: 1.08; position: relative; z-index: 1; }
+.sx-journal-plus .sx-journal-header h1 > span { display: block; margin-top: 8px; font-family: var(--sx-font-body); font-size: .75rem; letter-spacing: .01em; color: var(--c-muted); line-height: 1.7; }
+.sx-journal-grain { position: absolute; right: -76px; top: 32px; width: 230px; height: 200px; color: var(--c-accent); background-color: currentColor; opacity: .8; transform: rotate(-28deg); pointer-events: none; animation: sx-grain-enter 240ms ease-out; }
+.sx-journal-plus .sx-number-window > .sx-numeric { font-size: clamp(3rem, 28cqi, 7rem); }
+.sx-journal-plus[data-state="partial"] .sx-number-window > .sx-numeric { font-size: clamp(2.5rem, 22cqi, 5.25rem); }
+.sx-journal-plus .sx-journal-meals > header { padding-left: 12px; border-left: 2px solid var(--c-accent); }
+.sx-round2 .sx-journal-plus .meal-entry-journal:nth-child(even) { padding-left: 18px; }
+.sx-journal-plus .sx-journal-empty h2 { margin-left: 12%; }
+.sx-journal-plus .sx-journal-empty > p, .sx-journal-plus .sx-journal-empty > button { margin-left: 12%; }
+.sx-round2.sx-concept-b .workspace:has(.training-intro) .page-heading h1 { font-family: var(--sx-font-body); font-weight: 600; letter-spacing: -.06em; }
+.sx-round2.sx-concept-b .training-intro { position: relative; padding-top: 50px; }
+.sx-round2.sx-concept-b .training-intro::before { content: ""; display: block; position: absolute; top: 18px; left: 0; width: 100px; height: 2px; background: var(--c-accent); transform-origin: left; transform: rotate(-18deg); }
+@container journal (max-width: 300px) { .sx-journal-plus .sx-energy-result[data-number-width="long"] .sx-numeric { font-size: clamp(2.5rem, 28cqi, 7rem); } }
+@container journal (max-width: 13rem) { .sx-journal-grain { opacity: .2; right: -120px; } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-header { padding-bottom: 28px; } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-grain { width: 430px; height: 300px; right: -50px; top: 24px; } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-intake { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 8%; } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-status, .sx-journal-plus .sx-energy-label, .sx-journal-plus .sx-energy-result, .sx-journal-plus .sx-precise-value { grid-column: 1; } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-macros { grid-column: 2; grid-row: 2 / span 3; align-self: center; margin: 0; } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-macros dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1050px) { .sx-journal-plus .sx-journal-reference { grid-column: 1 / -1; } }
+@media (min-width: 1050px) { .sx-journal-plus .meal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 48px; } }
+@keyframes sx-grain-enter { from { opacity: 0; transform: translateX(8px) rotate(-28deg); } to { opacity: .8; transform: rotate(-28deg); } }
+@media (prefers-reduced-motion: reduce) { .sx-journal-grain { animation: none; } }

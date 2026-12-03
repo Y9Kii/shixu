@@ -1,0 +1,355 @@
+.app-frame:has(.cookbook-dish) {
+  overflow-x: clip;
+  --c-page: var(--sx-background);
+  --c-surface: var(--sx-surface);
+  --c-soft: var(--sx-soft);
+  --c-ink: var(--sx-text-primary);
+  --c-muted: var(--sx-text-secondary);
+  --c-line: var(--sx-border-subtle);
+  --c-accent: var(--sx-brand-primary);
+  --cookbook-note-ink: var(--sx-warning);
+}
+.cookbook-dish {
+  --cookbook-display: var(--sx-font-display);
+  --cookbook-gutter: clamp(16px, calc(6vw - 3px), 20px);
+}
+.cookbook-compose {
+  max-width: 30rem;
+  padding-bottom: 20px;
+}
+.cookbook-hero {
+  position: relative;
+  isolation: isolate;
+  margin-inline-end: calc(-1 * var(--cookbook-gutter));
+  overflow: clip;
+  min-height: 155px;
+  padding-block: 0 8px;
+}
+.cookbook-hero h2 {
+  position: relative;
+  font-family: var(--cookbook-display);
+  font-size: clamp(40px, calc(29px + 5.4vw), 52px);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.08;
+  margin: 6px 0 0;
+}
+.cookbook-mushroom {
+  position: absolute;
+  top: -5px;
+  right: -76px;
+  z-index: -1;
+  width: clamp(185px, 67vw, 264px);
+  height: auto;
+  pointer-events: none;
+}
+.cookbook-dish .cookbook-hero .meal-meta-details { margin: 0; max-width: max-content; }
+.cookbook-dish .cookbook-hero .meal-meta-details > summary {
+  min-height: 32px;
+  padding: 0 6px 0 0;
+  font-size: .84rem;
+  color: var(--c-muted);
+}
+.cookbook-hero .meal-meta-details > summary > span { margin-inline-start: 8px; }
+.cookbook-hero .meal-meta-details[open] {
+  position: relative;
+  z-index: 1;
+  background: var(--c-page);
+  padding-inline-end: 12px;
+}
+.cookbook-fields { display: grid; gap: 16px; margin-top: 12px; }
+.cookbook-fields > .field { margin: 0; }
+.cookbook-fields .field > :is(span, label) { font-weight: 600; color: var(--c-ink); }
+.cookbook-fields input,
+.cookbook-note textarea {
+  min-width: 0;
+  min-height: 48px;
+  background: var(--c-page);
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+}
+.cookbook-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 13rem;
+  padding-inline-end: 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+}
+.cookbook-amount input:not([type="checkbox"]) { border: 0; background: transparent; }
+.cookbook-note > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-bottom: 1px solid var(--c-line);
+  font-weight: 550;
+  color: var(--c-accent);
+  cursor: pointer;
+}
+.cookbook-note > summary::after { content: "›"; font-size: 1.25em; }
+.cookbook-note[open] > summary::after { content: "⌄"; }
+.cookbook-note textarea { display: block; width: 100%; margin-top: 8px; }
+.cookbook-compose-actions {
+  display: grid;
+  justify-items: stretch;
+  gap: 4px;
+  margin-top: 24px;
+}
+.cookbook-compose-actions :is(.primary-button, .text-button) { width: 100%; min-height: 46px; }
+.cookbook-compose-actions .dish-suggestion { margin: 0; }
+.cookbook-dish .cookbook-review {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cookbook-review-head {
+  padding-block: 4px 18px;
+  scroll-margin-top: 12px;
+}
+.cookbook-review-head h2 {
+  font-family: var(--cookbook-display);
+  font-size: clamp(28px, 8vw, 42px);
+  line-height: 1.16;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.cookbook-review-head p { margin: 0; color: var(--c-muted); font-size: .9rem; }
+.cookbook-review .recipe-ingredient {
+  padding-block: 8px;
+  animation: cookbook-ingredient-in 160ms ease-out both;
+  scroll-margin-bottom: calc(var(--mobile-nav-height, 0px) + 112px);
+}
+@keyframes cookbook-ingredient-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cookbook-review .recipe-ingredient { animation: none; }
+}
+.cookbook-review .food-draft-row { padding: 0; border: 0; background: transparent; }
+.food-editor .cookbook-review .food-draft-row { padding-bottom: 0; margin-bottom: 0; }
+.cookbook-issue-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+.cookbook-issue-line > [data-dish-nutrition] { flex: 0 0 auto; margin-inline-start: auto; }
+.cookbook-review .cookbook-issue {
+  margin: 3px 0 2px 8px;
+  color: var(--cookbook-note-ink);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.cookbook-review .cookbook-issue span { display: block; color: var(--c-muted); }
+.cookbook-review .ingredient-reference-picker { max-width: 15rem; margin-block: 3px 0; }
+.cookbook-review .ingredient-reference-picker .select-trigger { border-radius: 6px; min-height: 44px; }
+.cookbook-review .ingredient-details-toggle,
+.cookbook-review .delete-button { min-height: 44px; }
+.cookbook-nutrition {
+  border-block-start: 1px solid var(--c-line);
+  padding-block: 16px 18px;
+}
+.cookbook-energy { font-size: 1rem; color: var(--c-accent); }
+.cookbook-energy strong { font-size: clamp(2.2rem, 11vw, 3.5rem); line-height: 1.08; font-variant-numeric: tabular-nums; }
+.cookbook-nutrition-partial .cookbook-energy { color: var(--c-ink); font-weight: 600; }
+.cookbook-nutrition dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  font-size: .85rem;
+}
+.cookbook-nutrition dl > div { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.cookbook-nutrition dt, .cookbook-nutrition small { color: var(--c-muted); }
+.cookbook-nutrition dd { margin: 0; }
+.cookbook-nutrition small { display: block; }
+.cookbook-dish .form-actions.cookbook-review-actions { gap: 8px; }
+.cookbook-review-actions > button { min-height: 46px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 350px) {
+  .cookbook-mushroom { right: -72px; width: 190px; }
+  .cookbook-hero { min-height: 138px; }
+  .cookbook-fields { gap: 14px; }
+  .cookbook-review-actions { flex-wrap: wrap; }
+}
+
+/* The shared recording bar replaces the app chrome during this flow. */
+.app-frame:has(.cookbook-dish) .topbar { display: none; }
+.cookbook-dish .recording-flow-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  margin: 0 0 12px;
+  min-height: 48px;
+  gap: 0;
+}
+.cookbook-dish .recording-flow-header h1 {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+  letter-spacing: .18em;
+  margin: 0;
+  padding-inline-start: .18em;
+  font-family: var(--cookbook-display);
+  font-size: 1.18rem;
+}
+.cookbook-dish .recording-flow-header .recording-back {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 44px;
+  padding-inline: 0;
+  justify-content: start;
+}
+.cookbook-dish .meal-meta-details > summary {
+  justify-content: flex-start;
+  width: fit-content;
+  min-height: 44px;
+  gap: 7px;
+}
+.cookbook-dish .meal-meta-details > summary > span { margin: 0; }
+.cookbook-review-head h2 {
+  font-weight: 700;
+  letter-spacing: .02em;
+  font-size: clamp(1.85rem, 8.45vw, 2.65rem);
+}
+.cookbook-review-head { padding-block-end: 16px; }
+.cookbook-list-intro {
+  border-block-start: 1px solid var(--c-line);
+  padding-block: 10px 9px;
+}
+.cookbook-list-intro h3 {
+  margin: 0 0 4px;
+  color: var(--c-ink);
+  font-size: .94rem;
+  font-weight: 650;
+}
+.cookbook-list-intro p, .cookbook-coverage {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: .83rem;
+  line-height: 1.5;
+}
+.cookbook-review .recipe-ingredient { padding-block: 1px; }
+.food-editor .cookbook-review .ingredient-details-toggle {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: start;
+  color: var(--c-ink);
+  font-size: .98rem;
+  font-weight: 500;
+  padding-inline: 0;
+  margin: 0;
+}
+.cookbook-row-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cookbook-row-amount { font-weight: 400; margin-inline-start: auto; text-align: right; }
+.cookbook-row-amount svg { color: var(--c-muted); opacity: .45; stroke-width: 1.5; }
+.cookbook-weight-note { margin: 4px 0 0; font-size: .78rem; color: var(--c-muted); line-height: 1.5; }
+.cookbook-compose .dish-suggestion .ai-dish-trigger.primary-button { color: var(--c-on-accent); }
+.cookbook-review .ingredient-details-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.cookbook-review .food-row-fields[hidden] { display: none; }
+.cookbook-issue-line { padding-block-end: 7px; }
+.cookbook-review .cookbook-add {
+  min-height: 44px;
+  padding-inline: 0;
+  font-size: .85rem;
+  color: var(--c-accent);
+}
+.cookbook-coverage { margin-top: 4px; }
+.cookbook-energy > span { letter-spacing: .015em; }
+.cookbook-energy strong {
+  font-family: var(--cookbook-display);
+  font-size: clamp(2.65rem, 13vw, 3.65rem);
+  letter-spacing: -.025em;
+}
+.cookbook-dish .form-actions.cookbook-review-actions { margin-block-end: 14px; }
+
+/* Review pages share the quiet, editorial rhythm of the recording page. */
+.cookbook-review-head { padding-block: 8px 24px; }
+.cookbook-review-head h2 { font-weight: 600; letter-spacing: -.015em; }
+.cookbook-list-intro { border: 0; padding-block: 0 20px; }
+.cookbook-ingredients-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.cookbook-list-intro h3 { font-family: var(--cookbook-display); font-size: 1.04rem; font-weight: 600; margin: 0; }
+.cookbook-list-intro .cookbook-raw-total { white-space: nowrap; font-size: .78rem; }
+.cookbook-raw-total span { margin-inline-end: 8px; }
+.cookbook-raw-total strong { font-family: var(--cookbook-display); font-size: 1.45rem; font-weight: 400; color: var(--c-ink); margin-inline-end: 3px; }
+.cookbook-list-intro > p { max-width: 32ch; line-height: 1.6; }
+.cookbook-review .recipe-ingredient { border: 0; padding-block: 3px; }
+.cookbook-review .recipe-ingredient:has(.cookbook-issue-line) { border-inline-start: 2px solid var(--cookbook-note-ink); padding-inline-start: 10px; margin-block: 0 12px; }
+.cookbook-review .cookbook-issue { margin: 0; font-size: .84rem; }
+.cookbook-issue-line { gap: 0 8px; padding: 0; align-items: baseline; }
+.cookbook-issue-line .cookbook-issue strong { font-weight: 500; }
+.cookbook-review .ingredient-reference-picker { margin: 0; }
+.cookbook-issue-line > [data-dish-nutrition] { flex: 0 1 auto; min-width: 0; }
+.cookbook-review .ingredient-reference-picker .select-trigger { min-height: 44px; border: 0; background: transparent; padding-inline: 0; color: var(--c-accent); font-size: .84rem; text-decoration: underline; text-underline-offset: 4px; }
+.cookbook-review .cookbook-add { margin-block: 4px 16px; }
+.cookbook-nutrition { border-top: 1px solid var(--c-ink); padding-block: 22px 20px; animation: cookbook-result-in 200ms ease-out; }
+.cookbook-nutrition:not(.cookbook-nutrition-partial) .cookbook-energy strong { font-size: clamp(64px, 18vw, 78px); font-weight: 400; line-height: 1.2; }
+.cookbook-nutrition:not(.cookbook-nutrition-partial) .cookbook-energy > div { margin-block: 2px 16px; }
+.cookbook-nutrition dl { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.cookbook-nutrition dl > div { display: block; }
+.cookbook-nutrition dt { font-size: .76rem; margin-bottom: 6px; }
+.cookbook-nutrition dd { white-space: nowrap; }
+.cookbook-nutrition dd strong { font-size: 1.3rem; font-weight: 450; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.cookbook-nutrient-unit { font-size: .72rem; color: var(--c-muted); margin-inline-start: 4px; }
+.cookbook-nutrition-partial dd strong { font-size: 1.12rem; }
+.meal-recording-shell .form-actions.dish-review-actions.cookbook-review-actions { position: static; border: 0; background: transparent; padding-block: 8px 20px; margin: 0; }
+.cookbook-review { padding-bottom: calc(var(--mobile-nav-height, 64px) + 20px); }
+@keyframes cookbook-result-in { from { opacity: .55; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+.cookbook-nutrition-partial { animation: none; }
+@media (max-width: 350px) {
+  .cookbook-ingredients-heading { align-items: center; gap: 8px; }
+  .cookbook-raw-total span { display: block; margin: 0; font-size: .72rem; }
+  .cookbook-list-intro .cookbook-raw-total { text-align: right; }
+  .cookbook-nutrition dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+  .cookbook-nutrition dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .cookbook-nutrition dt { margin: 0; font-size: .8rem; }
+  .cookbook-issue-line { display: block; }
+  .cookbook-issue-line > [data-dish-nutrition] { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cookbook-nutrition { animation: none; } }
+
+/* V5: the same native input in two editorial structures, without extra steps. */
+.cookbook-weight-field .cookbook-amount { max-width: none; width: min(100%, 19rem); border: 0; border-bottom: 1px solid var(--c-muted); border-radius: 0; padding-inline: 0 6px; grid-template-columns: minmax(0,1fr) auto; }
+.cookbook-weight-field .cookbook-amount input:not([type="checkbox"]) { font-family: var(--cookbook-display); font-size: 64px; line-height: 1.15; font-weight: 400; letter-spacing: -.04em; min-height: 84px; padding: 0 4px 4px 0; border-radius: 0; font-variant-numeric: lining-nums tabular-nums; }
+.cookbook-weight-field .cookbook-amount > span { align-self: end; padding-bottom: 15px; color: var(--c-muted); font-size: .95rem; }
+.cookbook-weight-field .cookbook-amount:focus-within { border-bottom: 2px solid var(--c-accent); }
+.cookbook-weight-field input[aria-invalid="true"] { outline: 2px solid var(--cookbook-note-ink); outline-offset: 3px; }
+.cookbook-weight-note { margin-top: 8px; line-height: 1.65; }
+.cookbook-weight-note > span { display: block; }
+.cookbook-compose-actions { margin-top: 30px; }
+.cookbook-review .ingredient-details-toggle > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cookbook-nutrition dd { display: flex; align-items: baseline; gap: 4px; }
+.cookbook-nutrient-unit { margin: 0; line-height: 1; }
+.cookbook-review .recipe-ingredient, .cookbook-nutrition { animation: none; }
+.cookbook-review .cookbook-issue-line { padding-block-end: 4px; }
+.cookbook-ingredients-heading { flex-wrap: wrap; }
+.cookbook-nutrition dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.3rem), 1fr)); }
+@media (max-width: 350px) { .cookbook-nutrition dl { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+/* V5.1: preserve readable names; let the amount move to its own line. */
+.food-editor .cookbook-review .ingredient-details-toggle { flex-wrap: wrap; row-gap: 4px; }
+.cookbook-review .ingredient-details-toggle > span:first-child { flex: 1 1 6em; min-inline-size: min(100%, 6em); }
+.cookbook-row-amount { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cookbook-row-amount svg { flex-shrink: 0; }
+.cookbook-weight-field .cookbook-amount { grid-template-columns: minmax(0, max-content) auto; justify-content: start; column-gap: 8px; }
+.cookbook-weight-field .cookbook-amount input:not([type="checkbox"]) { max-width: 100%; }
+.cookbook-weight-error { margin: 8px 0 0; color: var(--cookbook-note-ink); font-size: .85rem; line-height: 1.6; }
+.cookbook-dish :is(input, textarea, button, summary, [role="combobox"]) { scroll-margin-block: 24px 90px; }
+.cookbook-review .ingredient-details-toggle:hover { background: transparent; color: var(--c-ink); }
+.cookbook-review .ingredient-details-toggle:focus-visible,
+.cookbook-dish :is(input, textarea, button, summary, [role="combobox"]):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; }
+.cookbook-weight-field input[aria-invalid="true"]:focus-visible { outline-color: var(--cookbook-note-ink); }

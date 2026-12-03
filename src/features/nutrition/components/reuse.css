@@ -1,0 +1,49 @@
+.meal-action-options {
+  display: grid;
+  gap: 0.5rem;
+}
+.meal-action-options > button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.meal-action-options svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--c-muted);
+}
+.reuse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 18px;
+}
+.meal-action-options > button, .reuse-actions > button {
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.personal-name-panel .helper { margin: 10px 0; }
+.personal-picker-toggle { gap: 8px; margin-block: 8px; }
+.personal-picker-toggle, .personal-picker-body .secondary-button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.personal-picker-toggle svg { width: 18px; height: 18px; flex-shrink: 0; }
+.personal-picker-toggle span { min-width: 0; }
+.personal-picker-body > .helper { margin: 0 0 14px; }
+.personal-template-list { list-style: none; padding: 0; margin: 0; }
+.personal-template-list li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 12px; align-items: center; border-top: 1px solid var(--c-line); }
+.personal-template-select { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; text-align: left; padding: 14px 4px; color: var(--c-ink); background: transparent; border: 0; min-width: 44px; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.personal-template-list .delete-button { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
+.personal-template-list .delete-button svg { width: 16px; height: 16px; }
+.personal-template-select small { color: var(--c-muted); }
+.personal-template-select:hover { color: var(--c-accent); }
+.personal-empty { padding: 10px 0; }
+.personal-empty .helper { margin-bottom: 0; }
+.reuse-loading { display: grid; gap: 8px; color: var(--c-muted); }
+.reuse-loading span { height: 42px; background: var(--c-line); border-radius: 8px; }
