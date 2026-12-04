@@ -6,6 +6,7 @@ import { AppShell } from "./AppShell";
 import { readModule, type ModuleId } from "./modules";
 import { ConfirmDialog } from "./ConfirmDialog";
 import type { MealRepository } from "../features/nutrition/data/MealRepository";
+import type { LocalBackup } from "../features/nutrition/data/localBackup";
 import type {
   MealRecord,
   MealInput,
@@ -46,6 +47,7 @@ export interface DietHomePresentationProps {
 export function FitnessApp({
   repository,
   personalRepository,
+  backup,
   today,
   renderDietHome,
   homeDesign = "legacy",
@@ -53,6 +55,7 @@ export function FitnessApp({
 }: {
   repository: MealRepository;
   personalRepository?: PersonalFoodRepository;
+  backup?: LocalBackup;
   today: string;
   renderDietHome?: (props: DietHomePresentationProps) => ReactNode;
   homeDesign?: "legacy" | "converged";
@@ -434,6 +437,12 @@ export function FitnessApp({
           )}
           {active === "settings" && (
             <SettingsView
+              backup={backup}
+              onRestored={async () => {
+                const snapshot = await repository.load();
+                setRecords(snapshot.records);
+                setSettings(snapshot.settings);
+              }}
               editorial={coreDesign === "editorial"}
               target={settings.dailyEnergyTarget}
               personal={settings.personal}

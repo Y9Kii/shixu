@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run check:product-build",
+    "build:lab": "tsc -b && vite build --mode lab",
+    "check:product-build": "node scripts/check-product-build.mjs",
     "test": "vitest run",
     "test:server": "node --test --test-concurrency=1 server/*.node-test.mjs",
     "catalog:build": "node scripts/build-local-food-catalog.mjs",

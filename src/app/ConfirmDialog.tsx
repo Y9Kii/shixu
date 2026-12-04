@@ -10,6 +10,7 @@ export function ConfirmDialog({
   error,
   onConfirm,
   onCancel,
+  className,
 }: {
   title: string;
   description: string;
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   error?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  className?: string;
 }) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   return (
@@ -26,6 +28,7 @@ export function ConfirmDialog({
       open
       title={title}
       variant="dialog"
+      className={className}
       dismissOnBackdrop={false}
       initialFocusRef={cancelButton}
       onClose={() => {
