@@ -353,3 +353,53 @@
 .cookbook-review .ingredient-details-toggle:focus-visible,
 .cookbook-dish :is(input, textarea, button, summary, [role="combobox"]):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; }
 .cookbook-weight-field input[aria-invalid="true"]:focus-visible { outline-color: var(--cookbook-note-ink); }
+
+/* Compose alone gains a desktop spread; review and the V5.1 mobile layout stay intact.
+   em follows the workspace font size, so enlarged text falls back to one column. */
+@container workspace (min-width: 54em) {
+  .cookbook-dish:has(.cookbook-compose) {
+    width: 100%;
+    max-width: 66rem;
+    margin-inline: auto;
+  }
+
+  .cookbook-compose {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+    column-gap: clamp(32px, 5cqi, 64px);
+    align-items: start;
+    max-width: none;
+    padding-block: 24px 32px;
+  }
+
+  .cookbook-compose > .cookbook-hero {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    min-height: 26rem;
+    margin-inline-end: 0;
+    padding-block-end: 12rem;
+  }
+
+  .cookbook-compose .cookbook-hero h2 {
+    margin-top: 24px;
+    font-size: clamp(52px, 5cqi, 72px);
+  }
+
+  .cookbook-compose .cookbook-mushroom {
+    top: clamp(140px, 12cqi, 176px);
+    right: -2rem;
+    width: clamp(264px, 30cqi, 352px);
+  }
+
+  .cookbook-compose > .cookbook-fields {
+    grid-column: 2;
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  .cookbook-compose > .cookbook-compose-actions {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
