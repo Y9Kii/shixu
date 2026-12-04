@@ -27,3 +27,7 @@
 新增密度原则：统一设计语言，不统一信息密度；浏览/历史采用合适舒展或标准，高频输入与设置采用紧凑分组，不缩正文/触控。详见[信息密度规范](docs/design-system/information-density.md)。截图前按维护规范验证实际FontFace与字体请求，不能只看document.fonts.status。
 
 现有饮食与设置的全局UI专项以[最终设计参考基线](docs/design-system/final-design-baseline.md)及[页面/状态覆盖](docs/design-system/page-state-coverage.md)维护；后续新增业务直接继承，不重开基础审美探索。历史日期与功能数字验证包含字符行数、局部边界及单位可见性，不能只查文档溢出。
+
+## 数据备份与构建边界
+
+涉及记录导入/存储先读[备份与恢复](docs/local-data-backup.md)，保留原ID、来源、精度、待补及单键提交边界；测试用隔离合成数据，不读取维护者真实备份。发布构建继承[正式构建与CI](docs/standards/build-and-ci.md)：默认build只产品，build:lab独立实验；不把实验适配器/测试fixture带入产品，不抬警告或用例超时掩盖问题。CI、真机、浏览器与本地结果分别陈述。

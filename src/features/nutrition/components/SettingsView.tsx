@@ -7,6 +7,8 @@ import { type PersonalSettings } from "../domain/recommendations";
 import { useState, useEffect, type FormEvent } from "react";
 import { Check, Info } from "lucide-react";
 import { parseOptionalNumber, validateTarget } from "../domain/validation";
+import type { BackupDomain, LocalBackup } from "../data/localBackup";
+import { DataBackup } from "./DataBackup";
 
 export function SettingsView({
   target,
@@ -16,7 +18,11 @@ export function SettingsView({
   onSave,
   onDirty,
   editorial = false,
+  backup,
+  onRestored,
 }: {
+  backup?: LocalBackup;
+  onRestored?: (domain: BackupDomain) => Promise<void>;
   editorial?: boolean;
   target: number | null;
   personal?: PersonalSettings;
@@ -31,6 +37,7 @@ export function SettingsView({
     [saved, setSaved] = useState(false);
   const [profileDirty, setProfileDirty] = useState(false);
   const [targetDirty, setTargetDirty] = useState(false);
+  const [restoreVersion, setRestoreVersion] = useState(0);
   useEffect(() => {
     onDirty(profileDirty || targetDirty);
   }, [profileDirty, targetDirty, onDirty]);
@@ -104,6 +111,7 @@ export function SettingsView({
     <>
       {onPersonal && (
         <ProfileForm
+          key={restoreVersion}
           editorial={editorial}
           personal={personal}
           target={target}
@@ -197,6 +205,13 @@ export function SettingsView({
           本阶段记录仅保存在当前浏览器，清除网站数据会丢失记录。云端保存、账号与跨设备访问还未接入；多标签同时编辑尚未验证。
         </p>
       </section>
+      {backup && onRestored && <DataBackup backup={backup} settingsDirty={profileDirty || targetDirty} onRestored={async domain => {
+        await onRestored(domain);
+        if (domain === "meals") {
+          setProfileDirty(false);
+          setRestoreVersion(value => value + 1);
+        }
+      }} />}
     </>
   );
   return editorial ? <div className="settings-editorial" data-density="standard">{content}</div> : content;

@@ -1,0 +1,18 @@
+.data-backup { min-width:0; }
+.data-backup :is(p,h3,h4,label) { overflow-wrap:anywhere; }
+.data-backup .form-actions { align-items:end; flex-wrap:wrap; }
+.data-backup .backup-file-field { flex:1 1 14rem; min-width:0; max-width:100%; }
+.data-backup input[type="file"] { max-width:100%; width:100%; min-height:44px; padding:8px 0; }
+.data-backup button { min-height:44px; max-width:100%; white-space:normal; }
+.backup-preview { margin-top:var(--sx-density-section,16px); }
+.backup-preview h3 { font-size:1rem; font-weight:500; }
+.backup-domain { margin-block:var(--sx-density-section,16px); }
+.backup-domain h4 { font-size:1rem; font-weight:500; margin-bottom:8px; }
+.backup-domain > button { margin-top:8px; }
+.data-backup .backup-draft-note { border-inline-start:2px solid var(--sx-warning,var(--c-accent)); padding-inline-start:12px; }
+.overlay-layer:has(> .backup-confirm) { padding:16px; }
+.overlay-surface.backup-confirm { padding:16px; }
+.backup-confirm .form-actions { flex-wrap:wrap; gap:8px; }
+@media (max-width:430px) {
+  .backup-confirm .form-actions { flex-direction:column; }
+}

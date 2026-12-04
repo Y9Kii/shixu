@@ -1,0 +1,46 @@
+# 正式构建与自动检查
+
+状态：本地实现；公网部署搁置，产品版本仍为1.0.0。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
+
+## 入口与输出
+
+| 命令 | 行为 |
+| --- | --- |
+| `npm ci` | 按锁文件安装依赖；本轮使用Node 24.18.0 |
+| `npm run typecheck` | TypeScript项目检查 |
+| `npm run build` | 类型检查、仅构建产品`index.html`至`dist/`，随后审计实际产物 |
+| `npm run check:product-build` | 重新审计现有`dist/`，输出JSON资源报告，失败返回非零退出码 |
+| `npm run build:lab` | 类型检查、仅构建`design-system.html`和`representatives.html`至独立`dist-lab/` |
+| `npm run dev` | 保留产品与两种实验页面的开发访问 |
+
+Windows可以使用`npm.cmd`。实验构建不会清空或覆盖正式目录，正式构建也不依赖实验构建。只将`dist/`视为产品候选；`dist-lab/`含合成种子、实验组件与网络拦截，不作为正式产物。没有删除legacy源码或改变产品回退机制。
+
+## 产物隔离检查
+
+Vite生成`.vite/manifest.json`；自有构建插件通过`generateBundle`读取实际`chunk.modules`，生成`.vite/chunk-modules.json`，模块路径相对项目根目录，不包含本机绝对目录。
+
+检查从`index.html`递归遍历manifest的静态`imports`和`dynamicImports`，核查JS/CSS及关联资产实际存在；额外入口、额外HTML、闭包之外的JS/CSS、断裂引用或模块元数据缺失均失败。对每个实际JS块检查模块来源，禁止`src/design-system/preview/`（含合成仓储种子与入口网络拦截）、测试和fixture模块，并检查已知网络覆盖代码/拦截提示。检查不能代替代码审查，也不声称能识别任意形式的恶意代码。
+
+输出每个JS/CSS文件的实际未压缩字节数、两类总字节，以及超过500000字节的JS列表。Vite默认500kB告警保持原值；超限如实报告，当前仍需后续性能优化。本轮不通过分块、改阈值或容错消除告警。gzip数值参考Vite构建日志，不能与原始字节混为一谈。
+
+可单独运行`node --test scripts/check-product-build.node-test.mjs`。测试使用临时合成构建目录，覆盖静态/动态闭包、实验模块/入口、网络覆盖、遗漏资源、额外输出、非法路径和500kB报告；不读取浏览器记录或模型配置。
+
+## GitHub Actions
+
+工作流为`.github/workflows/ci.yml`，触发公开仓库PR及`main`更新，运行环境固定`ubuntu-24.04`与Node `24.18.0`，令牌仅`contents: read`且checkout不保存Git凭据。相同引用的新运行取消旧运行；每个job限定15分钟，这是工作流总时长上限，不改变Vitest用例超时。
+
+前端矩阵独立报告单worker门禁和2worker并行风险检查，`fail-fast: false`确保其中失败不会取消另一份证据；两项均保留失败状态，没有`continue-on-error`、自动重试、跳过用例或增大用例超时。另一个job执行锁文件安装、类型检查、服务端测试、脚本测试、正式构建/审计、实验构建及再次正式审计。命令失败直接失败，日志管道启用`pipefail`。仓库是否设置分支保护需要另行确认；仅编写workflow不会自动启用保护规则。
+
+日志artifact只收集CI临时`ci-logs/*.log`，保留7天，不上传工作区、环境文件、浏览器存储或整个`.qa/`。没有模型密钥、模型评估、部署步骤或发布权限。安装依赖与下载Action仍需联网。
+
+2026-12-04通过GitHub官方仓库API核对并固定：
+
+| Action | 版本 | 提交SHA |
+| --- | --- | --- |
+| checkout | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| setup-node | v7.2.0 | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
+| upload-artifact | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+
+升级Action时重新核对官方release/tag的精确SHA和运行要求，再单独验证。实现依据：[Vite manifest与依赖字段](https://vite.dev/guide/backend-integration)、[Vite构建配置](https://vite.dev/config/build-options)、[GitHub最小权限与固定提交指南](https://docs.github.com/en/actions/reference/security/secure-use)、[checkout](https://github.com/actions/checkout)、[setup-node](https://github.com/actions/setup-node)、[upload-artifact](https://github.com/actions/upload-artifact)。
+
+本机全量前端单worker通过、2worker通过以及远端Linux通过是不同证据，不能互相替代；任一未运行或失败必须在交付中明确说明。
