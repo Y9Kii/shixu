@@ -217,7 +217,9 @@ test("invalid numeric text stays editable, focuses row error and does not save",
   await user.click(screen.getByRole("button", { name: "确认记录" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("食物 1");
   expect(energy).toHaveValue("1e");
-  expect(energy).toHaveFocus();
+  // The row renders before problem() moves focus in requestAnimationFrame.
+  // Wait for that observable result, not just the earlier alert commit.
+  await waitFor(() => expect(energy).toHaveFocus());
   expect((await repository.load()).records).toHaveLength(0);
 });
 
