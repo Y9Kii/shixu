@@ -3,7 +3,6 @@ name: Product checks
 on:
   pull_request:
   push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -68,6 +67,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:server
       - run: npm run test:scripts
+      - name: Browser OCR offline geometry and table checks
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm test --prefix experiments/browser-ocr 2>&1 | tee ci-logs/ocr-offline.log
       - name: Product build and artifact audit
         run: |
           mkdir -p ci-logs

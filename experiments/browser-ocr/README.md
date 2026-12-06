@@ -21,7 +21,7 @@ npm.cmd run dev
 
 开发入口为http://127.0.0.1:5222/，仅供运行命令的本机访问。打开页面后选择自己的图片，先旋转至正向，再手动裁剪完整表头/行名/含量/单位/NRV列；点击加载引擎后识别，逐项对照原图。裁剪可拖动，也可用百分比输入。整图识别后可采用文字坐标建议框，再手动修正。它不是专用表格检测器。
 
-`npm.cmd run build`生成本目录dist；`npm.cmd run preview`只预览该实验产物。根目录build、build:lab与产品CI不会自动构建或验收这个原型。不要部署实验dist作为正式产品。
+`npm.cmd run build`生成本目录dist；`npm.cmd run preview`只预览该实验产物。根目录build与build:lab不会构建这个原型；产品CI只运行这里的9项合成离线测试，不构建OCR网页或验收模型识别。不要部署实验dist作为正式产品。
 
 `prepare.py`按固定官方URL下载检测/识别模型到忽略的public/assets，并复制锁定依赖中的WASM/mjs运行时。它记录本次下载的asset-manifest.json，需与已提交model-manifest.json逐项核对SHA256和字节数；不一致时停止使用，不更新预期哈希来掩盖上游变化。当前脚本仍复制多个不必要运行时变体，待后续裁剪；没有把权重放进Git。SDK0.4.2、依赖lock和预期模型哈希构成这一检查点，不使用浮动CDN模型。
 
