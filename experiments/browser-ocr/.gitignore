@@ -1,0 +1,11 @@
+# Generated model/runtime assets; never upload weights or private photos.
+public/assets/
+results/
+__pycache__/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.mp4
+shixu-local-ocr-results*.json
+asset-manifest.json

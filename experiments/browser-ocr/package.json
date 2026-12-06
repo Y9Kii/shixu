@@ -1,0 +1,17 @@
+{
+  "name": "shixu-browser-ocr-pilot",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@paddleocr/paddleocr-js": "0.4.2"
+  },
+  "devDependencies": {
+    "vite": "8.3.5"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5222 --strictPort",
+    "test": "node --test geometry.node-test.mjs table.node-test.mjs",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5222 --strictPort"
+  }
+}
