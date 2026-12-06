@@ -27,9 +27,9 @@ Vite生成`.vite/manifest.json`；自有构建插件通过`generateBundle`读取
 
 ## GitHub Actions
 
-工作流为`.github/workflows/ci.yml`，触发公开仓库PR及`main`更新，运行环境固定`ubuntu-24.04`与Node `24.18.0`，令牌仅`contents: read`且checkout不保存Git凭据。相同引用的新运行取消旧运行；每个job限定15分钟，这是工作流总时长上限，不改变Vitest用例超时。
+工作流为`.github/workflows/ci.yml`，触发仓库的所有分支/标签push以及PR的创建、重新打开和更新（使用GitHub默认pull_request活动类型），运行环境固定`ubuntu-24.04`与Node `24.18.0`，令牌仅`contents: read`且checkout不保存Git凭据。相同引用的新运行取消旧运行；每个job限定15分钟，这是工作流总时长上限，不改变Vitest用例超时。
 
-前端矩阵独立报告单worker门禁和2worker并行风险检查，`fail-fast: false`确保其中失败不会取消另一份证据；两项均保留失败状态，没有`continue-on-error`、自动重试、跳过用例或增大用例超时。另一个job执行锁文件安装、类型检查、服务端测试、脚本测试、正式构建/审计、实验构建及再次正式审计。命令失败直接失败，日志管道启用`pipefail`。仓库是否设置分支保护需要另行确认；仅编写workflow不会自动启用保护规则。
+前端矩阵独立报告单worker门禁和2worker并行风险检查，`fail-fast: false`确保其中失败不会取消另一份证据；两项均保留失败状态，没有`continue-on-error`、自动重试、跳过用例或增大用例超时。另一个job执行锁文件安装、类型检查、服务端测试、脚本测试、OCR原型9项合成离线测试、正式构建/审计、实验构建及再次正式审计。命令失败直接失败，日志管道启用`pipefail`。仓库是否设置分支保护需要另行确认；仅编写workflow不会自动启用保护规则。
 
 日志artifact只收集CI临时`ci-logs/*.log`，保留7天，不上传工作区、环境文件、浏览器存储或整个`.qa/`。没有模型密钥、模型评估、部署步骤或发布权限。安装依赖与下载Action仍需联网。
 
@@ -44,3 +44,13 @@ Vite生成`.vite/manifest.json`；自有构建插件通过`generateBundle`读取
 升级Action时重新核对官方release/tag的精确SHA和运行要求，再单独验证。实现依据：[Vite manifest与依赖字段](https://vite.dev/guide/backend-integration)、[Vite构建配置](https://vite.dev/config/build-options)、[GitHub最小权限与固定提交指南](https://docs.github.com/en/actions/reference/security/secure-use)、[checkout](https://github.com/actions/checkout)、[setup-node](https://github.com/actions/setup-node)、[upload-artifact](https://github.com/actions/upload-artifact)。
 
 本机全量前端单worker通过、2worker通过以及远端Linux通过是不同证据，不能互相替代；任一未运行或失败必须在交付中明确说明。
+
+## 动态状态与仅CI边界（2026-12-06）
+
+README徽章固定展示ci.yml在main分支push事件的实际结果，点击进入main运行列表；它不反映尚未合并的PR分支。采用GitHub动态badge.svg，不使用手写绿色passing图片。草稿PR也运行检查；合并前看PR本身的head检查，合并后再核查main的新运行。
+
+去掉push分支限制后，包含本配置的分支每次push都会触发，创建/更新PR还会独立运行合并视图检查。已开PR的分支推送可能产生push和pull_request两次运行，这是预期行为；原有concurrency只取消相同引用的旧运行，保留最新提交检查，不以此冒充每个中间提交均完成。配置合入main后，后续从main建立的分支默认继承。
+
+OCR步骤执行独立包npm test，仅使用Node内置测试和合成坐标/文本；不安装OCR SDK、不下载权重、不跑模型推理，也不读取照片。它不等于OCR识别精度或真机验收。根锁文件npm ci仍在每个job先执行。独立OCR网页构建/推理不在此步骤范围内。
+
+当前只有CI：没有部署job、服务器地址、环境凭据、Release或CD步骤。未来CD另行规划。本次不配置分支保护，不改变仓库权限；不要把CI配置生效描述为已禁止所有未通过提交合并。跳过CI的提交指令及GitHub批量推送等平台限制仍以[官方触发规则](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push)为准。

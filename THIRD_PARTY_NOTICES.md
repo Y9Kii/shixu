@@ -17,3 +17,9 @@
 `docs/screenshots/`是项目界面示例与合成验收场景，不是用户真实餐食、身体资料或手机私录。历史截图不代表当前默认布局，当前示例在README单独注明。
 
 其他开发依赖遵循各安装包的原许可；分发额外依赖、修改字体或替换素材时，应一并检查并保留对应声明。MIT授权不改变外部模型提供商的API服务条款，也不提供其密钥或付费额度。
+
+## 独立浏览器OCR实验
+
+experiments/browser-ocr为独立包，依赖不进入产品根package。SDK/OpenCV发布包声明Apache-2.0，ONNX Runtime Web声明MIT；以各安装包完整版权、NOTICE及许可为准。上游为[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)、[OpenCV.js打包项目](https://github.com/TechStark/opencv-js)、[ONNX Runtime](https://github.com/microsoft/onnxruntime)。固定版本见该目录package-lock.json。
+
+模型权重、字典、WASM、依赖源码和私人照片未包含在该检查点提交；model-manifest.json仅保存官方模型来源/体积/哈希。下载使用及以后分发需继续核查模型/字典和运行时各自完整许可与声明，不能因项目MIT重授上游资源。原型具备本地推理能力不表示完整分发审查已完成，也不表示拥有照片中包装商标授权。

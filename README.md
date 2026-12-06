@@ -1,5 +1,7 @@
 # 食序 · 轻盈日常
 
+[![CI](https://github.com/Y9Kii/shixu/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Y9Kii/shixu/actions/workflows/ci.yml?query=branch%3Amain)
+
 [公开主仓库](https://github.com/Y9Kii/shixu) · [MIT许可](LICENSE)
 
 本仓库由既有私有项目的审核快照首次公开，使用独立的干净历史。后续代码、PR和版本更新均在这里维护，旧私库归档只读；不会伪造此前的公开贡献记录。
@@ -23,6 +25,8 @@
 
 
 当前为 **本地/局域网试用的轻量记餐原型**。支持随手记餐、包装数值换算、个人营养参考、食材配方、再记一次、个人常吃、用户触发的AI拆菜候选，以及版本化本地食材目录和确定性营养范围计算。普通食物已有输入、结果与核对流程；公网账户、云同步、包装OCR及餐食照片尚未实现。
+
+另有[浏览器本地OCR独立原型](experiments/browser-ocr/README.md)供研究与继续开发，未进入产品导航或正式构建，不代表包装OCR已实现。
 
 项目定位、当前实现和版本条件分别见[文档导航](docs/index.md)、[当前交接](docs/handoff/CURRENT.md)、[产品愿景](docs/product/vision.md)和[产品路线图](docs/product/roadmap.md)。特定日期的测试数字与实际操作保留在验收证据中，不在README中冒充永久当前状态。
 
@@ -55,7 +59,7 @@ npm.cmd run build
 npm.cmd run preview -- --host 127.0.0.1
 ```
 
-默认`npm run build`只生成正式产品到`dist`并审计产物；设计展示/代表性实验改用`npm run build:lab`输出到`dist-lab`，开发时仍可直接访问实验HTML。公开仓库CI分别运行单worker门禁、双worker稳定性和类型/服务端/脚本/构建检查，不调用模型或部署；见[构建与自动检查](docs/standards/build-and-ci.md)。
+默认`npm run build`只生成正式产品到`dist`并审计产物；设计展示/代表性实验改用`npm run build:lab`输出到`dist-lab`，开发时仍可直接访问实验HTML。公开仓库CI在每次push及PR更新时自动检出代码、按锁文件安装依赖，分别运行单worker门禁、双worker稳定性、类型/服务端/脚本、OCR离线测试及构建隔离检查，不调用模型或部署；见[构建与自动检查](docs/standards/build-and-ci.md)。
 
 ## 可以检查什么
 
