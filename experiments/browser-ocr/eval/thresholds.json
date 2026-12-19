@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "status": "initial-engineering-targets-not-certification",
+  "metrics": {
+    "coreFieldAccuracy": {
+      "poc": 0.95,
+      "mvp": 0.99
+    },
+    "clearWholeTableAccuracy": {
+      "poc": 0.85,
+      "mvp": 0.95
+    },
+    "readableWholeTableAccuracy": {
+      "poc": 0.7,
+      "mvp": 0.85
+    },
+    "withoutLlmSuccessRate": {
+      "poc": 0.7,
+      "mvp": 0.85
+    },
+    "basisAccuracy": {
+      "poc": 0.95,
+      "mvp": 0.99
+    },
+    "abnormalSafeHandlingRate": {
+      "poc": 0.95,
+      "mvp": 1
+    },
+    "warmP95Ms": {
+      "poc": 8000,
+      "mvp": 3000
+    },
+    "unflaggedSevereErrors": {
+      "poc": "record-and-analyze",
+      "mvp": 0
+    },
+    "pageFreezes": {
+      "poc": 0,
+      "mvp": 0
+    },
+    "missingSilentlyZeroed": {
+      "poc": 0,
+      "mvp": 0
+    },
+    "existingBusinessRegressionPassRate": {
+      "poc": 1,
+      "mvp": 1
+    }
+  },
+  "acceptance": "not-assessed-until-independent-data-and-device-evidence"
+}

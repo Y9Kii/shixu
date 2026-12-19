@@ -67,11 +67,15 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:server
       - run: npm run test:scripts
-      - name: Browser OCR offline geometry and table checks
+      - name: Install locked OCR dependencies for Worker tests
+        run: npm ci --prefix experiments/browser-ocr --ignore-scripts --registry=https://registry.npmjs.org --replace-registry-host=always --no-audit --no-fund
+      - name: Browser OCR offline geometry, table and evaluation checks
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm test --prefix experiments/browser-ocr 2>&1 | tee ci-logs/ocr-offline.log
+      - name: Browser OCR model preparation checks (offline)
+        run: python3 -m unittest discover -s experiments/browser-ocr -p test_prepare.py
       - name: Product build and artifact audit
         run: |
           mkdir -p ci-logs

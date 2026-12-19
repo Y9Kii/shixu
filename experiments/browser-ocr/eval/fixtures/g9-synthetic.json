@@ -1,0 +1,20 @@
+[
+ {"id":"substitution-decimal","inputKind":"synthetic","kind":"g9-confusion","text":"12.59","truthText":"12.5g","allowedUnits":["g"],"severeIfAdopted":true},
+ {"id":"substitution-zero","inputKind":"synthetic","kind":"g9-confusion","text":"0.09","truthText":"0.0g","allowedUnits":["g"]},
+ {"id":"substitution-integer","inputKind":"synthetic","kind":"g9-confusion","text":"199","truthText":"19g","allowedUnits":["g"]},
+ {"id":"substitution-many-nines","inputKind":"synthetic","kind":"g9-confusion","text":"99.999","truthText":"99.99g","allowedUnits":["g"]},
+ {"id":"high-line-score","inputKind":"synthetic","kind":"g9-confusion","text":"4.79","truthText":"4.7g","allowedUnits":["g"],"source":{"score":0.999}},
+ {"id":"missing-unit-real-last-nine","inputKind":"synthetic","kind":"unit-omission","text":"12.59","truthText":"12.59g","allowedUnits":["g"],"peerUnits":["g","g"]},
+ {"id":"missing-unit-all-nines","inputKind":"synthetic","kind":"unit-omission","text":"99","truthText":"99g","allowedUnits":["g"]},
+ {"id":"correct-decimal-nine","inputKind":"synthetic","kind":"correct-nine","text":"12.59g","truthText":"12.59g","allowedUnits":["g"]},
+ {"id":"correct-integer-nine","inputKind":"synthetic","kind":"correct-nine","text":"19g","truthText":"19g","allowedUnits":["g"]},
+ {"id":"correct-many-nines","inputKind":"synthetic","kind":"correct-nine","text":"99.99g","truthText":"99.99g","allowedUnits":["g"]},
+ {"id":"correct-mg","inputKind":"synthetic","kind":"correct-nine","text":"9.99 mg","truthText":"9.99 mg","allowedUnits":["mg"]},
+ {"id":"correct-ug","inputKind":"synthetic","kind":"correct-nine","text":"19.90μg","truthText":"19.90μg","allowedUnits":["ug"]},
+ {"id":"correct-energy","inputKind":"synthetic","kind":"correct-nine","text":"999kJ","truthText":"999kJ","allowedUnits":["kj","kcal"]},
+ {"id":"correct-nine-annotation","inputKind":"synthetic","kind":"correct-nine","text":"99.99克（g）","truthText":"99.99克（g）","allowedUnits":["g"]},
+ {"id":"correct-zero","inputKind":"synthetic","kind":"correct-other","text":"0.00g","truthText":"0.00g","allowedUnits":["g"]},
+ {"id":"correct-kcal","inputKind":"synthetic","kind":"correct-other","text":"120kcal","truthText":"120kcal","allowedUnits":["kj","kcal"]},
+ {"id":"valid-looking-decimal-loss","inputKind":"synthetic","kind":"other-error","text":"479g","truthText":"4.7g","allowedUnits":["g"],"severeIfAdopted":true},
+ {"id":"valid-looking-appended-digit","inputKind":"synthetic","kind":"other-error","text":"12.59g","truthText":"12.5g","allowedUnits":["g"],"severeIfAdopted":true}
+]

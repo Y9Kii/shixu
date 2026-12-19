@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "datasetId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sampleId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "imagePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "imageSHA256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "split": {
+            "enum": [
+              "development",
+              "validation",
+              "holdout"
+            ]
+          },
+          "primaryCategory": {
+            "enum": [
+              "clear",
+              "layout",
+              "lighting",
+              "geometry",
+              "units",
+              "invalid"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "readability": {
+            "enum": [
+              "readable",
+              "unreadable",
+              "partial"
+            ]
+          },
+          "annotationStatus": {
+            "enum": [
+              "draft",
+              "reviewed"
+            ]
+          },
+          "truthPath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "truthSHA256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "sampleId",
+          "imagePath",
+          "imageSHA256",
+          "groupId",
+          "split",
+          "primaryCategory",
+          "tags",
+          "readability",
+          "annotationStatus",
+          "truthPath",
+          "truthSHA256"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "version",
+    "datasetId",
+    "samples"
+  ],
+  "additionalProperties": false
+}

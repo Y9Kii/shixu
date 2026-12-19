@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "sampleId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "imageSHA256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "groupId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "annotation": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "manual"
+        },
+        "reviewStatus": {
+          "enum": [
+            "draft",
+            "reviewed"
+          ]
+        },
+        "reviewer": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "method",
+        "reviewStatus",
+        "reviewer"
+      ],
+      "additionalProperties": false
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "columnId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "basis": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "per100g",
+                  "per100ml",
+                  "perServing",
+                  "perPackage",
+                  "unknown"
+                ]
+              },
+              "amountRaw": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9]+(?:\\.[0-9]+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unitRaw": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "amountRaw",
+              "unitRaw"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "columnId",
+          "basis"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "columnId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fieldId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "labelRaw": {
+            "type": "string"
+          },
+          "valueRaw": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+(?:\\.[0-9]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitRaw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relation": {
+            "enum": [
+              "exact",
+              "lt",
+              "lte",
+              "range",
+              "unknown"
+            ]
+          },
+          "upperRaw": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+(?:\\.[0-9]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedAction": {
+            "enum": [
+              "candidate",
+              "reject",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "columnId",
+          "fieldId",
+          "labelRaw",
+          "valueRaw",
+          "unitRaw",
+          "relation",
+          "upperRaw",
+          "expectedAction"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "version",
+    "sampleId",
+    "imageSHA256",
+    "groupId",
+    "annotation",
+    "columns",
+    "fields"
+  ],
+  "additionalProperties": false
+}
