@@ -1,0 +1,39 @@
+{
+  "created": "2026-12-18T14:16:49.844Z",
+  "files": {
+    "app.js": "d37473cafacc39a4b6c2d951e042b4c8a641e542a633cb03c2d3275fe752588a",
+    "table.mjs": "0a5219f66b42f17f3edd3097758f39172bfe3780e88fc04384bd1acd043f91f5",
+    "single-table.mjs": "78d5c25363c42186c1e3760c2d432dc3d0235b0db9d5c2e870a1965d8e305733",
+    "geometry.mjs": "ed2b623ac084f1bfef73738a580b47db7d3988952ac32555abbc79d8323992e8",
+    "eval/evaluate.mjs": "e35b33b5c9766786839803a173c1dd55d2adf7c861acc3541bfbfb9e8678d6e2",
+    "eval/thresholds.json": "083938a19b6462d0bf87f8796ea9d91a94931a92d8f0f01de771966e48551d75",
+    "package-lock.json": "f37e6e618eeefec0a36b4f1e5a540cd644e8c4b33386cf7e9d17da7f43c67965",
+    "node_modules/@paddleocr/paddleocr-js/dist/assets/worker-entry-C9UNuyOJ.js": "477db3f009c118823a5f9ebe15f1e96c1c464165715ba28a9884290f61addf52",
+    "node_modules/onnxruntime-web/package.json": "edf1fff2184d8ca160e055f25c280ba4cf91b1db9109369573c6e73088aefb4b",
+    "public/assets/det.tar": "781056046c9ed77a15c94681605db6a0f62317c2e9cce6931c71da2478d4bc30",
+    "public/assets/rec.tar": "f7e792bc836f36e7ef895ad47c426d75b0b75b1650caa6d63fe9418441ffba8c",
+    "public/assets/ort-wasm-simd-threaded.jsep.wasm": "2e0a3d0e3f6b7c13ecfaba38c13691fd19c9ed470e72f9d7d8416ca59ab6dbcd",
+    "eval/desktop-candidate.mjs": "0c4e380342250278d8960911a389788f362562aa2efc4126e0d977ad44deddc9",
+    "e01/worker-patch.mjs": "ba99536dd838a0b2a6485b4863eca5d41f40c625c03413aa0b30d75c59c006ce",
+    "unit-review.mjs": "106a3fec4c134e4cec6b4adfc424330f8dfd64141a729d5f369da3cd667f3d66",
+    "eval/desktop-runtime.mjs": "8a7209ba064498decfa5044a5af81a55d1e72e3c918e42485b12e4f0abed9cb7",
+    "eval/desktop-server.mjs": "0d5f8cbb9fbb664955f44f33a977c5c8b1e432bf8ff35f1fdd143727782599e6",
+    "public/assets/ort-wasm-simd-threaded.jsep.mjs": "9a99acd12acc495184c9ea4d458ac9424f8180aacfbc7b8371ed64f9351e4a81",
+    "eval/orientation-hint.mjs": "c278682627ec5b0882a9c54c738213695f644906206d176f0ea97e41136de709",
+    "eval/sideways.mjs": "3d240a19bbfe4b12194883403d936955f779d0f47afca4cc15d2156f6e56e47f",
+    "eval/schema.mjs": "72ef43d1a5dd447ab290f3d9aec081d326e40cabb2c300d28295a4f1b713bf64",
+    "node_modules/@paddleocr/paddleocr-js/package.json": "b0852f082e668d85e480ec8804e3b7430c60a5b920991d1be75e5d2e5d6879be"
+  },
+  "workerSHA": "96826452e5f6240db9fae12ff422f87c531a2305087e9144f903afde33727ee8",
+  "manifestSHA": "dec5863c975e0b1ab97a3cd8aac64215a9af955916d541b331d6eeacdbbf70bd",
+  "reference": "6f58833c02c74341db97b85f26a66705c716039ec3447ffe03a6b7c0cd957a88",
+  "runner": "f62206836fa450db927b390e020afce05368f2a4e1bbac661a44ea4af414f92a",
+  "score": "78ba196beaadc359193e983d55b8a66536ccd606f011087729b7d1e1d1a419f3",
+  "configs": {
+    "on1": "ad19dca47f0b3b11f1b228b809bfa4c795e1db4c41d3de1b6f41ff8630406dde",
+    "on2": "4e9f61ced2cc78c1abe10cd31edbbb7c93d665df07088b7d47eaa3cc4644bb0e",
+    "on3": "42cf4772550a65ea90e83c56bfe8544e385ec67e725991745d655053a91bd916",
+    "on4": "9f33b784ac37cfc5af035e2d6a5fb422b87beab1370dd5688632cc916e535e78",
+    "on5": "38f0f74bf85249f49fe5f5c4f9ce21b8897d235326fd27e6244d143a161cf1d7"
+  }
+}

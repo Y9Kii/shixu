@@ -1,3 +1,4 @@
+// Legacy pilot only: fixed historical selection/rotation. Use eval/run.mjs for new explicit datasets.
 import fs from 'node:fs';import {tableCandidates} from './table.mjs';
 const [rawPath,truthPath,outPath]=process.argv.slice(2);const data=JSON.parse(fs.readFileSync(rawPath)),truth=JSON.parse(fs.readFileSync(truthPath));
 const alias=n=>n==='反式脂肪'?'反式脂肪酸':n;

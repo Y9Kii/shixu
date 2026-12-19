@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "evaluationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "selection": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sampleId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "imageSHA256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "split": {
+            "enum": [
+              "development",
+              "validation",
+              "holdout"
+            ]
+          },
+          "outputPath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outputSHA256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "adapter": {
+            "enum": [
+              "paddle-v1",
+              "normalized-v1"
+            ]
+          },
+          "recordIndex": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "columnId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "transformation": {
+            "type": "object",
+            "properties": {
+              "rotationDegrees": {
+                "type": "number"
+              },
+              "crop": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "w": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "h": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "w",
+                      "h"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "colorMode": {
+                "enum": [
+                  "original",
+                  "grayscale"
+                ]
+              }
+            },
+            "required": [
+              "rotationDegrees",
+              "crop"
+            ],
+            "additionalProperties": false
+          },
+          "model": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sdk": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ort": {
+                "type": "string",
+                "minLength": 1
+              },
+              "weightsSHA256": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "id",
+              "sdk",
+              "ort",
+              "weightsSHA256"
+            ],
+            "additionalProperties": false
+          },
+          "code": {
+            "type": "object",
+            "properties": {
+              "commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "dirty": {
+                "type": "boolean"
+              },
+              "diffSHA256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "commit",
+              "dirty",
+              "diffSHA256"
+            ],
+            "additionalProperties": false
+          },
+          "environment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "desktop",
+                  "phone",
+                  "synthetic"
+                ]
+              },
+              "browser": {
+                "type": "string",
+                "minLength": 1
+              },
+              "system": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "browser",
+              "system"
+            ],
+            "additionalProperties": false
+          },
+          "cacheState": {
+            "enum": [
+              "cold",
+              "warm",
+              "unknown"
+            ]
+          },
+          "status": {
+            "enum": [
+              "success",
+              "error",
+              "cancelled"
+            ]
+          },
+          "inputKind": {
+            "enum": [
+              "real",
+              "synthetic"
+            ]
+          }
+        },
+        "required": [
+          "runId",
+          "sampleId",
+          "imageSHA256",
+          "groupId",
+          "split",
+          "outputPath",
+          "outputSHA256",
+          "adapter",
+          "recordIndex",
+          "columnId",
+          "transformation",
+          "model",
+          "code",
+          "environment",
+          "cacheState",
+          "status",
+          "inputKind"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "version",
+    "evaluationId",
+    "selection",
+    "runs"
+  ],
+  "additionalProperties": false
+}
