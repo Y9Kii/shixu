@@ -61,3 +61,59 @@ test('zero-area polygons cannot establish trustworthy table evidence',()=>{
   const items=table().map(i=>({...i,poly:[[0,0],[0,0],[0,0],[0,0]]}));
   const r=singleTableCandidates(items);assert.equal(r.status,'retake-uncertain-table');assert.deepEqual(r.rows,[]);
 });
+
+test('explicit serving declaration preserves OCR evidence and requires a unique positive quantity',()=>{
+  for(const [text,amount,unit] of [['每份： 28 克（1袋）','28','克'],['每份:0.5mL','0.5','mL']]){
+    const raw=table();
+    raw[1].text=text;
+    const r=singleTableCandidates(raw);
+    assert.equal(r.status,'single-table-candidate');
+    assert.equal(r.basis.kind,'perServing');
+    assert.equal(r.basis.amount,amount);
+    assert.equal(r.basis.unit,unit);
+    assert.equal(r.evidence.basisBoxes[0].text,text);
+    assert.equal(r.rows[1].value,'19.9');
+  }
+  for(const text of ['每份','每份：','每份:0.00g','每份:10','每份:9%','每份:8克或9克','建议每份:20g','每份:2g(3g)']){
+    const raw=table();
+    raw[1].text=text;
+    assert.equal(singleTableCandidates(raw).rows.length,0,text);
+  }
+  const both=[...table(),box('每份：20克',300,30)];
+  assert.equal(singleTableCandidates(both).status,'retake-multiple-tables');
+});
+
+test('a trailing package-count note keeps its raw index and does not become a second column',()=>{
+  const note=box('每份25克，约3块，本包装含4份。',0,250,350);
+  const raw=[note,...table()];
+  const r=singleTableCandidates(raw);
+  assert.equal(r.status,'single-table-candidate');
+  assert.equal(r.basis.kind,'per100g');
+  assert.equal(r.evidence.packageFootnote.index,0);
+  assert.equal(r.evidence.packageFootnote.text,note.text);
+  assert.equal(r.rows[0].evidence.selectedValueBox.index,4);
+  assert.equal(raw.length,13);
+  const drink=table();
+  drink[1].text='每100毫升';
+  const liquid=singleTableCandidates([...drink,box('每份50mL，本包装约含4份。NRV=营养素参考值',0,250)]);
+  assert.equal(liquid.basis.kind,'per100ml');
+});
+
+test('reject ambiguous second bases even when a serving note is present',()=>{
+  const note=box('每份25克，本包装含4份。',0,250);
+  for(const raw of [
+    [...table(),box('每份25克',0,250)],
+    [...table(),box(note.text,300,30)],
+    [...table(),note,box('项目',0,290)],
+    [...table(),note,box('营养成分表',400,0)],
+    [...table(),note,box('能量',400,65)],
+    [...table(),note,box('每100毫升',300,30)],
+    [...table(),{...note,text:note.text+'每100毫升'}],
+    [...table().slice(1),note],
+    [...table().filter(i=>i.text!=='脂肪'),note],
+  ]){
+    const r=singleTableCandidates(raw);
+    assert.equal(r.status,'retake-multiple-tables');
+    assert.equal(r.rows.length,0);
+  }
+});

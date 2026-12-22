@@ -4,7 +4,22 @@ function info(item){const xs=item.poly.map(p=>p[0]),ys=item.poly.map(p=>p[1]);re
 function label(text){return names.find(n=>{if(!text.startsWith(n))return false;const rest=text.slice(n.length);return rest===''||/^\((乳糖|一水肌酸)\)$/.test(rest)||magnitude(rest);});}
 function magnitude(text){const m=text.match(/^(\d+(?:\.\d+)?)(千焦|千卡|毫克|微克|克|kcal|kJ|mg|μg|g)(?:\([a-zA-Z]+\))?$/i);return m?{value:m[1],unit:m[2]}:null;}
 function compatible(name,value){return name==='能量'?/^(千焦|千卡|kJ|kcal)$/i.test(value.unit):['钠','钙','维生素C'].includes(name)?/^(毫克|mg)$/i.test(value.unit):/^(克|g)$/i.test(value.unit);}
-function basisOf(items){const found=[];for(const i of items){let m=i.text.match(/每100(毫升|mL|ml|克|g)/);if(m)found.push({kind:/^(毫升|ml)$/i.test(m[1])?'per100ml':'per100g',amount:'100',unit:m[1],raw:i.text});else if(m=i.text.match(/每份\(?(\d+(?:\.\d+)?)(毫升|mL|ml|克|g)/))found.push({kind:'perServing',amount:m[1],unit:m[2],raw:i.text});}return found.length===1?found[0]:{kind:'unknown',amount:null,unit:null,raw:null};}
+// NFKC maps both colon forms to ":". Require the entire declaration, including
+// an optional package count, so a sentence or a second amount cannot qualify.
+export const servingDeclaration=/^每份:((?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*))(毫升|mL|ml|克|g)(?:\([1-9]\d*(?:盒|袋|包|瓶|片|杯)\))?$/;
+function basisOf(items){
+ const found=[];
+ for(const {text} of items){
+  const hundred=text.match(/每100(毫升|mL|ml|克|g)/);
+  if(hundred){
+   found.push({kind:/^(毫升|ml)$/i.test(hundred[1])?'per100ml':'per100g',amount:'100',unit:hundred[1],raw:text});
+   continue;
+  }
+  const serving=text.match(/每份\(?(\d+(?:\.\d+)?)(毫升|mL|ml|克|g)/)??text.match(servingDeclaration);
+  if(serving)found.push({kind:'perServing',amount:serving[1],unit:serving[2],raw:text});
+ }
+ return found.length===1?found[0]:{kind:'unknown',amount:null,unit:null,raw:null};
+}
 // Polygon ordering follows the OCR adapter contract: TL, TR, BR, BL.
 const boxEvidence=i=>({index:i.index,text:i.originalText,poly:i.poly,score:i.score});
 function direction(i){

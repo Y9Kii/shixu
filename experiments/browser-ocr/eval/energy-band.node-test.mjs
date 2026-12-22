@@ -40,8 +40,14 @@ test('keep exact energy, units, precision, neighbouring value and single-table e
 function mockCanvas(t){
   const previous=globalThis.document;
   t.after(()=>{if(previous===undefined)delete globalThis.document;else globalThis.document=previous});
-  globalThis.document={createElement:()=>({getContext:()=>({translate(){},rotate(){},drawImage(){}})})};
+  globalThis.document={createElement:()=>({getContext:()=>({
+    translate(){},rotate(){},drawImage(){},
+    getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})
+  })})};
 }
+
+// Exercise the band fallback when the preceding recognition replay is inconclusive.
+const replay=async crops=>({results:crops.map(()=>({text:'',score:0}))});
 
 test('a rejected small pass preserves the attempt and retries the original region',async t=>{
   mockCanvas(t);
@@ -49,7 +55,7 @@ test('a rejected small pass preserves the attempt and retries the original regio
   const queue=[original(),bad,local()];
   const out=await recognize({width:500,height:400},async (canvas,limit)=>{
     calls.push([canvas.height,limit]);return {items:queue.shift()};
-  },{});
+  },{replay});
   assert.deepEqual(calls,[[400,960],[162,320],[332,960]]);
   assert.equal(out.crop.attempt.result.items,bad);
   assert.equal(out.candidates.rows[0].value,'299');
@@ -63,7 +69,7 @@ test('do not retry away a multi-table warning in the small pass',async t=>{
   const out=await recognize({width:500,height:400},async()=>{
     assert.ok(queue.length);
     return {items:queue.shift()};
-  },{});
+  },{replay});
   assert.equal(out.candidates.status,'retake-multiple-tables');
   assert.deepEqual(out.candidates.rows,[]);
 });
@@ -75,7 +81,7 @@ test('the full region remains available as a control',async t=>{
     const out=await recognize({width:500,height:400},async canvas=>{
       heights.push(canvas.height);
       return {items:queue.shift()};
-    },{band});
+    },{band,replay});
     assert.deepEqual(heights,[400,band?162:332]);
     assert.deepEqual(out.candidates.rows.map(r=>r.value),['299','9.9','0','12.59',null]);
   }
