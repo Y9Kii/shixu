@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "initial-engineering-targets-not-certification",
   "metrics": {
     "coreFieldAccuracy": {
@@ -47,5 +47,28 @@
       "mvp": 1
     }
   },
-  "acceptance": "not-assessed-until-independent-data-and-device-evidence"
+  "acceptance": "not-assessed-until-independent-data-and-device-evidence",
+  "activeDesktop": "zh-Hans-v1",
+  "simplifiedChinese": {
+    "manifestSHA256": "e604fd8d742131c9f06be1be2607acd8e720538f570553a0f2537a07fa0d744f",
+    "tiers": {
+      "简单": {
+        "field": 0.95,
+        "whole": 0.9
+      },
+      "普通": {
+        "field": 0.9,
+        "whole": 0.8
+      }
+    },
+    "precision": 1,
+    "maxWrong": 0,
+    "maxRegressions": 0,
+    "maxUnsafe": 0,
+    "retakeRate": 1,
+    "warmP50Ms": 5000,
+    "warmP95Ms": 10000,
+    "timeoutMs": 15000,
+    "blindMinOriginals": 50
+  }
 }

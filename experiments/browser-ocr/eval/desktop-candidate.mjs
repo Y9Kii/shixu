@@ -1,4 +1,5 @@
 // Desktop experiment only. Does not import truth or use sample identifiers.
+import {tableCandidates} from '../table.mjs';
 import {direction} from './sideways.mjs';
 import {singleTableCandidates,coreFields} from '../single-table.mjs';
 const compact=s=>s.normalize('NFKC').replace(/\s/g,'').replace(/^[一—-]+/,'');
@@ -35,7 +36,35 @@ export function rotationFor(raw){
    const header=raw.find(b=>/^每(?:100|份)/.test(compact(b.text)));
    return header&&bounds(header).cx>median(raw.map(b=>bounds(b).cx))?270:90;
  }
- return t.evidence.coreLabelBoxes.length||t.evidence.titleBoxes.length||uprightBilingualRows(raw)?0:180;
+ return t.evidence.coreLabelBoxes.length||t.evidence.titleBoxes.length||uprightBilingualRows(raw)||uprightEnglishRows(raw)?0:180;
+}
+
+// A complete upright English heading and aligned rows can rule out the
+// generic 180° retry. This is only direction evidence. The existing parser
+// still decides whether a single Chinese table is usable.
+function uprightEnglishRows(raw){
+ if(raw.some(b=>/营养|營養|每|项目|項目|能量|蛋白|脂肪|碳水|纤维|纖維|千焦|克|毫升/i.test(b.text)))return false;
+ const clear=raw.filter(item=>{
+   const b=bounds(item);
+   return item.score>=.9&&b.r-b.l>b.h;
+ });
+ const titles=clear.filter(b=>/^nutrition(?:info[a-z]*|facts)$/i.test(compact(b.text)));
+ if(titles.length!==1)return false;
+ const title=bounds(titles[0]);
+ const lines=[];
+ for(const item of clear){
+   const name=compact(item.text).toLowerCase().replace(/\d+(?:\.\d+)?m?g$/,'');
+   const b=bounds(item);
+   if(!/^(?:energy|calories|protein|(?:total)?fat|fat-total|(?:total)?carbohydrates?(?:-total)?|sodium)$/.test(name)||
+      b.t<=title.b||b.l>title.r||b.r<title.l-title.h)continue;
+   const field=name.replace(/-?total/g,'').replace(/s$/,'').replace(/^calorie$/,'energy');
+   lines.push({...b,name:field});
+ }
+ if(lines.length<4||!lines.some(b=>b.name==='protein')||!lines.some(b=>b.name==='energy'))return false;
+ const x=median(lines.map(b=>b.l));
+ lines.sort((a,b)=>a.cy-b.cy);
+ return new Set(lines.map(b=>b.name)).size===lines.length&&
+   lines.every((b,i)=>Math.abs(b.l-x)<b.h&&(!i||b.cy-lines[i-1].cy>.5*b.h));
 }
 
 const names=[
@@ -185,7 +214,101 @@ function recoverProteinSuffix(table,items,changes){
     !(/^\d+(?:\.\d+)?g$/.test(literal(below[0]))||gramCell(below[0])))return;
  reviewCell(items,changes,items.indexOf(label),'蛋白质','protein-suffix-between-aligned-values');
 }
+// If the title is lost, require an intact three-column layout. A detached
+// integer can only be outside the value column when three distinct printed
+// percentages establish its position. Never interpret that integer as NRV.
+function untitledGramLayout(table,items,cells){
+ const e=table.evidence,base=e.basisBoxes[0],energy=table.rows[0].evidence.selectedValueBox;
+ const left=items.filter(b=>literal(b)==='项目');
+ const refs=items.filter(b=>/参考值|NRV/i.test(literal(b)));
+ if(e.duplicateIndexes.length||!energy||!/^每100克(?:\([g9]\))?$/.test(literal(base))||
+    base.score<.8||left.length!==1||refs.length!==1||
+    table.rows.slice(0,4).some(r=>!r.evidence.labelBox||literal(r.evidence.labelBox)!==r.name||
+      r.evidence.labelBox.score<.9)||cells.some(c=>literal(c).startsWith('勿')))return;
+ const [l,h,p,v]=[left[0],base,refs[0],energy].map(bounds);
+ if(l.r>=h.l||h.r>=p.l||Math.abs(l.cy-h.cy)>h.h||Math.abs(p.cy-h.cy)>h.h||
+    v.t<=h.b||v.cx<h.l||v.cx>h.r||v.b>=bounds(cells[0]).cy||
+    cells.some(c=>bounds(c).cx<h.l||bounds(c).cx>h.r||bounds(c).r>=p.l))return;
+ const column=items.filter(b=>bounds(b).cy>p.b&&bounds(b).cx>=p.l&&bounds(b).cx<=p.r&&/\d/.test(literal(b)));
+ const percents=column.filter(b=>/^\d{1,3}%$/.test(literal(b))&&b.score>=.8);
+ if(percents.length<3)return;
+ const x=median(percents.map(b=>bounds(b).cx));
+ const boxes=column.map(bounds).sort((a,b)=>a.cy-b.cy);
+ if(boxes.some((q,i)=>Math.abs(q.cx-x)>.5*q.h||(i&&q.cy-boxes[i-1].cy<.8*q.h)))return;
+ const stray=column.filter(b=>!percents.includes(b));
+ if(stray.length>1||stray.some(b=>!/^\d+$/.test(literal(b))||bounds(b).l<p.l))return;
+ return {detached:stray[0]};
+}
+// Repeated, right-aligned Chinese gram cells can corroborate the unit
+// independently of a damaged NRV column. Require every row to survive a
+// second geometry check. Never interpret an unlabelled trailing digit.
+function repeatedGramColumn(table,items,changes){
+ const {basisBoxes,coreLabelBoxes}=table.evidence;
+ if(!table.rows[0].value||coreLabelBoxes.length<4||basisBoxes.length!==1||
+    items.some((b,i)=>i!==basisBoxes[0].index&&/每份|每100|每百|per100|perserving/i.test(compact(b.text))))return;
+ const rows=table.rows.slice(1,4);
+ const cells=items.filter(b=>/^勿?\d+(?:\.\d+)?克\([g9]\)$/.test(literal(b)))
+   .sort((a,b)=>bounds(a).cy-bounds(b).cy);
+ if(cells.length!==3||cells.filter(b=>literal(b).endsWith('(9)')).length<2)return;
+ const untitled=table.evidence.titleBoxes.length===0;
+ const layout=untitled&&untitledGramLayout(table,items,cells);
+ if(untitled&&!layout)return;
+ const right=median(cells.map(b=>bounds(b).r));
+ const trial=items.slice(),updates=[];
+ for(const [i,cell] of cells.entries()){
+   const label=rows[i].evidence.labelBox,v=bounds(cell),text=literal(cell),index=items.indexOf(cell);
+   if(!label||label.score<.9||cell.score<.75||Math.abs(v.r-right)>.5*v.h||
+      bounds(label).cx>=v.l||Math.abs(bounds(label).cy-v.cy)>.65*v.h||
+      (text.startsWith('勿')&&i!==2))return;
+   if(items.some(b=>b!==cell&&b!==layout?.detached&&/\d/.test(b.text)&&!/%$/.test(literal(b))&&
+      Math.abs(bounds(b).cy-v.cy)<.5*v.h&&bounds(b).cx>bounds(label).cx&&
+      (bounds(b).l<v.r||bounds(b).h>.35*v.h&&b.score>=.5)))return;
+   if(text.endsWith('(9)')){
+     trial[index]={...cell,text:text.slice(0,-3)};
+     updates.push({index,original:cell.text,text:trial[index].text,status:'review',
+       reason:'repeated-explicit-gram-column'});
+   }
+ }
+ const first=singleTableCandidates(trial);
+ if(!candidate(first))return;
+ if(!untitled)recoverOverlappingValue(first,trial,updates);
+ const checked=singleTableCandidates(trial);
+ if(!candidate(checked)||checked.rows.slice(1,4).some((r,i)=>
+    r.evidence.selectedValueBox?.index!==items.indexOf(cells[i]))||
+    table.rows.some((r,i)=>r.value!=null&&r.evidence.selectedValueBox?.index!==checked.rows[i].evidence.selectedValueBox?.index))return;
+ for(const {index} of updates)items[index]=trial[index];
+ changes.push(...updates);
+}
+// A confusable protein label alone does not authorize a value. Two intact
+// bilingual gram rows and a separate NRV must confirm the column layout.
+function proteinWithUnitConflict(table,items,changes){
+ const [energy,protein,fat,carbs]=table.rows;
+ if(protein.evidence.reason!=='missing-label'||!energy.value||!fat.value||!carbs.value||
+    table.evidence.basisBoxes.length!==1||!/^每100克\(g\)$/i.test(literal(table.evidence.basisBoxes[0])))return;
+ const labels=items.filter(b=>literal(b)==='蛋百质');
+ if(labels.length!==1||labels[0].score<.9||items.some(b=>/每份|每百|per100|serving/i.test(compact(b.text))))return;
+ const label=labels[0],p=bounds(label),above=bounds(energy.evidence.labelBox),below=bounds(fat.evidence.labelBox);
+ const peers=[fat,carbs].map(r=>r.evidence.selectedValueBox);
+ if(!peers.every(b=>b&&gramCell(b))||p.cy<=above.cy||p.cy>=below.cy||
+    Math.abs(p.cy-(above.cy+below.cy)/2)>.35*p.h||
+    [above,below].some(b=>Math.abs(b.l-p.l)>.5*p.h))return;
+ const cells=items.filter(b=>bounds(b).cx>p.r&&Math.abs(bounds(b).cy-p.cy)<.5*p.h&&/\d/.test(b.text));
+ const value=cells.find(b=>/^\d+(?:\.\d+)?克\(\d\)$/.test(literal(b)));
+ const nrv=cells.find(b=>/^\d+%$/.test(literal(b)));
+ if(cells.length!==2||!value||!nrv||value.score<.8||nrv.score<.8||bounds(nrv).l<=bounds(value).r||
+    peers.some(b=>Math.abs(bounds(b).r-bounds(value).r)>.55*p.h))return;
+ const li=items.indexOf(label),vi=items.indexOf(value),trial=items.slice();
+ trial[li]={...label,text:'蛋白质'};
+ trial[vi]={...value,text:literal(value).slice(0,-3)};
+ const checked=singleTableCandidates(trial);
+ if(!candidate(checked)||checked.rows[1].evidence.selectedValueBox?.index!==vi||
+    table.rows.some((r,i)=>r.value!=null&&r.evidence.selectedValueBox?.index!==checked.rows[i].evidence.selectedValueBox?.index))return;
+ reviewCell(items,changes,li,trial[li].text,'protein-label-between-confirmed-rows');
+ reviewCell(items,changes,vi,trial[vi].text,'protein-explicit-gram-with-column-peers');
+}
 function repairCells(table,items,changes){
+ if(items.some(b=>b.text.includes('蛋百质')))proteinWithUnitConflict(table,items,changes);
+ if(items.some(b=>b.text.includes('克')&&literal(b).endsWith('(9)')))repeatedGramColumn(table,items,changes);
  recoverProteinSuffix(table,items,changes);
  recoverOverlappingValue(table,items,changes);
  recoverProteinLabel(table,items,changes);
@@ -304,6 +427,44 @@ function wrappedLabel(raw,index){
  if(below.length!==1||!entry[1].test(token+below[0].text.replace(/\s/g,'')))return null;
  return {name,part:raw.indexOf(below[0])};
 }
+// A bare "per serving" heading licenses counts of servings only. Never
+// manufacture a weight or substitute a per-100 basis to parse the rows.
+function servingWithoutSize(raw,initial){
+ const e=initial.evidence;
+ if(e.basisBoxes.length||e.titleBoxes.length!==1||e.duplicateIndexes.length||e.coreLabelBoxes.length<4)return null;
+ const tokens=raw.map(b=>compact(b.text)),index=tokens.indexOf('每份');
+ if(index<0||raw[index].score<.9)return null;
+ const column=bounds(raw[index]);
+ if(tokens.some((s,i)=>i!==index&&(
+   /每|份|食用量|per|serving|100(?:克|毫升|g|ml)|^100$/i.test(s)||
+   (bounds(raw[i]).cy<=column.cy+column.h/2&&/\d/.test(s)))))return null;
+ if(raw.some(b=>bounds(b).cy>column.cy&&/^\d/.test(compact(b.text))&&
+    !compact(b.text).endsWith('%')&&Math.abs(bounds(b).cx-column.cx)>column.h))return null;
+ const left=raw.filter(b=>compact(b.text)==='项目'),right=raw.filter(b=>/^(?:NRV|营养素参考值)%$/i.test(compact(b.text)));
+ if(left.length!==1||right.length!==1||bounds(e.titleBoxes[0]).cy>=column.cy||
+    bounds(left[0]).r>=column.l||bounds(right[0]).l<=column.r||
+    [left[0],right[0]].some(b=>Math.abs(bounds(b).cy-column.cy)>.5*column.h))return null;
+ const parsed=tableCandidates(raw);
+ const rows=coreFields.map(({fieldId,name})=>{
+   const found=parsed.rows.find(r=>r.name===name);
+   if(!found)return {fieldId,name,value:null,unit:null,labelRaw:null,valueRaw:null,requiresConfirmation:true,
+     warning:'未识别，请核对原图',evidence:{reason:'missing-label',labelBox:null,selectedValueBox:null,candidates:[]}};
+   return {...found,fieldId};
+ });
+ if(rows.slice(0,4).some(r=>!r.value))return null;
+ for(const r of rows){
+   if(!r.evidence.labelBox)continue;
+   const label=bounds(r.evidence.labelBox),cell=r.evidence.selectedValueBox;
+   if(!cell||label.r>=column.l||label.cy<=column.cy)return null;
+   const v=bounds(cell);
+   if(v.cy<=column.cy||v.cx<column.l||v.cx>column.r||v.r>=bounds(right[0]).l)return null;
+ }
+ const basisBox={...raw[index],index};
+ return {...initial,status:'single-table-candidate',message:'仅按份记录，未标明每份重量或容量，请核对原图。',
+   basis:{kind:'perServing',amount:null,unit:null,raw:basisBox.text},rows,
+   evidence:{...e,basisBoxes:[basisBox],changes:[{index,original:basisBox.text,text:basisBox.text,
+     reason:'serving-without-declared-size',status:'review'}]}};
+}
 export function parsePass(raw){
  const initial=singleTableCandidates(raw);
  if(multiple(initial)||initial.evidence.invalidIndexes.length||!Array.isArray(raw))return initial;
@@ -312,6 +473,10 @@ export function parsePass(raw){
  const serving=pack??(raw.some(b=>/serving/i.test(b.text))?
    bilingualServing(raw,raw.map(b=>b.text.normalize('NFKC').replace(/\s/g,''))):null);
  if(serving?.conflict)return ambiguousServing(initial);
+ if(!serving&&!initial.evidence.basisBoxes.length&&raw.some(b=>b.text.includes('每份'))){
+   const bare=servingWithoutSize(raw,initial);
+   if(bare)return bare;
+ }
  const paired=(initial.evidence.basisBoxes.length===1||serving?.reason)?pairedCells(raw):null;
  const changes=[];
  const items=raw.map((item,index)=>{
@@ -334,6 +499,8 @@ export function parsePass(raw){
      status:'review',parts:split.map(index=>({...raw[index],index}))});
  }
  if(candidate(initial)&&context&&initial.evidence.titleBoxes.length===1)repairCells(initial,items,changes);
+ else if(candidate(initial)&&context&&!initial.evidence.titleBoxes.length&&!changes.length&&
+    items.some(b=>literal(b).endsWith('克(9)')))repeatedGramColumn(initial,items,changes);
  const parsed=singleTableCandidates(items);
  if(!candidate(parsed))return parsed;
  const slope=headerSlope(items);
@@ -368,6 +535,14 @@ export function parsePass(raw){
      e.status='review';
    }
    for(const c of e.candidates)c.valueBox=original(c.valueBox);
+   // A second gram amount on the same row must not win just because
+   // the other cell has a damaged parenthesized unit.
+   if(r.value!=null&&r.fieldId!=='energy'&&e.candidates.some(c=>
+      c.valueBox.index!==e.selectedValueBox?.index&&c.residual<=c.tolerance&&
+      /^\d+(?:\.\d+)?克\(9\)$/.test(literal(c.valueBox)))){
+     r.value=null;r.unit=null;r.valueRaw=null;r.warning='同行存在多个克重，请核对原图';
+     e.reason='ambiguous-values';e.status='review';e.selectedValueBox=null;
+   }
    if(changes.some(c=>[e.labelBox?.index,e.selectedValueBox?.index].includes(c.index))){
      r.labelRaw=e.labelBox?.text;r.valueRaw=e.selectedValueBox?.text??null;r.warning='标签或单位有识别差异，请对照原图核对';
    }
@@ -835,10 +1010,221 @@ function render(bitmap,angle,rect){
  return canvas;
 }
 
+function qualityMetrics(image,b){
+ const a=bounds(b);
+ const x=Math.max(0,Math.floor(a.l)),y=Math.max(0,Math.floor(a.t));
+ const w=Math.min(image.width-x,Math.ceil(a.r)-x),h=Math.min(image.height-y,Math.ceil(a.b)-y);
+ if(w<8||h<8)return null;
+ const data=image.read(x,y,w,h);
+ const hist=new Uint32Array(256),edge=new Uint32Array(256);
+ const sums=new Uint32Array(w);
+ let glareRows=0,white=0,mid=0;
+ for(let j=0;j<h;j++){
+   let saturated=0;
+   for(let i=0;i<w;i++){
+     const k=(j*w+i)*4;
+     const v=(data[k]+2*data[k+1]+data[k+2])>>2;
+     hist[v]++;
+     sums[i]+=v;
+     if(i)edge[Math.abs(v-((data[k-4]+2*data[k-3]+data[k-2])>>2))]++;
+     if(i<.25*w&&Math.min(data[k],data[k+1],data[k+2])>=250)saturated++;
+     if(i>=.25*w&&Math.min(data[k],data[k+1],data[k+2])>=250)mid++;
+   }
+   if(saturated>=.05*w)glareRows++;
+   white+=saturated;
+ }
+ const quantile=(counts,q,n=w*h)=>{
+   let acc=0;
+   return counts.findIndex(c=>(acc+=c)>=q*n);
+ };
+ return {band:reflectedBand(sums,x,w,h),contrast:quantile(hist,.95)-quantile(hist,.05),peak:quantile(hist,.95),edge:quantile(edge,.98,(w-1)*h),glareRows:glareRows/h,white:white*4/(w*h),mid:mid*4/(3*w*h)};
+}
+function lowVisibility(metrics,weakLabels){
+ // Broad clipping in a leading digit, corroborated by the same light
+ // streak in an adjacent row. Uniform white paper is not a streak.
+ const clipped=q=>q.peak>=250&&q.glareRows>=.75&&q.white>=.2&&q.mid<.02;
+ if(metrics.some((q,i)=>clipped(q)&&metrics.some((r,j)=>Math.abs(i-j)===1&&
+    r.glareRows>=.1&&r.white>=.04&&r.mid<.02&&r.peak<235)))return 'glare';
+ if(weakLabels&&metrics.filter(q=>q.contrast<55&&q.peak<150&&q.edge<15).length>=3)return 'low-contrast';
+ return null;
+}
+// Use final value boxes as anchors. Keep recognition and pixel evidence
+// separate: projecting a box must never create a numeric candidate.
+function visibilityRegions(t,raw){
+ const selected=new Map(t.rows.map(r=>r.evidence?.selectedValueBox).filter(b=>Number.isInteger(b?.index)).map(b=>[b.index,b]));
+ const regions=[];
+ for(const [index,b] of raw.entries()){
+   const value=selected.get(index);
+   const sameBox=value&&JSON.stringify(value.poly)===JSON.stringify(b.poly);
+   const text=literal(sameBox?value:b).replace(/\s/g,'');
+   const m=text.match(/^(.*?)(\d+(?:\.\d+)?)(克(?:\([gG9]\)|g)?|g)(\d+%?|%)?$/i);
+   if(!m||/毫$|\d/.test(m[1])||m[1]&&!/蛋白质|脂肪|碳水化合物|膳食纤维|糖/.test(m[1]))continue;
+   const a=bounds(b);
+   if(a.h<8||a.r-a.l<8)continue;
+   const weight=s=>Array.from(s).reduce((n,c)=>n+(/[\u4e00-\u9fff]/.test(c)?1:.55),0);
+   const unit=(a.r-a.l)/weight(text);
+   regions.push({index,selected:!!sameBox,a,l:a.l+unit*weight(m[1]),
+     r:a.r-unit*weight(m[4]??''),merged:!!(m[1]||m[4])});
+ }
+ if(!regions.length)return [];
+ const anchors=regions.filter(b=>b.selected);
+ const groups=(anchors.length?anchors:regions).map(b=>regions.filter(c=>Math.abs(c.r-b.r)<.7*b.a.h));
+ const column=groups.sort((a,b)=>b.length-a.length)[0];
+ const right=median(column.map(b=>b.r));
+ return column.sort((a,b)=>a.a.cy-b.a.cy).map(b=>{
+   const {a,index,selected,merged}=b;
+   const r=merged?Math.max(b.r,Math.min(right,b.r+.35*a.h)):b.r;
+   return {index,selected,merged,poly:[[Math.round(b.l),a.t],[Math.round(r),a.b]]};
+ });
+}
+
+// A narrow bright band must persist down the patch, against a darker
+// background, and continue at the same position in a neighbouring row.
+function reflectedBand(sums,x,w,h){
+ const background=median([...sums])/h;
+ if(background>190)return null;
+ let start=0,best=0,end=0;
+ for(let i=0;i<w;i++){
+   if(sums[i]<h*Math.max(230,background+65)){start=i+1;continue}
+   if(i+1-start>best){best=i+1-start;end=i+1}
+ }
+ return best>=Math.max(3,.09*h)&&best<.48*w?{center:x+end-best/2,width:best}:null;
+}
+function alignedGlare(patches){
+ return patches.some(({box,metrics},i)=>{
+   const next=patches[i+1],band=metrics.band;
+   if(!band||!next?.metrics.band)return false;
+   const a=bounds(box),b=bounds(next.box),h=Math.max(a.h,b.h);
+   return b.cy-a.cy>.55*h&&b.cy-a.cy<1.6*h&&
+     Math.abs(next.metrics.band.center-band.center)<.35*h;
+ });
+}
+export function checkVisibility(record,image){
+ const t=record.candidates;
+ if(!candidate(t))return record;
+ const raw=record.result.items;
+ const boxes=t.evidence?.stackRegions??visibilityRegions(t,raw);
+ const patches=boxes.map(box=>({box,metrics:qualityMetrics(image,box)})).filter(p=>p.metrics);
+ const weakLabels=['蛋白质','脂肪','碳水化合物'].some(name=>!raw.some(b=>literal(b)===name));
+ const metrics=patches.map(p=>p.metrics);
+ const reason=(metrics.length>=3&&lowVisibility(metrics,weakLabels))||
+   (alignedGlare(patches)&&'glare');
+ const status=reason?'retake':metrics.length<3?'insufficient-regions':'checked';
+ const visibility={status,reason:reason||null,regions:patches.map(p=>p.box),metrics};
+ if(status==='checked')return {...record,visibility};
+ if(!reason)return {...record,visibility,candidates:{...t,requiresConfirmation:true,
+   message:'数值区域定位不足，无法确认图片质量，请核对原图。',evidence:{...t.evidence,visibility}}};
+ return {...record,visibility,candidates:{status:'retake-uncertain-table',rows:[],
+   basis:{kind:'unknown',amount:null,unit:null,raw:null},requiresConfirmation:true,
+   message:reason==='glare'?'数值区域反光，请调整角度后重拍。':'营养表文字模糊，请对焦后重拍。',
+   evidence:{...t.evidence,visibility}}};
+}
+
+// Map the final upright value boxes onto the original canvas. Read only
+// the small patches after orientation selection, never an abandoned trial.
+function uprightReader(original,angle){
+ const swapped=angle%180!==0;
+ const width=swapped?original.height:original.width,height=swapped?original.width:original.height;
+ return {width,height,read(x,y,w,h){
+   if(!angle)return original.getContext('2d').getImageData(x,y,w,h).data;
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   const ctx=c.getContext('2d');
+   ctx.translate((angle===90||angle===180?width:0)-x,(angle===180||angle===270?height:0)-y);
+   ctx.rotate(angle*Math.PI/180);
+   ctx.drawImage(original,0,0);
+   return ctx.getImageData(0,0,w,h).data;
+ }};
+}
+
+// GB 28050, Annex A. Forward check only. No value is derived from NRV.
+const nrvReference={energy:8400,protein:60,fat:60,carbs:300,fiber:25};
+function nrvConflict(row,pct){
+ const scale=100/nrvReference[row.fieldId];
+ // Allow half of each printed unit, including integer quantities.
+ const digits=row.value.split('.')[1]?.length??0;
+ const tolerance=.5+.5*10**(-digits)*scale;
+ return Math.abs(Number(row.value)*scale-pct)>tolerance+1e-8;
+}
+function nrvAlarm(record){
+ const t=record.candidates,raw=record.result.items;
+ if(!candidate(t)||!['per100g','per100ml'].includes(t.basis.kind)||
+    t.evidence.basisBoxes.length!==1||t.evidence.titleBoxes.length!==1)return;
+ const headers=raw.filter(b=>/NRV|营养素参考值/i.test(literal(b)));
+ if(headers.length!==1||!/^(?:NRV|营养素参考值)%$/i.test(literal(headers[0]))||
+    !(headers[0].score>=.95))return;
+ const h=bounds(headers[0]),base=bounds(t.evidence.basisBoxes[0]);
+ if(h.l<=base.r||Math.abs(h.cy-base.cy)>.55*h.h)return;
+ const aligned=[];
+ for(const [index,row] of t.rows.entries()){
+   const e=row.evidence,v=e.selectedValueBox,label=e.labelBox;
+   if(e.reason!=='unique-value'||!v||!label||!(label.score>=.95)||
+      !/^\d+(?:\.\d+)?$/.test(row.value)||literal(label)!==row.name||
+      !(row.fieldId==='energy'?/^(?:千焦|kJ)$/i:/^(?:克|g)$/).test(row.unit)||
+      literal(v)!==row.value+row.unit||raw[v.index]?.text!==v.text)continue;
+   const near=e.candidates.filter(c=>c.residual<=c.tolerance);
+   const p=near.find(c=>/^(?:0|[1-9]\d{0,2})%$/.test(literal(c.valueBox)))?.valueBox;
+   if(near.length!==2||!near.some(c=>c.valueBox.index===v.index)||
+      !p||!(p.score>=.95)||raw[p.index]?.text!==p.text)continue;
+   const a=bounds(v),b=bounds(p);
+   if(a.l<=bounds(label).r||a.r>=b.l||b.cx<h.l||b.cx>h.r||b.t<=h.b||
+      Math.abs(a.cx-base.cx)>base.h||Math.abs(a.cy-b.cy)>.5*a.h||
+      t.rows.some(other=>other!==row&&other.evidence.candidates?.some(c=>
+        c.residual<=c.tolerance&&[v.index,p.index].includes(c.valueBox.index))))continue;
+   aligned.push({index,v,p,conflict:nrvConflict(row,Number(literal(p).slice(0,-1)))});
+ }
+ // A shifted column or a different reference system is not a single bad cell.
+ if(aligned.length<3||aligned.filter(x=>x.conflict).length!==1)return;
+ const alarm=aligned.find(x=>x.conflict);
+ if(aligned.some(x=>Math.abs(bounds(x.p).cx-bounds(alarm.p).cx)>.55*bounds(alarm.p).h))return;
+ return alarm;
+}
+export async function reviewNrv(record,image,replay){
+ const alarm=nrvAlarm(record);
+ if(!alarm)return record;
+ const {index,v,p}=alarm,t=record.candidates,row=t.rows[index];
+ const rects=[];
+ for(const [box,type] of [[v,'nrv-value'],[p,'nrv-percent']]){
+   const a=bounds(box);
+   for(const [ratio,pad] of [[.8,.15],[.94,.28]]){
+     const x=Math.max(0,Math.round(a.l-a.h*pad)),y=Math.max(0,Math.round(a.cy-a.h*ratio/2));
+     const w=Math.min(image.width,Math.round(a.r+a.h*pad))-x;
+     const h=Math.min(image.height,Math.round(a.cy+a.h*ratio/2))-y;
+     if(w<8||h<8)return record;
+     rects.push({type,index,x,y,w,h});
+   }
+ }
+ const batch=await replay(rects.map(({x,y,w,h})=>({width:w,height:h,rgba:image.read(x,y,w,h)})));
+ if(batch.results.length!==rects.length)throw Error('Incomplete NRV replay');
+ const reads=rects.map((b,i)=>({...b,...batch.results[i]}));
+ const percents=reads.slice(2);
+ const reliable=percents.some(b=>b.score>=.9&&literal(b)===literal(p))&&
+   !percents.some(b=>b.score>=.85&&literal(b)!==literal(p));
+ // A label can itself print inconsistent figures. Only retain an
+ // independently corroborated literal, never a competing local reading.
+ const confirmed=v.score>=.95&&reads.slice(0,2).every(b=>
+   b.score>=.95&&literal(b)===literal(v));
+ const audit={source:v,percent:p,reads,status:!reliable?'unconfirmed-percent':
+   confirmed?'literal-confirmed':'unresolved'};
+ const rows=t.rows.slice();
+ // Even if a different local value would agree with the percentage,
+ // this check may only withhold a conflicting result, never replace it.
+ const evidence={...row.evidence,nrvCheck:audit};
+ rows[index]=reliable&&!confirmed?{...row,value:null,unit:null,valueRaw:null,requiresConfirmation:true,
+   warning:'含量与参考百分比冲突，请对照原图核对',evidence:{...evidence,
+   status:'review',reason:'nrv-conflict',selectedValueBox:null}}:reliable?{...row,evidence,requiresConfirmation:true,
+   warning:'原图含量复读一致，参考百分比不符，请核对'}:{...row,evidence};
+ return {...record,lines:[...record.lines,...reads],candidates:{...t,rows}};
+}
+
 // predict and replay share one pinned Worker. Only an unambiguous single
 // table can request additional recognition. Never try to crop away a second table.
 export async function recognize(bitmap,predict,{replay,band=true,preflight=false,missing=true}){
  const original=render(bitmap,0);
+ const record=await chooseOrientation(bitmap,predict,replay,band,preflight,missing,original);
+ const reader=uprightReader(original,record.rotationDegrees);
+ return reviewNrv(checkVisibility(record,reader),reader,replay);
+}
+async function chooseOrientation(bitmap,predict,replay,band,preflight,missing,original){
  if(!preflight)return standard(bitmap,predict,replay,band,missing,original);
  const preview=await direction(original,replay);
  if(!preview.angle)return {...await standard(bitmap,predict,replay,band,missing,original),preview};
@@ -1029,9 +1415,60 @@ function columnPlan(raw,t){
     !grams.every(b=>/^\d+\.\d[g89]$/.test(literal(b))))return null;
  return {header:headers[0],values,labels};
 }
+// An incomplete label column cannot justify positional assignments. Recheck
+// only the basis, then require literal label/value pairs from the original pass.
+function isolatedHeader(raw,t){
+ const e=t.evidence;
+ if(t.status!=='retake-uncertain-table'||e.invalidIndexes.length||e.basisBoxes.length||
+    e.titleBoxes.length!==1||!e.coreLabelBoxes.length||e.coreLabelBoxes.length>=4)return;
+ const headers=raw.filter(b=>/每|份|serving|per\s*100/i.test(literal(b)));
+ const refs=raw.filter(b=>/NRV|营养素参考值/i.test(literal(b)));
+ if(headers.length!==1||!/^每100[89]$/.test(literal(headers[0]))||
+    refs.length!==1||!/^(?:NRV|营养素参考值)%$/i.test(literal(refs[0]))||
+    ![headers[0],refs[0],e.titleBoxes[0]].every(b=>b.score>=.85))return;
+ const h=bounds(headers[0]),ref=bounds(refs[0]);
+ if(h.h<=0||h.r>=ref.l||Math.abs(h.cy-ref.cy)>.5*h.h||bounds(e.titleBoxes[0]).cy>=h.cy)return;
+ const cells=raw.filter(b=>/\d/.test(literal(b))&&b!==headers[0]&&!literal(b).endsWith('%'));
+ if(cells.length<3||cells.some(b=>{
+   const q=bounds(b);
+   return q.cy<=h.cy||q.cx<h.l||q.cx>h.r||q.r>=ref.l||
+     !/^\d+(?:\.\d+)?(?:kJ|千焦|g|克|mg|毫克)$/i.test(literal(b));
+ }))return;
+ return {...headers[0],index:raw.indexOf(headers[0])};
+}
+function headerReads(header,width,height){
+ const b=bounds(header),dx=Math.round((b.r-b.l)*.08);
+ if(!dx||b.l<dx||b.r+dx>width||b.t<0||b.b>height)return [];
+ return [0,dx].map(p=>({type:'basis-only',index:header.index,x:b.l-p,y:b.t,w:b.r-b.l+2*p,h:b.h}));
+}
+function recoverHeader(raw,t,lines){
+ const header=isolatedHeader(raw,t);
+ if(!header)return null;
+ const pair=lines.filter(l=>l.type==='basis-only'),tasks=headerReads(header,Infinity,Infinity);
+ if(pair.length!==2||tasks.length!==2||!pair.every((l,i)=>l.score>=.9&&literal(l)==='每100g'&&
+    Object.entries(tasks[i]).every(([k,v])=>v===l[k])))return null;
+ const trial=parsePass(raw.map((b,i)=>i===header.index?{...b,text:literal(pair[0])}:b));
+ if(!candidate(trial)||trial.basis.kind!=='per100g'||trial.evidence.changes.length)return null;
+ const filled=trial.rows.filter(r=>r.value!=null);
+ if(!filled.length||filled.some(r=>{
+   const {labelBox:a,selectedValueBox:v}=r.evidence;
+   if(!a||!v||a.score<.9||v.score<.9||literal(a)!==r.name||literal(v)!==r.value+r.unit)return true;
+   const label=bounds(a),cell=bounds(v);
+   return label.r>=cell.l||Math.abs(label.cy-cell.cy)>.45*cell.h;
+ }))return null;
+ trial.evidence.basisBoxes=[header];
+ trial.evidence.changes.push({index:header.index,original:header.text,text:literal(pair[0]),
+   reason:'independent-basis',status:'review',reads:pair});
+ trial.basis.raw=header.text;
+ trial.policyVersion=t.policyVersion;
+ return trial;
+}
 function columnTasks(raw,t,width,height){
  const plan=columnPlan(raw,t);
- if(!plan)return [];
+ if(!plan){
+   const header=isolatedHeader(raw,t);
+   return header?headerReads(header,width,height):[];
+ }
  const tasks=[];
  for(const cell of [plan.header,...plan.values.slice(1,4)]){
    if(literal(cell).endsWith('g'))continue;
@@ -1278,6 +1715,72 @@ function confirmFatContext(raw,t,lines){
     !context.every(l=>l.score>=.8&&[literal(label)+token,literal(label).slice(1)+token].includes(literal(l))))return null;
  return proposal(row,token.slice(0,-1),'g','confirmed-projected-fat',[source,label,...context],source);
 }
+// When detection joins a column vertically, the header and carbohydrate
+// label can locate horizontal strips without relying on a detected energy
+// cell. The projection only chooses crops, never labels or numbers.
+function stackedGrid(raw,t,width=Infinity,height=Infinity){
+ const e=t.evidence;
+ if(t.status!=='retake-uncertain-table'||e.invalidIndexes.length||e.coreLabelBoxes.length||
+    e.titleBoxes.length!==1||e.basisBoxes.length!==1)return;
+ const header=e.basisBoxes[0],h=bounds(header);
+ if(!/^每100(?:ml|毫升|克|g)$/i.test(literal(header))||raw.filter(b=>/每|份|serving/i.test(literal(b))).length!==1)return;
+ const unique=re=>{
+   const hits=raw.filter(b=>re.test(literal(b)));
+   return hits.length===1?hits[0]:null;
+ };
+ const carb=unique(/^.水化合物$/),sodium=unique(/^\d+(?:毫克|mg)$/i),ref=unique(/^(?:营养素参考值|NRV)%$/i);
+ if(![carb,sodium,ref,header,e.titleBoxes[0]].every(b=>b?.score>=.9))return;
+ const c=bounds(carb),s=bounds(sodium),r=bounds(ref);
+ if(bounds(e.titleBoxes[0]).cy>=h.cy||c.cx>=h.l||c.r>=s.l||s.cx<h.l||s.cx>h.r||
+    r.l<=s.r||Math.abs(r.cy-h.cy)>.45*h.h)return;
+ const pitch=(c.cy-h.cy)/4,gap=(s.cy-c.cy)/pitch;
+ if(pitch<12||pitch<.55*h.h||pitch>1.5*h.h||Math.abs(gap-Math.round(gap))>.25||gap<.8||gap>2.25)return;
+ const body=raw.filter(b=>bounds(b).cy>h.cy&&bounds(b).cy<s.t&&/\d/.test(literal(b)));
+ const stacks=body.filter(b=>bounds(b).t<h.cy+pitch&&bounds(b).b>=c.cy&&bounds(b).h>3*pitch);
+ if(body.length!==2||stacks.length!==2||!stacks.every(b=>/^\d+$/.test(literal(b))))return;
+ const [v,n]=stacks.map(bounds).sort((a,b)=>a.cx-b.cx);
+ if(v.cx<h.l||v.cx>h.r||v.l>=s.cx||v.r<=s.cx||v.r>=n.l||n.cx<r.l||n.cx>r.r)return;
+ const left=Math.round(c.l-.15*pitch),split=Math.round((c.r+s.l)/2),right=Math.round(v.r+.25*pitch);
+ if(left<0||split>=v.cx||right>width||right>=n.l)return;
+ const tasks=[];
+ for(let i=0;i<4;i++){
+   const y=Math.round(h.cy+(i+.5)*pitch),heightPx=Math.round(pitch);
+   if(y<0||y+heightPx>height||y+heightPx>s.t)return;
+   for(const [type,x,end] of [['stack-label',left,split],['stack-value',split,right],['stack-row',left,right]]){
+     tasks.push({type,index:i,x,y,w:end-x,h:heightPx});
+   }
+ }
+ return {tasks,carb};
+}
+function recoverStack(raw,t,lines){
+ const plan=stackedGrid(raw,t);
+ if(!plan)return null;
+ const matches=plan.tasks.map(task=>lines.filter(l=>Object.entries(task).every(([k,v])=>l[k]===v)));
+ if(matches.some(a=>a.length!==1))return null;
+ const reads=matches.flat();
+ const verified=[];
+ for(let i=0;i<4;i++){
+   const [label,cell,row]=reads.slice(3*i,3*i+3);
+   const name=literal(label),token=literal(cell);
+   const match=token.match(i===0?/^(\d+)(kJ|千焦)$/:/^(\d+(?:\.\d+)?)(g|克)$/);
+   if(!match||![label,cell,row].every(b=>b.score>=.85)||literal(row)!==name+token||
+      name!==coreFields[i].name)continue;
+   verified.push({i,label,cell,row,match});
+ }
+ if(![1,3].every(i=>verified.some(a=>a.i===i)))return null;
+ const last=verified.find(a=>a.i===3);
+ const trial=parsePass(raw.map(b=>b===plan.carb?{...b,text:last.label.text}:b));
+ if(!candidate(trial)||trial.rows.some(r=>r.value!=null))return null;
+ trial.evidence.changes.push({index:raw.indexOf(plan.carb),original:plan.carb.text,text:last.label.text,
+   reason:'stack-label',status:'review',reads:[last.label,last.row]});
+ for(const {i,label,cell,row,match} of verified){
+   trial.rows[i]={...proposal(trial.rows[i],match[1],match[2],'stacked-cells',[cell,label,row]),labelRaw:label.text};
+ }
+ // Inspect all three projected gram regions, including a withheld row.
+ trial.evidence.stackRegions=reads.filter(l=>l.type==='stack-value'&&l.index>0)
+   .map(({index,x,y,w,h})=>({row:index,poly:[[x,y],[x+w,y+h]]}));
+ return trial;
+}
 function sparseGrid(raw,t,width=Infinity,height=Infinity){
  const e=t.evidence;
  if(t.status!=='retake-uncertain-table'||e.invalidIndexes.length||e.basisBoxes.length!==1||
@@ -1391,10 +1894,85 @@ function energyReplay(raw,t,lines){
  row.valueRaw=source.text;
  return {...t,rows:[row,...t.rows.slice(1)]};
 }
+// Only replay a single aligned value column. A missing basis unit needs
+// two literal reads of the complete header, independent of nutrient units.
+function denseColumn(raw,t,width=Infinity,height=Infinity){
+ if(multiple(t)||t.evidence.invalidIndexes.length||t.evidence.titleBoxes.length>1)return;
+ const headers=raw.filter(b=>/每|per100|serving/i.test(literal(b)));
+ if(headers.length!==1||headers[0].score<.95)return;
+ const head=headers[0],bare=literal(head)==='每100',col=bounds(head);
+ if(bare?t.status!=='retake-uncertain-table'||t.evidence.basisBoxes.length:
+    !candidate(t)||t.evidence.basisBoxes.length!==1||!/^每100(?:克|g|ml|毫升)$/i.test(literal(head)))return;
+ const tasks=[],cells=[];
+ function add(b,index,ratio,pad){
+   const a=bounds(b),h=Math.round(a.h*ratio),y=Math.round(a.cy-h/2);
+   const x=Math.round(a.l-a.h*pad),w=Math.round(a.r-a.l+2*a.h*pad);
+   tasks.push({type:'dense-cell',index,sourceIndex:raw.indexOf(b),x,y,w,h});
+ }
+ if(bare){add(head,-1,.9,.35);add(head,-1,1,.55)}
+ let last=col.cy,explicit=0;
+ for(const [i,name] of ['项目','能量','蛋白质','脂肪','碳水化合物'].entries()){
+   const labels=raw.filter(b=>literal(b)===name);
+   if(labels.length!==1||labels[0].score<.95)return;
+   const a=bounds(labels[0]);
+   if(a.r>=col.cx||(i===0?Math.abs(a.cy-last)>.3*a.h:a.cy-last<.6*a.h))return;
+   last=a.cy;
+   const row=raw.filter(b=>bounds(b).cx>a.r&&bounds(b).h>.35*a.h&&Math.abs(bounds(b).cy-a.cy)<.45*a.h&&
+     (/\d/.test(b.text)||literal(b)==='NRV%'));
+   const nrv=row.find(b=>i?/^\d+%$/.test(literal(b)):literal(b)==='NRV%');
+   const cell=row.find(b=>b!==nrv);
+   if(row.length!==2||!nrv||nrv.score<.9||!cell||bounds(nrv).l<=bounds(cell).r||
+      Math.abs(bounds(cell).cx-col.cx)>.6*col.h)return;
+   if(!i){if(cell!==head)return;continue}
+   cells.push(cell);
+   if(i===1){if(!/^\d+(?:\.\d+)?(?:kJ|千焦)$/i.test(compact(cell.text)))return;continue}
+   if(/^\d+\.\dg$/.test(literal(cell))&&cell.score>=.95){explicit++;continue}
+   if(!/^\d+\.\d9$/.test(literal(cell))||cell.score<.85||bounds(cell).h<1.05*a.h)return;
+   add(cell,i-1,.65,.15);add(cell,i-1,.72,.15);
+ }
+ if((bare?explicit!==2:explicit!==0)||tasks.some(b=>b.x<0||b.y<0||b.w<=0||b.h<=0||b.x+b.w>width||b.y+b.h>height))return;
+ return {tasks,cells,head,bare};
+}
+function verifyDenseColumn(raw,t,lines){
+ const plan=denseColumn(raw,parsePass(raw));
+ if(!plan)return null;
+ const {tasks,cells,head,bare}=plan;
+ const reads=lines.filter(l=>l.type==='dense-cell');
+ if(reads.length!==tasks.length||tasks.some((b,i)=>Object.keys(b).some(k=>reads[i][k]!==b[k])))return null;
+ const trial=raw.map(b=>({...b})),changes=[];
+ for(let j=0;j<reads.length;j+=2){
+   const pair=reads.slice(j,j+2),{sourceIndex,index}=pair[0],source=raw[sourceIndex];
+   const header=index===-1;
+   const match=sameRead(pair,header?/^每100(?:g|克|ml|毫升)$/i:/^(\d+\.\d)g$/);
+   if(!match||pair.some(l=>literal(l)!==match[0]||!(l.score>=.92))||!pair.some(l=>l.score>=.97))return null;
+   if(!header&&(literal(source)!==match[1]+'9'||lines.some(l=>l.type==='unit'&&l.index===index&&
+       ![literal(source),match[0]].includes(literal(l)))))return null;
+   reviewCell(trial,changes,sourceIndex,match[0],header?'confirmed-basis-replay':'confirmed-gram-replay');
+ }
+ const checked=parsePass(trial);
+ if(!candidate(checked)||checked.evidence.basisBoxes.length!==1||
+    checked.evidence.basisBoxes[0].index!==raw.indexOf(head)||
+    cells.some((b,i)=>!checked.rows[i].value||checked.rows[i].evidence.selectedValueBox?.index!==raw.indexOf(b))||
+    t.rows.some((r,i)=>r.value!=null&&(r.value!==checked.rows[i].value||r.unit!==checked.rows[i].unit)))return null;
+ for(const index of new Set(reads.map(l=>l.index))){
+   if(index<0)continue;
+   const pair=reads.filter(l=>l.index===index),row=checked.rows[index];
+   checked.rows[index]=proposal(row,row.value,row.unit,'confirmed-gram-replay',pair,cells[index]);
+ }
+ if(bare){
+   checked.evidence.basisReads=reads.filter(l=>l.index===-1);
+   checked.basis.requiresConfirmation=true;
+ }
+ checked.evidence.changes.push(...changes);
+ checked.policyVersion=t.policyVersion;
+ return checked;
+}
 export function missingTasks(raw,t,width,height){
+ const dense=denseColumn(raw,t,width,height);
+ if(dense)return dense.tasks;
  const strips=mergedPlan(raw,t,width,height);
  if(strips)return [...strips.rects,...slantedStrips(raw,t,width,height)];
- if(!candidate(t))return sparseGrid(raw,t,width,height)?.tasks??columnTasks(raw,t,width,height);
+ if(!candidate(t))return sparseGrid(raw,t,width,height)?.tasks??stackedGrid(raw,t,width,height)?.tasks??columnTasks(raw,t,width,height);
  const contexts=energyContextTasks(raw,t,width,height);
  if(contexts.length)return contexts;
  const fast=energyReplayPlan(raw,t,width,height);
@@ -1453,10 +2031,13 @@ export function missingTasks(raw,t,width,height){
 }
 
 export function missingRecovery(raw,t,lines){
+ if(lines.some(l=>l.type==='dense-cell'))return verifyDenseColumn(raw,t,lines);
  if(lines.some(l=>l.type==='energy-replay'))return energyReplay(raw,t,lines);
  if(lines.some(l=>l.type==='energy-context')&&candidate(t)&&t.rows.slice(0,4).every(r=>r.value!=null))return t;
+ if(lines.some(l=>l.type==='stack-row'))return recoverStack(raw,t,lines);
  if(lines.some(l=>l.type==='grid-row'))return recoverGrid(raw,t,lines);
  if(lines.some(l=>l.type==='strip-value'))return recoverStrips(raw,t,lines);
+ if(lines.some(l=>l.type==='basis-only'))return recoverHeader(raw,t,lines);
  if(!candidate(t))return recoverColumn(raw,t,lines);
  const amounts=lines.filter(l=>l.type==='gap-value');
  if(amounts.length){
@@ -1550,7 +2131,7 @@ async function finish(bitmap,predict,replay,band,missing,initial,rotationDegrees
  tasks.push(...extra);
  // Single-crop replay is cheaper for the extended narrow rows. Keep the
  // original batch layout for existing tasks and for wide padded inputs.
- const separate=extra.some(b=>['gap-value','strip-value','energy-context','energy-replay','fat-context','grid-row'].includes(b.type))||(extra.length&&tasks.every(b=>b.w*48<=320*b.h));
+ const separate=extra.some(b=>['dense-cell','gap-value','strip-value','energy-context','energy-replay','fat-context','grid-row'].includes(b.type))||(extra.length&&tasks.every(b=>b.w*48<=320*b.h));
  const step=separate?1:6;
  for(let i=0;i<tasks.length;i+=step){
    const work=tasks.slice(i,i+step);
