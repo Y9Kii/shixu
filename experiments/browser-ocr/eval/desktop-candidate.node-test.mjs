@@ -654,3 +654,320 @@ test('bilingual serving needs a single matching column with two values and consi
  raw[3]=box('30 kcal/千卡',400,60);
  assert.equal(parsePass(raw).rows.length,0);
 });
+
+const bareServing=()=>[box('营养成分表',100,0),box('项目',0,30),box('每份',150,30),box('营养素参考值%',320,30),
+ ...['能量','蛋白质','脂肪','碳水化合物'].flatMap((name,i)=>[box(name,0,60+i*30),
+ box(['809千焦','2.9克','0.0克','19.9克'][i],150,60+i*30),box('9%',320,60+i*30)])];
+test('a single serving column preserves unknown size and literal numbers',()=>{
+ const t=parsePass(bareServing());
+ assert.deepEqual(t.basis,{kind:'perServing',amount:null,unit:null,raw:'每份'});
+ assert.deepEqual(t.rows.map(r=>r.value),['809','2.9','0.0','19.9',null]);
+ assert.equal(t.evidence.changes[0].status,'review');
+ assert.equal(t.requiresConfirmation,true);
+ assert.equal(t.consumedAmount,null);
+});
+test('bare serving requires a unique aligned numeric column without another basis',()=>{
+ for(const b of [box('每份',265,30),box('每100公克',270,30),box('per 100g',265,30),
+   box('25g',250,30),box('9.9克',265,90),box('每袋2份',20,190),box('营养成分表',30,190)]){
+   assert.notEqual(parsePass([...bareServing(),b]).status,'single-table-candidate',b.text);
+ }
+ const raw=bareServing();raw[2]=box('每份',270,30,40);
+ assert.notEqual(parsePass(raw).status,'single-table-candidate');
+});
+function gramColumn(){
+ const raw=table();
+ raw[4].text='能量';
+ raw[7].text='9.19克（g）';
+ raw[9].text='2.99克（9）';
+ raw[11].text='0.17克(9)';
+ return raw;
+}
+test('three aligned gram units with repeated damaged parentheses preserve digits without NRV',()=>{
+ const raw=gramColumn(),t=parsePass(raw);
+ assert.deepEqual(t.rows.slice(1,4).map(r=>r.value),['9.19','2.99','0.17']);
+ assert.equal(t.rows[2].valueRaw,'2.99克（9）');
+ assert.equal(t.evidence.changes.filter(c=>c.reason==='repeated-explicit-gram-column'&&c.status==='review').length,2);
+ raw[7].text='9.19克(9)';
+ assert.equal(parsePass(raw).rows[1].value,'9.19');
+});
+test('incomplete, ambiguous, conflicting or misaligned units do not establish a gram column',()=>{
+ for(const text of ['0.179','0.17毫克(9)','0.17克(99)','0.17克(mg)','-0.17克(9)','0.17克(9g)']){
+   const raw=gramColumn();raw[11].text=text;
+   assert.equal(parsePass(raw).rows[2].value,null,text);
+ }
+ for(const raw of [[...gramColumn(),box('2.4克',270,120)],[...gramColumn(),box('2.4克(9)',270,120)],[...gramColumn(),box('每份',240,30)],
+   gramColumn().map((b,i)=>i===9?box(b.text,210,120):b)]){
+   assert.equal(parsePass(raw).rows[2].value,null);
+ }
+});
+function englishRows(){
+ return ['Nutrition Information','Energy','Protein','Total Fat','Carbohydrates','Sodium']
+  .map((text,i)=>box(text,20,30*i));
+}
+test('upright English table needs no inversion and yields no Chinese values',()=>{
+ for(const title of ['Nutrition Information','Nutrition facts']){
+  const raw=englishRows();
+  raw[0].text=title;
+  if(title.endsWith('facts')){
+    raw[1].text='Calories';raw[2].text='Protein 9g';raw[3].text='Total Fat 0g';
+  }
+  assert.equal(rotationFor(raw),0);
+  assert.equal(parsePass(raw).rows.length,0);
+  assert.equal(rotationFor([...raw,box('产地说明',450,90)]),0);
+ }
+});
+test('a fragment, Chinese nutrition evidence or competing geometry preserves direction fallback',()=>{
+ const raw=englishRows();
+ for(const input of [raw.slice(1).concat(box('0g',220,60)),
+    raw.map((b,i)=>i===0?{...b,score:.3}:b),
+    raw.map((b,i)=>i===2?box('ingredients',20,60):b),
+    raw.map((b,i)=>box(b.text,20+40*i,30*i)),
+    raw.map((b,i)=>box(b.text,20,210-30*i)),
+    [...raw,box('每瓶',210,15)], [...raw,box('19.0克',210,95)],
+    [...raw,box('Nutrition Facts',390,10)]]){
+    assert.equal(rotationFor(input),180,input.map(b=>b.text).join(' '));
+ }
+});
+// Damaged title: redundant printed units still need a full header, exact
+// row labels and a separate, independently established reference column.
+function untitledGram(){
+ const raw=gramColumn();
+ raw[0].text='营养成分';
+ raw[2].text='每100克（9）';
+ raw[7].text='9.19克(9)';
+ raw.push(box('12%',310,60),box('5%',310,90),box('8%',310,120),box('1270',310,150));
+ return raw;
+}
+test('untitled table can corroborate an explicit gram column without changing digits',()=>{
+ const raw=untitledGram(),before=structuredClone(raw);
+ const t=parsePass(raw);
+ assert.deepEqual(t.rows.map(r=>r.value),['999','9.19','2.99','0.17',null]);
+ assert.deepEqual(raw,before);
+ for(const [i,r] of t.rows.slice(1,4).entries()){
+   assert.equal(r.valueRaw,raw[7+i*2].text);
+   assert.ok(r.warning);
+   assert.equal(r.evidence.selectedValueBox.index,7+i*2);
+ }
+ assert.equal(parsePass(raw.slice(1,-1)).rows[3].value,'0.17');
+});
+test('untitled gram corroboration fails closed on uncertain headers, labels and competing values',()=>{
+ const replace=(i,x)=>untitledGram().map((b,j)=>i===j?typeof x==='string'?{...b,text:x}:x:b);
+ const add=b=>[...untitledGram(),b];
+ for(const raw of [replace(1,'内容'),replace(2,'每1009'),replace(2,'每份'),replace(3,'每罐'),
+    replace(4,'能，量'),replace(7,'9.199'),replace(7,'9.19毫克(9)'),replace(7,'勿9.19克(9)'),
+    replace(7,'9.19克(mg)'),replace(9,box('2.99克(9)',211,120)),
+    replace(13,'5'),replace(14,box('8%',310,90)),replace(15,'1.2克'),replace(15,box('1270',254,150)),
+    add(box('每份',210,30)),add(box('项目',20,31)),add(box('16%',310,150)),add(box('8克',220,90))]){
+   const t=parsePass(raw);
+   assert.ok(!t.evidence.changes?.some(c=>c.reason==='repeated-explicit-gram-column'),raw.map(b=>b.text).join(' '));
+ }
+});
+function conflictingProtein(){
+ const raw=table();
+ raw[2].text='每100克（g）';raw[4].text='能量';
+ raw[6].text='蛋百质';raw[7].text='9.09克(3)';
+ raw[9].text='2.0克(g)';raw[11].text='19.9克(g)';
+ raw.push(box('15%',310,90));
+ return raw;
+}
+test('protein glyph and damaged annotation require intact peer units, NRV and a unique match',()=>{
+ const raw=conflictingProtein(),t=parsePass(raw),r=t.rows[1];
+ assert.equal(r.value,'9.09');
+ assert.equal(r.labelRaw,'蛋百质');
+ assert.equal(r.valueRaw,'9.09克(3)');
+ assert.ok(r.warning);
+ assert.equal(t.evidence.changes.length,2);
+ for(const b of [box('1.1克',260,90),box('每份',240,30),box('蛋百质',0,190)]){
+   assert.equal(parsePass([...raw,b]).rows[1].value,null);
+ }
+ for(const [i,text] of [[6,'白质'],[7,'9.093'],[7,'9.09毫克(3)'],[7,'9.09克(3g)'],[7,'9.09克(39)'],[9,'2克'],[12,'15']]){
+   const bad=conflictingProtein();bad[i].text=text;
+   assert.equal(parsePass(bad).rows[1].value,null,text);
+ }
+});
+function replayGrid(bare){
+ const raw=table();
+ if(bare)raw[0]=box('图案',0,0);
+ raw[2].text=bare?'每100':'每100mL';
+ raw[4].text='能量';
+ for(const [i,v] of ['9.9','2.1','0.9'].entries()){
+   const c=box(v+(bare&&i<2?'g':'9'),150,87+30*i);
+   c.poly[2][1]+=6;c.poly[3][1]+=6;
+   raw[7+i*2]=c;
+ }
+ for(let i=0;i<4;i++)raw.push(box('9%',310,60+30*i));
+ return raw;
+}
+test('aligned unit and truncated basis replays require explicit matching reads',()=>{
+ for(const bare of [true,false]){
+   const raw=replayGrid(bare),t=parsePass(raw);
+   const lines=missingTasks(raw,t,500,240).filter(l=>l.type==='dense-cell')
+     .map(l=>({...l,text:l.index<0?'每100g':['','9.9g','2.1g','0.9g'][l.index],score:.99}));
+   assert.equal(lines.length,bare?4:6);
+   const check=reads=>missingRecovery(raw,t,reads);
+   const out=check(lines);
+   assert.deepEqual(out.rows.slice(1,4).map(r=>r.value),['9.9','2.1','0.9']);
+   assert.equal(out.basis.kind,bare?'per100g':'per100ml');
+   assert.equal(out.rows[3].evidence.source.text,'0.99');
+   assert.ok(out.rows[3].requiresConfirmation);
+   for(const change of [{score:.6},{x:1},{text:bare?'每100mL':'9.99g'},{text:bare?'每100':'9.99'}]){
+     assert.ok(!check([{...lines[0],...change},...lines.slice(1)]));
+   }
+   assert.ok(!check(lines.slice(1)));
+   for(const b of [box('每份',100,30),box('1.2g',250,150,50)]){
+     const bad=[...raw,b];
+     assert.ok(!missingTasks(bad,parsePass(bad),500,240).some(l=>l.type==='dense-cell'));
+   }
+ }
+});
+import {checkVisibility} from './desktop-candidate.mjs';
+test('retake needs corroborating image damage and preserves raw OCR',()=>{
+ const items=['1.1g','9.9g','1.9g'].map((s,i)=>box(s,120,i*30));
+ const record={result:{items},candidates:{status:'single-table-candidate',rows:[{value:'9.9'}]}};
+ const simulate=mode=>checkVisibility(record,{width:300,height:140,read(x,y,w,h){
+   const data=new Uint8ClampedArray(w*h*4);
+   for(let i=0;i<w*h;i++){
+     const clipped=i%w<10&&(y===30||mode==='streak'&&y===0&&i<w*5);
+     data.fill(mode==='dark'?110:mode==='white'||clipped?255:185,i*4,i*4+4);
+   }
+   return data;
+ }});
+ for(const mode of ['white','single'])assert.equal(simulate(mode).candidates,record.candidates);
+ for(const mode of ['dark','streak']){
+   const out=simulate(mode);
+   assert.equal(out.candidates.status,'retake-uncertain-table');
+   assert.equal(out.candidates.basis.kind,'unknown');
+   assert.deepEqual(out.candidates.rows,[]);
+   assert.equal(out.result,record.result);
+ }
+ items.push(...['蛋白质','脂肪','碳水化合物'].map((s,i)=>box(s,0,i*30)));
+ assert.equal(simulate('dark').candidates,record.candidates);
+ record.candidates.status='retake-multiple-tables';
+ assert.equal(simulate('streak'),record);
+});
+test('signed replay cannot corroborate an unsigned quantity',()=>{
+ const raw=replayGrid(false),t=parsePass(raw);
+ const lines=missingTasks(raw,t,500,240).map(l=>({...l,text:['','-9.9g','2.1g','0.9g'][l.index],score:.99}));
+ assert.equal(missingRecovery(raw,t,lines),null);
+});
+
+import {reviewNrv} from './desktop-candidate.mjs';
+function nrvGrid(){
+ const raw=table();
+ raw[4].text='能量';raw[7].text='1.2克';raw[11].text='30.0克';
+ for(const [i,p] of ['12%','12%','3%','10%'].entries())raw.push(box(p,310,60+30*i));
+ return raw;
+}
+async function runAlarm(raw,texts){
+ const record={result:{items:raw},lines:[],candidates:parsePass(raw)};
+ return reviewNrv(record,{width:500,height:220,read:()=>null},async crops=>{
+   assert.equal(crops.length,4);
+   return {results:texts.map(text=>({text,score:.99}))};
+ });
+}
+test('NRV cannot select a replacement even if local digits fit the percentage',async()=>{
+ const raw=nrvGrid();
+ const out=await runAlarm(raw,['7.2克','7.2克','12%','12%']);
+ const row=out.candidates.rows[1];
+ assert.equal(row.value,null);
+ assert.equal(row.unit,null);
+ assert.equal(row.evidence.nrvCheck.source.text,'1.2克');
+ assert.equal(row.evidence.nrvCheck.reads.length,4);
+ assert.equal(raw[7].text,'1.2克');
+ assert.equal(out.candidates.rows[2].value,'2.0');
+ const explicit=await runAlarm(raw,['1.2克','1.2克','12%','12%']);
+ assert.equal(explicit.candidates.rows[1].value,'1.2');
+ assert.ok(explicit.candidates.rows[1].warning);
+ for(const texts of [['1.2克','7.2克','12%','12%'],['','','12%','12%']]){
+   assert.equal((await runAlarm(raw,texts)).candidates.rows[1].value,null);
+ }
+ assert.equal((await runAlarm(raw,['1.2克','1.2克','2%','12%'])).candidates.rows[1].value,'1.2');
+});
+test('NRV ignores missing, competing, weak, displaced or rounded percentage evidence',async()=>{
+ for(const change of [r=>r.splice(13,1),r=>r.push(box('7%',420,90)),r=>r[13].score=.6,
+    r=>r[13]=box('12%',450,90),r=>r[3].text='比例',r=>r[13].text='2%',
+    r=>{r[7].text='1.5克';r[13].text='3%'},r=>r[14].text='40%']){
+   const raw=nrvGrid();change(raw);
+   const out=await runAlarm(raw,[]);
+   assert.equal(out.lines.length,0);
+   assert.ok(out.candidates.rows[1].value);
+ }
+});
+
+test('value column checks merged grams and zero, excluding adjacent percentages and displaced light',()=>{
+ const items=[box('蛋白质0克（g）',30,0,170),box('0克0%',150,30,85),box('碳水化合物9.9克',0,60,200)];
+ const rows=items.map((b,index)=>({evidence:{selectedValueBox:{...b,index}}}));
+ const record={result:{items},candidates:{status:'single-table-candidate',rows}};
+ function inspect(light){
+   return checkVisibility(record,{width:300,height:100,read(x,y,w,h){
+     const data=new Uint8ClampedArray(w*h*4);
+     for(let i=0;i<w*h;i++){
+       const col=x+i%w;
+       data.set(col>=light&&col<light+6?[255,255,255,255]:[221,168,45,255],4*i);
+     }
+     return data;
+   }});
+ }
+ for(const light of [null,220]){
+   const out=inspect(light??300);
+   assert.equal(out.visibility.status,'checked');
+   assert.equal(out.visibility.regions.length,3);
+   assert.equal(out.candidates,record.candidates);
+ }
+ const glare=inspect(185);
+ assert.equal(glare.visibility.reason,'glare');
+ assert.equal(glare.candidates.status,'retake-uncertain-table');
+ assert.equal(glare.result,record.result);
+});
+test('unlocated values are explicitly unverified',()=>{
+ const out=checkVisibility({result:{items:[box('19%',200,30)]},candidates:{status:'single-table-candidate',rows:[]}},{});
+ assert.equal(out.visibility.status,'insufficient-regions');
+ assert.equal(out.candidates.requiresConfirmation,true);
+});
+
+test('isolated basis replay does not infer a missing label from row order',()=>{
+ const raw=table();
+ raw[2].text='每1009';
+ raw[3].text='营养素参考值%';
+ raw[4].text='残';raw[6].text='蛋白质';raw[7].text='1.9g';
+ raw[8].text='缺';raw[10].text='模糊';raw[11].text='12.5g';
+ const t=parsePass(raw),tasks=missingTasks(raw,t,500,300);
+ assert.deepEqual(tasks.map(x=>x.type),['basis-only','basis-only']);
+ const reads=tasks.map(b=>({...b,text:'每100g',score:.97}));
+ const ok=missingRecovery(raw,t,reads);
+ assert.deepEqual(ok?.rows.map(r=>r.value),[null,'1.9',null,null,null]);
+ assert.equal(ok.basis.raw,'每1009');
+ assert.equal(ok.evidence.changes[0].reads.length,2);
+ assert.equal(raw[2].text,'每1009');
+ for(const bad of [{score:.8},{text:'每1009'},{text:'每100ml'},{x:0},reads[0]]){
+   assert.equal(missingRecovery(raw,t,[reads[0],{...reads[1],...bad}]),null);
+ }
+ for(const other of [box('每份',0,200),box('1.2g',300,90),box('营养成分表',50,220),box('NRV%',320,30)]){
+   const many=[...raw,other];
+   assert.deepEqual(missingTasks(many,parsePass(many),500,300),[]);
+ }
+});
+
+test('vertical numeric stacks require matching label, value and complete line',()=>{
+ const raw=[box('营养成分表',90,0),box('每100毫升',145,30,110),box('NRV%',310,30),
+   box('1',158,53,70),box('1123',320,55,50),box('暖水化合物',20,150,115),box('21mg',155,210)];
+ for(const i of [3,4])for(const point of raw[i].poly.slice(2))point[1]+=100;
+ const t=parsePass(raw),tasks=missingTasks(raw,t,500,270);
+ assert.equal(tasks.length,12);
+ const names=['能量','蛋白质','脂肪','碳水化合物'],values=['198kJ','0g','0.9g','7.9g'];
+ const lines=tasks.map(b=>({...b,score:.97,text:(b.type!=='stack-value'?names[b.index]:'')+
+   (b.type!=='stack-label'?values[b.index]:'')}));
+ const confirmed=missingRecovery(raw,t,lines);
+ assert.deepEqual(confirmed.rows.map(r=>r.value),['198','0','0.9','7.9',null]);
+ assert.equal(confirmed.evidence.stackRegions.length,3);
+ assert.equal(raw[5].text,'暖水化合物');
+ assert.equal(missingRecovery(raw,t,lines.map((l,i)=>i===8?{...l,text:'脂肪09g'}:l)).rows[2].value,null);
+ for(const bad of [{x:0},{text:'蛋白质9g'},{score:.5}]){
+   assert.equal(missingRecovery(raw,t,lines.map((l,i)=>i===5?{...l,...bad}:l)),null);
+ }
+ for(const other of [box('每份',0,230),box('2g',160,120),box('营养成分表',150,240)]){
+   const many=[...raw,other];
+   assert.deepEqual(missingTasks(many,parsePass(many),500,300),[]);
+ }
+ assert.deepEqual(missingTasks(raw,t,170,270),[]);
+});
