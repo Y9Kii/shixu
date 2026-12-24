@@ -1,6 +1,6 @@
 # FastAPI、SQLite 与 v1 回退
 
-2026-12-24 · 开发分支，未发布。生产切换前需完成真机核对。冻结基线为 v1.0.0（f6f00ff）。[架构总览](overview.md) · [备份与恢复](../local-data-backup.md) · [构建与 CI](../standards/build-and-ci.md)
+2026-12-24 · [1.1.0](../releases/1.1.0.md) 已用临时库完成真机双向回查，真实数据切换需单独核对。冻结基线为 v1.0.0（f6f00ff）。[架构总览](overview.md) · [备份与恢复](../local-data-backup.md) · [构建与 CI](../standards/build-and-ci.md)
 
 ## 运行
 
@@ -16,7 +16,7 @@ npm run dev
 - 开发默认打开 http://127.0.0.1:5173/ 。首次自动准备模型。手填用 npm run dev:manual。预览用 npm run build 后 npm run preview。前端启动器创建独立的回环 FastAPI 子进程，按实际端口转发 /api，网页端口冲突直接退出。参数示例为 npm run dev -- --port 5174。
 - 单独跑 API 用 npm run api。构建完前端和规则后，.venv/Scripts/python -m backend --web --port 5173 可直接运行，无需 Node。事先执行 npm run build:local-ocr 和 npm run rules:build。业务规则变化后重新构建、重启。
 - 本机默认库为 .shixu/data.sqlite，可在服务环境配置 SHIXU_DB 绝对路径。不要放在网页目录、共享网络盘、公共仓库或同步文件夹。程序不读取任何旧浏览器记录。服务停止时保留编辑输入，恢复连接后先核对保存状态，勿刷新未提交草稿。
-- Docker 源码一键启动用 docker compose up -d --build --wait。容器内非 root Nginx 只将已声明的 API 路径转发到回环 FastAPI。SQLite 在 records 卷 /data/shixu.sqlite。重建时保持项目名和卷不变，停止用 docker compose down，不加 -v。单容器使用 docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -v shixu-records:/data shixu:local 。注意单容器与 Compose 的默认卷名不同，切换方式前先核对卷。
+- Docker 源码一键启动用 docker compose up -d --build --wait。容器内非 root Nginx 只将已声明的 API 路径转发到回环 FastAPI。SQLite 在 records 卷 /data/shixu.sqlite。重建时保持项目名和卷不变，停止用 docker compose down，不加 -v。单容器使用 docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -e AI_ALLOWED_ORIGINS=http://127.0.0.1:5173 -v shixu-records:/data shixu:local 。注意单容器与 Compose 的默认卷名不同，切换方式前先核对卷。
 - npm、Docker 和单独指定路径的进程可能使用不同的库。不要把一个空库误认为原库丢失。服务从本机环境读取可选 BIGMODEL_API_KEY，Compose 默认不传入。没有密钥也能记餐。禁止将密钥写入镜像、前端、日志和备份。
 - 手机试用仅限可信内网，使用独立测试库和合成记录。先设 SHIXU_PASSWORD 为独立随机口令（至少 16 位），提供设备信任且匹配本机地址的证书和私钥，再运行 npm run serve:local-ocr -- <内网IPv4> 5173 --cert <证书> --key <私钥> 。用户名 shixu。两端经同一 HTTPS 地址访问，刷新读取同一个库。不要直接对外绑定 Vite、转发裸 HTTP 或开放公网。没有账号隔离，任何获准访问者均可读写全库。停止试用后关闭服务。
 

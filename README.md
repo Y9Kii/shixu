@@ -6,7 +6,7 @@
 
 本仓库由既有私有项目的审核快照首次公开，使用独立的干净历史。后续代码、PR和版本更新均在这里维护，旧私库归档只读；不会伪造此前的公开贡献记录。
 
-最近发布版本 **1.0.0**：本地试用基线，见[发布说明](docs/releases/1.0.0.md)。
+**食序 1.1.0** · [版本说明与旧数据保护](docs/releases/1.1.0.md) · [获取发布版](https://github.com/Y9Kii/shixu/releases/tag/v1.1.0)
 
 先记吃了什么，再核对份量和营养。手机优先，兼顾电脑回看。
 
@@ -36,7 +36,13 @@
 
 - **下载即用**　从 [Docker OCR](https://github.com/Y9Kii/shixu/actions/workflows/docker.yml) 成功运行的 Artifacts 下载 `shixu-linux-amd64` 并解压。Windows 启动 Docker Desktop 后双击 `start-shixu.cmd`，校验和导入镜像，启动后自动打开网页。其他平台或手动启动见[离线安装](docs/standards/build-and-ci.md#docker-镜像)。
 - **已有源代码**　在仓库根目录运行 `docker compose up -d --build --wait`，首次构建需要联网。
-- **版本区别**　已发布的 v1.0.0 是静态版，记录保存在浏览器。本开发分支包含 FastAPI 和 SQLite，尚未发布。请勿使用 latest 代替分支验证。
+- **版本区别**　已发布的 v1.0.0 是静态版，记录保存在浏览器。v1.1.0 使用 FastAPI 和 SQLite，旧记录不会自动导入。保留旧环境时请固定 v1.0.0，避免使用 latest。
+
+首次安装可直接运行以下命令。已有容器请先核对卷名与备份。
+
+```sh
+docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -e AI_ALLOWED_ORIGINS=http://127.0.0.1:5173 -v shixu-records:/data ghcr.io/y9kii/shixu:v1.1.0
+```
 
 打开 [食序](http://127.0.0.1:5173/)。默认仅限本机。记录保存在独立卷，重建须保持同一卷。升级先阅读[部署、备份与无损回退](docs/architecture/fastapi-sqlite.md)。
 
@@ -44,9 +50,9 @@
 
 页面与组件修改先读[食序设计系统](docs/design-system/README.md)。开发服务启动后，独立组件展示入口为 `/design-system.html`，使用合成内存状态，不保存餐食或调用模型；默认产品导航保持现状。
 
-现有饮食与设置的全局UI专项已完成验收并接入默认主入口，迁移范围、回退与未验证项见[全局最终验收](docs/design-system/decisions/2026-12-03-全局设计最终验收与冻结.md)。UI整合属于Unreleased，应用包版本仍为1.0.0；没有公网部署或新版本发布。
+现有饮食与设置的全局UI专项已完成验收并接入默认主入口，迁移范围、回退与未验证项见[全局最终验收](docs/design-system/decisions/2026-12-03-全局设计最终验收与冻结.md)。当前无公网部署。
 
-本分支使用 Node 24、npm 11 与 Python 3.12 至 3.14。Windows 在克隆并切换到开发分支后执行以下命令，其他系统见[安装说明](docs/architecture/fastapi-sqlite.md)。
+本版使用 Node 24、npm 11 与 Python 3.12 至 3.14。Windows 在克隆仓库后执行以下命令，其他系统见[安装说明](docs/architecture/fastapi-sqlite.md)。
 
 ```powershell
 npm ci
@@ -73,7 +79,7 @@ npm.cmd run preview -- --host 127.0.0.1
 
 ## 可以检查什么
 
-- 开发分支首页以可信摄入数字与餐次手记组织阅读，电脑左侧摘要、右侧餐食，手机单列；旧首页可通过VITE_DIET_HOME=legacy构建回退，见[首批迁移说明](docs/design-system/decisions/2026-12-01-首批首页迁移与回退.md)。
+- 首页以可信摄入数字与餐次手记组织阅读，电脑左侧摘要、右侧餐食，手机单列；旧首页可通过VITE_DIET_HOME=legacy构建回退，见[首批迁移说明](docs/design-system/decisions/2026-12-01-首批首页迁移与回退.md)。
 - 已保存餐食可“再记一次”生成今天的新草稿，确认后创建新记录；“存为常吃”明确命名，下一次从记餐页选择，修改本餐不改模板或历史，同名配方分别保留。
 - 首次菜名可点“AI 辅助拆菜”，先看当前菜品候选、来源和待补问题，再采用到可改配方。分量、说明或草稿改变后旧返回失效；已有标注与手动值优先。[实际模型与质量边界](docs/recognition-reuse-checks.md)说明免费服务超时、来源不明和数值核对限制。
 - 本地食材目录包含417条版本化记录；标准名或别名达到高置信时可自动采用本地营养参考，模糊称呼、属性冲突、完整菜名和不兼容量纲保持保守。输入、结果卡、最多两次澄清与单项修改已接入，匹配不到时保留未知与手动核对。
@@ -116,7 +122,7 @@ npm.cmd run preview -- --host 127.0.0.1
 - `src/features/nutrition/data`：记录接口、服务适配器与 v1 兼容校验；页面通过接口访问记录。
 - `src/features/nutrition/components`：餐食编辑、营养汇总、历史和设置。
 - [食物与计算模型](docs/food-model.md)、[食品来源](public/food-sources.md)及[评估规范](docs/evaluation/README.md)说明当前规则与证据口径；历史验证记录由文档导航统一索引。
-- `src/services/ai`与`server`：已实现同源客户端、受限模型中转、取消/超时与共享契约；训练计划/记录继续保留说明目录。[扩展与更新约定](docs/extension-and-release.md)解释云端/发布边界。
+- `src/services/ai`与`backend`：已实现同源客户端、受限模型中转、取消/超时与共享契约；训练计划/记录继续保留说明目录。[扩展与更新约定](docs/extension-and-release.md)解释云端/发布边界。
 - [当前产品路线](docs/product/roadmap.md)按版本说明完成条件；旧路线和历史计划保留决策过程，不作为当前权威入口。
 - [产品改动前的检查约定](docs/product-change-checklist.md)：先推演使用任务、核实依赖与数据，再实施并检查真实界面。
 

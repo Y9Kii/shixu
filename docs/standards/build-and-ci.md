@@ -29,7 +29,7 @@ docker compose -p shixu-local -f compose.yaml up -d --wait --no-build --pull nev
 
 默认 `npm run build` 的 `dist` 与 `npm run dev:manual` 不带模型且不启用识别入口。CI 离线验证源码、Worker、缓存错误处理和合成表单输入。真实下载、模型推理与设备成绩另计。
 
-状态：本地实现；公网部署搁置，产品版本仍为1.0.0。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
+状态：本地实现；公网部署搁置，产品版本见[版本登记](../releases/version-register.md)。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
 
 ## 入口与输出
 

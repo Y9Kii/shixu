@@ -4,7 +4,10 @@
 
 ## [Unreleased]
 
-- 开发分支改用 FastAPI 与 SQLite，保留浏览器 OCR 和计算语义。旧浏览器数据须通过 v1 文件分域恢复。新增停写快照和旧版回退演练，见[迁移说明](docs/architecture/fastapi-sqlite.md)。
+## [1.1.0] - 2026-12-24
+
+- [升级与回退](docs/releases/1.1.0.md)。手机和电脑接入同一服务后可刷新回查，Docker 使用独立持久卷。v1.0.0 镜像继续保留。
+- 改用 FastAPI 与 SQLite，保留浏览器 OCR 和计算语义。旧浏览器数据须通过 v1 文件分域恢复。新增停写快照和旧版回退演练，见[迁移说明](docs/architecture/fastapi-sqlite.md)。
 
 - 修复整道菜按菜名记餐页在宽桌面仍靠左窄单列的问题：标题与菌菇、填写与操作组成限宽双栏；空间不足或字号放大时保留原单栏，手机及原料核对保持。
 

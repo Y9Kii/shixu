@@ -1,7 +1,7 @@
 # 食序文档导航
 
 状态：当前
-更新日期：2026-12-06（Asia/Shanghai）
+更新日期：2026-12-24（Asia/Shanghai）
 
 ## 首先阅读
 
@@ -39,6 +39,7 @@
 | Git与发布 | [Git与发布规范](standards/git-and-releases.md) | 身份、分支、提交、版本、远端与回退 |
 | 本地备份 | [备份与恢复](local-data-backup.md) | 下载、预览、重复/冲突、资料策略、分域保存与隐私 |
 | 构建与CI | [正式构建与自动检查](standards/build-and-ci.md) | 正式/实验产物隔离、实际字节、门禁与并行风险 |
+| 多设备记餐与持久化 | [1.1.0 发布说明](releases/1.1.0.md) | 安装、旧数据保护、验收及回退 |
 | 本地试用基线 | [1.0.0发布说明](releases/1.0.0.md) | 本版范围、限制、兼容与恢复边界 |
 | 产品版本登记 | [产品版本登记](releases/version-register.md) | 包版本、未发布范围与历史目标 |
 | 版本变化 | [CHANGELOG](../CHANGELOG.md) | 用户可感知变化、兼容和限制 |
