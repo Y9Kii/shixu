@@ -1,6 +1,6 @@
 import { newFoodItem, type FoodItem } from "./food";
-import { dishIngredientFacts } from "../../../../shared/dishInputFacts.mjs";
-import { isNoAddedOil } from "../../../../shared/dishPreparation.mjs";
+import { dishIngredientFacts } from "../../../../shared/dishInputFacts.ts";
+import { isNoAddedOil } from "../../../../shared/dishPreparation.ts";
 
 export function recipeTemplate(name: string, description = ""): { name: string; ingredients: FoodItem[] } | null {
   const trimmed = name.trim();

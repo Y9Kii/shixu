@@ -13,8 +13,8 @@ import { foodCatalog } from '../domain/foodCatalog';
 import { numberText } from './DailySummary';
 import { AiEnergyCaution } from './AiEnergyCaution';
 import { buildDishRequestText, currentClarification, clarificationLabels, dishRequestContext } from '../domain/dishRequestContext';
-import { dishPreparationPolicy, uncertainFishSuggestion, recordingClarification } from '../../../../shared/dishPreparation.mjs';
-import { dishIngredientFacts, reconcileDishRecordingFacts } from '../../../../shared/dishInputFacts.mjs';
+import { dishPreparationPolicy, uncertainFishSuggestion, recordingClarification } from '../../../../shared/dishPreparation.ts';
+import { dishIngredientFacts, reconcileDishRecordingFacts } from '../../../../shared/dishInputFacts.ts';
 import { calculateFoodItem } from '../domain/foodCalculation';
 import { NutritionAmounts } from './NutritionAmounts';
 

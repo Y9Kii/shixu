@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { parseAiDishSuggestion } from "../shared/aiDishContract.mjs";
+import { parseAiDishSuggestion } from "../shared/aiDishContract.ts";
 
 export const MAX_REAL_REQUESTS = 20;
 const LOCK_WAIT_MS = 2_000;

@@ -24,7 +24,7 @@ test('uncertain fish produces only its supported primary with an unknown amount 
 });
 
 test('shared preparation policy uses current fact lines and bounded fish names', async () => {
-  const { dishPreparationPolicy, uncertainFishSuggestion } = await import('../shared/dishPreparation.mjs');
+  const { dishPreparationPolicy, uncertainFishSuggestion } = await import('../shared/dishPreparation.ts');
   for (const [text, needsClarification, style] of [
     [request(), true, null], [request('本人选择的做法：煮'), true, null],
     [request('做法澄清：清水煮'), false, 'clear'], [request('做法澄清：川式麻辣'), false, 'spicy'],
@@ -110,7 +110,7 @@ test('ingredient coverage respects coordinated current exclusions and ignores ge
 });
 
 test('negated preparation descriptions cannot contradict affirmative clear-water facts', async () => {
-  const { dishPreparationPolicy } = await import('../shared/dishPreparation.mjs');
+  const { dishPreparationPolicy } = await import('../shared/dishPreparation.ts');
   assert.deepEqual(dishPreparationPolicy(request('已有说明（请保留原始输入）：清水煮，不是川式，不麻辣')), { needsClarification: false, style: 'clear' });
 });
 
@@ -126,7 +126,7 @@ test('literal exclusions in the dish title remain facts after a cooking clarific
 });
 
 test('clear-water wording attached to the current name in the original input is not truncated', async () => {
-  const { dishPreparationPolicy } = await import('../shared/dishPreparation.mjs');
+  const { dishPreparationPolicy } = await import('../shared/dishPreparation.ts');
   assert.deepEqual(dishPreparationPolicy(request('原文：清水煮鲈鱼')), { needsClarification: false, style: 'clear' });
 });
 

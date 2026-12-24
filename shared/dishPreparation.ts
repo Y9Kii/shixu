@@ -1,9 +1,11 @@
+import type { AiDishSuggestion } from './aiDishContract.ts';
+export type DishPreparationStyle = 'clear' | 'spicy' | 'unknown' | 'other' | null;
 // Finite preparation rules shared by the browser and service; generated notes are not facts.
-import { reconcileInputFacts } from './dishInputFacts.mjs';
+import { reconcileInputFacts } from './dishInputFacts.ts';
 
-export const isNoAddedOil = text => /^(?:不放|不加|没放|没加|没有|无|不用)(?:食用|植物)?油$/.test(text.trim());
+export const isNoAddedOil = (text: string) => /^(?:不放|不加|没放|没加|没有|无|不用)(?:食用|植物)?油$/.test(text.trim());
 
-export function dishPreparationFacts(text) {
+export function dishPreparationFacts(text: string) {
   const title = (text.match(/^菜名[：:]([^；;\n]+)/)?.[1] ?? text.split('\n')[0]).trim();
   const lines = text.split('\n');
   const facts = lines.flatMap(line => {
@@ -16,7 +18,7 @@ export function dishPreparationFacts(text) {
   return { title, facts: facts.join('\n'), method, clarification };
 }
 
-export function recordingClarification(text) {
+export function recordingClarification(text: string): AiDishSuggestion | null {
   const { title, facts } = dishPreparationFacts(text);
   const name = (title.split(/[，,；;。]/)[0] ?? '').trim();
   const bare = /^(?:\d+(?:\.\d+)?\s*(?:g|克|碗|份)\s*)?豆腐脑(?:\s*\d+(?:\.\d+)?\s*(?:g|克|碗|份))?$/i;
@@ -30,7 +32,7 @@ export function recordingClarification(text) {
   } else if (unnamedMain.test(name) && sources.every(source => unnamedMain.test(source) || amountOnly.test(source) || unknownMain.test(source))) {
     question = '这道菜的主料是什么？知道的话，请把主料补到菜名或说明里。';
   } else {
-    const included = new Set(), excluded = new Set();
+    const included = new Set<string>(), excluded = new Set<string>();
     for (const clause of sources) {
       const instruction = clause.match(/^(?:但(?:是)?\s*)?(不放|不加|不要放|要多放|要少放|多放|少放|要放|要加|放|加)\s*([\p{Script=Han}]{1,12})$/u);
       if (!instruction) continue;
@@ -44,23 +46,23 @@ export function recordingClarification(text) {
 }
 
 const fish = /水煮(?:鲈鱼|草鱼|黑鱼|龙利鱼|巴沙鱼|鳕鱼|鳜鱼|鲤鱼|鲫鱼|鱼)(?:片)?/;
-export function affirmativePreparationText(text) {
+export function affirmativePreparationText(text: string) {
   return text.replace(/(?:不是|并非|不按|不做|不要|非|不)\s*(?:川式|川味|麻辣|清水煮|清蒸|蒸制|蒸熟)/g, '');
 }
-function styles(text) {
+function styles(text: string) {
   text = affirmativePreparationText(text);
-  const result = [];
+  const result: DishPreparationStyle[] = [];
   if (/清水|白水煮/.test(text)) result.push('clear');
   if (/川式|川味|麻辣/.test(text)) result.push('spicy');
   if (/清蒸|蒸制|红烧|煎|烤|炖|炒|焖|炸|生食/.test(text) || /^蒸$/.test(text)) result.push('other');
   return result;
 }
 
-export function dishPreparationPolicy(text) {
+export function dishPreparationPolicy(text: string) {
   const { title, facts, method, clarification } = dishPreparationFacts(text);
   if (!fish.test(title)) return { needsClarification: false, style: null };
   const personal = [...new Set([...styles(facts.replaceAll(title, '')), ...styles(method)])];
-  let selected = clarification === '清水煮' ? 'clear' : clarification === '川式麻辣' ? 'spicy'
+  let selected: DishPreparationStyle = clarification === '清水煮' ? 'clear' : clarification === '川式麻辣' ? 'spicy'
     : clarification === '做法暂不确定' ? 'unknown' : /^其他[：:]\s*\S/.test(clarification) ? 'other' : null;
   // An explicit clarification is the latest user answer; otherwise contradictory
   // older descriptions would ask the same question forever. Exclusions stay separate.
@@ -72,7 +74,7 @@ export function dishPreparationPolicy(text) {
   return { needsClarification: selected === null, style: selected };
 }
 
-export function uncertainFishSuggestion(text) {
+export function uncertainFishSuggestion(text: string) {
   if (dishPreparationPolicy(text).style !== 'unknown') return null;
   const { title } = dishPreparationFacts(text);
   const name = title.match(fish)?.[0].replace(/^水煮/, '').replace(/片$/, '') ?? '鱼';

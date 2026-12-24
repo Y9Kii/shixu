@@ -1,0 +1,515 @@
+[
+  {
+    "text": "牛肉",
+    "key": false,
+    "reply": null,
+    "status": {
+      "configured": false
+    },
+    "http": 503,
+    "result": {
+      "error": {
+        "code": "not_configured",
+        "message": "AI服务尚未配置"
+      }
+    }
+  },
+  {
+    "text": "豆腐脑",
+    "key": false,
+    "reply": null,
+    "status": {
+      "configured": false
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "豆腐脑",
+        "summary": "请先确认菜品信息",
+        "ingredients": [],
+        "questions": [
+          "这份豆腐脑是甜口还是咸口？请把口味补到菜名或说明里。"
+        ]
+      },
+      "provider": "local",
+      "model": "local-clarification-v1"
+    }
+  },
+  {
+    "text": "菜名：水煮鱼",
+    "key": true,
+    "reply": null,
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "水煮鱼",
+        "summary": "请先确认水煮鱼做法，暂不猜配方",
+        "ingredients": [],
+        "questions": [
+          "这道水煮鱼是清水煮、川式麻辣、其他做法，还是暂不确定？"
+        ]
+      },
+      "provider": "local",
+      "model": "local-clarification-v1"
+    }
+  },
+  {
+    "text": "菜名：招牌元气",
+    "key": true,
+    "reply": null,
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "招牌元气",
+        "summary": "菜名不足以确认组成，请补充主料；暂不猜配方",
+        "ingredients": [],
+        "questions": [
+          "这道菜有哪些主要食材？可在特殊菜名/做法中补充后再试。"
+        ]
+      },
+      "provider": "local",
+      "model": "local-clarification-v1"
+    }
+  },
+  {
+    "text": "菜名：牛肉\n原文：牛肉200克",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "牛肉",
+        "summary": "核对",
+        "ingredients": [
+          {
+            "name": "牛肉",
+            "amount": 200,
+            "unit": "g",
+            "preparation": "",
+            "quantityBasis": "provided",
+            "reason": "测试；按本次原文明确的同名原料数量核对，未采用模型猜测量"
+          }
+        ],
+        "questions": []
+      },
+      "provider": "bigmodel",
+      "model": "glm-4-flash-250414"
+    }
+  },
+  {
+    "text": "菜名：牛肉\n原文：牛肉约100g、牛肉30克",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "牛肉",
+        "summary": "核对",
+        "ingredients": [
+          {
+            "name": "牛肉",
+            "amount": null,
+            "unit": "g",
+            "preparation": "",
+            "quantityBasis": "unknown",
+            "reason": "测试；原文同名数量冲突或生熟不一致，保留未知，请核对后填写"
+          }
+        ],
+        "questions": []
+      },
+      "provider": "bigmodel",
+      "model": "glm-4-flash-250414"
+    }
+  },
+  {
+    "text": "菜名：猪肉",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 502,
+    "result": {
+      "error": {
+        "code": "dish_mismatch",
+        "message": "AI结果与当前菜品不符，已拦截，请保留草稿并重试"
+      }
+    }
+  },
+  {
+    "text": "菜名：牛肉",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": [],
+      "extra": 1
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 502,
+    "result": {
+      "error": {
+        "code": "invalid_response",
+        "message": "AI返回内容不完整或格式无效，请手动重试"
+      }
+    }
+  },
+  {
+    "text": "牛肉",
+    "key": true,
+    "reply": 401,
+    "status": {
+      "configured": true
+    },
+    "http": 401,
+    "result": {
+      "error": {
+        "code": "authentication_failed",
+        "message": "AI认证或权限校验失败，请检查普通标准 API Key 类型、状态与模型权限（非 Coding Plan Key）"
+      }
+    }
+  },
+  {
+    "text": "牛肉",
+    "key": true,
+    "reply": 429,
+    "status": {
+      "configured": true
+    },
+    "http": 429,
+    "result": {
+      "error": {
+        "code": "rate_limited",
+        "message": "AI服务繁忙，请稍后手动重试"
+      }
+    }
+  },
+  {
+    "text": "牛肉",
+    "key": true,
+    "reply": 500,
+    "status": {
+      "configured": true
+    },
+    "http": 502,
+    "result": {
+      "error": {
+        "code": "provider_error",
+        "message": "AI服务调用失败，请检查本地配置或稍后重试"
+      }
+    }
+  },
+  {
+    "text": "牛肉",
+    "key": true,
+    "reply": "timeout",
+    "status": {
+      "configured": true
+    },
+    "http": 504,
+    "result": {
+      "error": {
+        "code": "timeout",
+        "message": "AI响应超时，请稍后手动重试"
+      }
+    }
+  },
+  {
+    "text": "牛肉",
+    "key": true,
+    "reply": "bad",
+    "status": {
+      "configured": true
+    },
+    "http": 502,
+    "result": {
+      "error": {
+        "code": "invalid_response",
+        "message": "AI返回内容不完整或格式无效，请手动重试"
+      }
+    }
+  },
+  {
+    "text": "",
+    "key": true,
+    "reply": null,
+    "status": {
+      "configured": true
+    },
+    "http": 400,
+    "result": {
+      "error": {
+        "code": "invalid_request",
+        "message": "只允许提交本次描述，长度为1至1000字符"
+      }
+    }
+  },
+  {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key": true,
+    "reply": null,
+    "status": {
+      "configured": true
+    },
+    "http": 400,
+    "result": {
+      "error": {
+        "code": "invalid_request",
+        "message": "只允许提交本次描述，长度为1至1000字符"
+      }
+    }
+  },
+  {
+    "text": "猪肉",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "猪肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "猪肉",
+        "summary": "核对；已按菜名补入猪肉，请核对",
+        "ingredients": [
+          {
+            "name": "牛肉",
+            "amount": null,
+            "unit": "g",
+            "preparation": "",
+            "quantityBasis": "unknown",
+            "reason": "测试；原文无明确同名数量，保留未知，请填写"
+          },
+          {
+            "name": "猪肉",
+            "amount": null,
+            "unit": "g",
+            "preparation": "生熟待核对",
+            "quantityBasis": "unknown",
+            "reason": "菜名明确提及，模型有漏项；按菜名线索补入候选，用量和营养未知，需核对；原文无明确同名数量，保留未知，请填写"
+          }
+        ],
+        "questions": []
+      },
+      "provider": "bigmodel",
+      "model": "glm-4-flash-250414"
+    }
+  },
+  {
+    "text": "菜名：牛肉\n原文：不放油",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        },
+        {
+          "name": "油",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 502,
+    "result": {
+      "error": {
+        "code": "dish_mismatch",
+        "message": "AI结果与当前菜品不符，已拦截，请保留草稿并重试"
+      }
+    }
+  },
+  {
+    "text": "菜名：牛肉\n原文：牛肉0克",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "牛肉",
+        "summary": "核对",
+        "ingredients": [
+          {
+            "name": "牛肉",
+            "amount": 0,
+            "unit": "g",
+            "preparation": "",
+            "quantityBasis": "provided",
+            "reason": "测试；按本次原文明确的同名原料数量核对，未采用模型猜测量"
+          }
+        ],
+        "questions": []
+      },
+      "provider": "bigmodel",
+      "model": "glm-4-flash-250414"
+    }
+  },
+  {
+    "text": "菜名：牛肉\n原文：牛肉熟重120克",
+    "key": true,
+    "reply": {
+      "version": 1,
+      "dishName": "牛肉",
+      "summary": "核对",
+      "ingredients": [
+        {
+          "name": "牛肉",
+          "amount": 3,
+          "unit": "g",
+          "preparation": "",
+          "quantityBasis": "estimated",
+          "reason": "测试"
+        }
+      ],
+      "questions": []
+    },
+    "status": {
+      "configured": true
+    },
+    "http": 200,
+    "result": {
+      "suggestion": {
+        "version": 1,
+        "dishName": "牛肉",
+        "summary": "核对",
+        "ingredients": [
+          {
+            "name": "牛肉",
+            "amount": 120,
+            "unit": "g",
+            "preparation": "",
+            "quantityBasis": "provided",
+            "reason": "测试；按本次原文明确的同名原料数量核对，未采用模型猜测量"
+          }
+        ],
+        "questions": []
+      },
+      "provider": "bigmodel",
+      "model": "glm-4-flash-250414"
+    }
+  }
+]

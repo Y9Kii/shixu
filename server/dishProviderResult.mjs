@@ -1,9 +1,9 @@
 // Provider-specific compatibility only; the browser/application contract stays strict.
-import { parseAiDishSuggestion } from '../shared/aiDishContract.mjs';
-import { reconcileInputFacts } from './dishInputFacts.mjs';
+import { parseAiDishSuggestion } from '../shared/aiDishContract.ts';
+import { reconcileInputFacts } from '../shared/dishInputFacts.ts';
 import { assertDishIdentity, DishIdentityError } from './dishIdentity.mjs';
 import { beefIngredient, porkIngredient } from './dishIngredientNames.mjs';
-import { affirmativePreparationText, dishPreparationFacts, dishPreparationPolicy, uncertainFishSuggestion } from '../shared/dishPreparation.mjs';
+import { affirmativePreparationText, dishPreparationFacts, dishPreparationPolicy, uncertainFishSuggestion } from '../shared/dishPreparation.ts';
 
 function append(text, suffix, max) { return `${text.slice(0, max - suffix.length - 1)}；${suffix}`; }
 

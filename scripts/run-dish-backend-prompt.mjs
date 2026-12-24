@@ -43,7 +43,7 @@ function score(sample, suggestion) {
 }
 
 function fingerprint() {
-  const paths = [import.meta.url, ...['server/index.mjs', 'server/dishAi.mjs', 'server/dishGeneralPrompt.mjs', 'server/dishProviderResult.mjs', 'server/dishIdentity.mjs', 'server/dishIngredientNames.mjs', 'shared/dishPreparation.mjs', 'shared/dishInputFacts.mjs', 'shared/aiDishContract.mjs'].map(path => new URL(`../${path}`, import.meta.url))];
+  const paths = [import.meta.url, ...['server/index.mjs', 'server/dishAi.mjs', 'server/dishGeneralPrompt.mjs', 'server/dishProviderResult.mjs', 'server/dishIdentity.mjs', 'server/dishIngredientNames.mjs', 'shared/dishPreparation.ts', 'shared/dishInputFacts.ts', 'shared/aiDishContract.ts'].map(path => new URL(`../${path}`, import.meta.url))];
   const hash = createHash('sha256');
   for (const file of paths) hash.update(readFileSync(new URL(file)));
   return hash.digest('hex');

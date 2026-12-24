@@ -10,7 +10,7 @@ import { acquireEvaluationRequestLease, openEvaluationState, reserveAttempt, fin
 const fail = code => { const error = new Error(code); error.code = code; throw error; };
 const todayChina = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export function experimentFingerprint() {
-  const files = ['../docs/evaluation/bigmodel-general-prompt-v1.md', './bigmodel-general-prompt.mjs', './bigmodel-general-cases.mjs', './bigmodel-general-score.mjs', './dish-llm-providers.mjs', './dish-llm-evaluator.mjs', './dish-llm-evaluation-cases.mjs', './run-bigmodel-general-prompt.mjs', './dish-llm-run-state.mjs', '../shared/aiDishContract.mjs', '../server/dishProviderResult.mjs', '../server/dishInputFacts.mjs', '../server/dishIdentity.mjs', '../server/dishIngredientNames.mjs', '../shared/dishPreparation.mjs', '../server/dishAi.mjs'];
+  const files = ['../docs/evaluation/bigmodel-general-prompt-v1.md', './bigmodel-general-prompt.mjs', './bigmodel-general-cases.mjs', './bigmodel-general-score.mjs', './dish-llm-providers.mjs', './dish-llm-evaluator.mjs', './dish-llm-evaluation-cases.mjs', './run-bigmodel-general-prompt.mjs', './dish-llm-run-state.mjs', '../shared/aiDishContract.ts', '../server/dishProviderResult.mjs', '../server/dishInputFacts.mjs', '../server/dishIdentity.mjs', '../server/dishIngredientNames.mjs', '../shared/dishPreparation.ts', '../server/dishAi.mjs'];
   const hash = createHash('sha256');
   for (const file of files) hash.update(readFileSync(new URL(file, import.meta.url)).toString().replace(/\r\n/g, '\n'));
   return hash.digest('hex');
