@@ -1,0 +1,37 @@
+.app-frame.phone{display:block;width:100%;max-width:560px;min-height:100dvh;height:auto;margin:auto;padding:16px 16px 48px;overflow:visible;background:#f5f6ef;color:var(--c-ink);overflow-wrap:anywhere}
+body{background:#f5f6ef}
+.phone header,.phone .read,.phone .actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.phone header,.phone small,.phone .note{color:var(--c-muted);font-size:.875rem;line-height:1.55}
+.phone h1{font-size:1.9rem;letter-spacing:-.03em;margin:8px 0}
+.phone h2{font-size:1.08rem;margin:0 0 12px}
+.phone .flow{min-width:0;margin:0;border:0;padding:0}
+.phone section,.phone article{background:#fff;border:1px solid var(--c-line);border-radius:16px;padding:16px;margin:12px 0}
+.phone button,.phone summary,.phone .verify,.phone .inspect label{min-height:44px;cursor:pointer}
+.phone .actions button,.phone header button,.phone .save{background:var(--c-soft);color:var(--c-accent);padding:10px 12px;border:0;border-radius:12px;font-weight:600;flex:auto}
+.phone header button{flex:none}
+.phone button.primary-button,.phone button[aria-pressed=true]{background:var(--c-accent);color:white}
+.phone button:disabled{opacity:.5;cursor:default}
+.phone button:focus-visible,.phone summary:focus-visible{outline:3px solid #ad6d1c}
+.phone summary{line-height:44px;color:var(--c-accent)}
+.phone .read{width:100%;border:0;border-top:1px solid var(--c-line);padding:10px 0;text-align:left;background:none}
+.phone .read span:last-child{font-size:.85rem;color:var(--c-muted)}
+.phone .read span.uncertain{color:#994709}
+.phone .inspect{padding:10px;background:var(--c-soft);border-radius:10px}
+.phone .inspect label,.phone .verify{display:flex;align-items:center;gap:8px}
+.phone img{display:block;width:100%;height:auto;border-radius:6px}
+.phone input[type=radio],.phone input[type=checkbox]{height:20px;width:20px;accent-color:var(--c-accent)}
+.phone .totals{display:flex;flex-wrap:wrap;gap:14px 20px}
+.phone dt{font-size:.85rem;color:var(--c-muted)}
+.phone dd{font-weight:600;margin:4px 0}
+.phone .save,.phone progress{width:100%;margin-top:12px;accent-color:var(--c-accent)}
+.phone [role=alert]{color:var(--c-error)}
+.phone [role=status]{color:var(--c-accent)}
+.phone .package-nutrients input{font-size:16px}
+.phone .package-preview{display:none}
+.phone .actions+.note{margin-top:16px}
+.phone .package-intake input[id$="-amount"]::placeholder{color:transparent}
+.phone .package-intake .package-section-label::after{content:" · 必填";color:var(--c-accent)}
+.phone .read{display:grid;grid-template-columns:1fr 1.2fr 5.3em}
+.phone .read span:last-child{text-align:right}
+.phone .field input{font-size:16px}
+@media(max-width:370px){.phone .package-nutrients{grid-template-columns:1fr}.phone .package-food-editor{padding:14px}}

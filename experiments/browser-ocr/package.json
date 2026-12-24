@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5222 --strictPort",
-    "test": "node --test geometry.node-test.mjs table.node-test.mjs single-table.node-test.mjs unit-review.node-test.mjs eval/*.node-test.mjs e01/*.node-test.mjs",
+    "test": "node --test geometry.node-test.mjs table.node-test.mjs single-table.node-test.mjs unit-review.node-test.mjs eval/*.node-test.mjs e01/*.node-test.mjs phone/*.node-test.mjs",
     "test:eval": "node --test eval/*.node-test.mjs",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5222 --strictPort"
