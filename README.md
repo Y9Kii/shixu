@@ -21,7 +21,7 @@
 | 跨页面设计系统、三种信息密度与响应式边界 | [设计系统](docs/design-system/README.md)、[最终基线](docs/design-system/final-design-baseline.md) |
 | 保存失败、历史兼容与回退的工程验证 | [整合与公开边界](docs/public-source-readiness.md)、[Git流程](docs/standards/git-and-releases.md) |
 
-本项目使用AI协助需求整理、代码实现、测试和审查；实现行为与限制以代码、可复现测试和决策记录为准。当前没有公网账户、云同步或自动发布，不将本地验证描述为线上运营成果。
+本项目使用AI协助需求整理、代码实现、测试和审查；实现行为与限制以代码、可复现测试和决策记录为准。当前没有公网账户或云同步。本地试用与镜像分发均不代表已部署线上服务。
 
 
 当前为 **本地/局域网试用的轻量记餐原型**。支持随手记餐、包装数值换算、个人营养参考、食材配方、再记一次、个人常吃、用户触发的 AI 拆菜候选，以及版本化本地食材目录和确定性营养范围计算。普通食物已有输入、结果与核对流程。公网账户、云同步及餐食照片尚未实现。
@@ -29,6 +29,16 @@
 **包装食品识别** 随 `npm run dev` 启用。首次启动需联网安装锁定的 OCR 依赖、下载并校验两份官方模型。后续启动复用本地缓存。进入「记一餐 → 包装食品」，选图后本机预填，核对并保存后进入原有历史。手机和电脑可使用同一[局域网地址](docs/standards/build-and-ci.md#包装食品本地识别)，记录按浏览器分别保存。识别质量结论见[评测硬门槛](docs/ocr/评测硬门槛.md)。
 
 项目定位、当前实现和版本条件分别见[文档导航](docs/index.md)、[当前交接](docs/handoff/CURRENT.md)、[产品愿景](docs/product/vision.md)和[产品路线图](docs/product/roadmap.md)。特定日期的测试数字与实际操作保留在验收证据中，不在README中冒充永久当前状态。
+
+## Docker 即用版
+
+安装 Docker Desktop（Linux 容器）或 Docker Engine + Compose v2，使用 x86-64 电脑。无需本地 Node、API Key 或旧电脑的模型目录。
+
+- **下载即用**　从 [Docker OCR](https://github.com/Y9Kii/shixu/actions/workflows/docker.yml) 成功运行的 Artifacts 下载 `shixu-linux-amd64` 并解压。Windows 启动 Docker Desktop 后双击 `start-shixu.cmd`，校验和导入镜像，启动后自动打开网页。其他平台或手动启动见[离线安装](docs/standards/build-and-ci.md#docker-镜像)。
+- **已有源代码**　在仓库根目录运行 `docker compose up -d --build --wait`，首次构建需要联网。
+- **正式版**　仅在稳定版镜像已发布且有读取权限后，才能使用 `docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 ghcr.io/y9kii/shixu:latest`。
+
+打开 [食序](http://127.0.0.1:5173/)。默认仅限本机，端口与 npm 开发服务相同。需要同时运行或共享给手机时，参见[端口、局域网与数据迁移](docs/standards/build-and-ci.md#docker-镜像)。镜像内含本地包装 OCR，未内置可选的 AI 拆菜后端。饮食记录由浏览器保存。
 
 ## 本地运行
 
@@ -61,7 +71,7 @@ npm.cmd run build
 npm.cmd run preview -- --host 127.0.0.1
 ```
 
-默认`npm run build`只生成正式产品到`dist`并审计产物；设计展示/代表性实验改用`npm run build:lab`输出到`dist-lab`，开发时仍可直接访问实验HTML。公开仓库CI在每次push及PR更新时自动检出代码、按锁文件安装依赖，分别运行单worker门禁、双worker稳定性、类型/服务端/脚本、OCR离线测试及构建隔离检查，不调用模型或部署；见[构建与自动检查](docs/standards/build-and-ci.md)。
+默认 `npm run build` 仅生成并审计 `dist`。设计展示和代表性实验使用 `npm run build:lab` 输出到 `dist-lab`。Product checks 负责单、双 worker 前端测试、类型、服务端、脚本、OCR 离线测试及构建隔离。Docker OCR 单独用合成图执行本地推理。见[构建与自动检查](docs/standards/build-and-ci.md)。
 
 ## 可以检查什么
 

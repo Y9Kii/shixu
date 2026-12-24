@@ -1,5 +1,22 @@
 # 正式构建与自动检查
 
+## Docker 镜像
+
+**离线安装**　适用于 Linux/amd64，Windows 使用 Docker Desktop 的 Linux 容器模式。登录 GitHub，在 [Docker OCR 工作流](https://github.com/Y9Kii/shixu/actions/workflows/docker.yml) 中选定可信提交的成功运行，下载 `shixu-linux-amd64` 产物（保存 7 天）。解压最外层 ZIP，保留里面的 tar.gz。Windows 可双击 `start-shixu.cmd`，或在解压目录执行以下命令。
+
+```sh
+docker load -i shixu-linux-amd64.tar.gz
+docker compose -p shixu-local -f compose.yaml up -d --wait --no-build --pull never
+```
+
+可先用 `sha256sum -c SHA256SUMS` 核对文件。Windows 启动脚本自动校验。该摘要用于检查传输完整性，只使用自己信任的来源。容器健康后打开 http://127.0.0.1:5173/ 。同目录运行 `docker compose -p shixu-local -f compose.yaml down` 停止并移除该容器。再次启动可重复执行上述命令。加载新包会更新本地 `shixu:local` 标签，回退时加载之前保存的包并再次执行 up。
+
+**端口与手机**　默认只绑定回环地址。若 5173 已被占用，手动运行 Compose 前可在 PowerShell 设置 `$env:SHIXU_PORT='5174'`。同一可信局域网共享时，另设 `$env:SHIXU_BIND='<电脑当前局域网 IPv4>'`（替换为实际地址），再手动执行上面的 Compose 命令。两台设备打开同一 `http://电脑局域网IPv4:端口/` 地址。脚本固定仅本机 5173。限制入站访问范围，不将此无认证 HTTP 服务暴露到公网。地址、端口、浏览器或设备改变后本地记录不会自动共享，迁移前请[备份并核对恢复](../local-data-backup.md)。
+
+**源码构建**　仓库根目录执行 `docker compose up -d --build --wait`。首次需要 Docker Hub、npm 仓库及下列模型源。镜像固定基础镜像摘要，更新时需复验。只把白名单构建输入发送到构建器，在 Node 阶段按锁文件安装、下载并校验，断网执行 `build:local-ocr`。最终阶段使用非 root Nginx，仅提供审核过的静态产物。内置模型、WASM、Worker 与许可声明，不带开发依赖、个人配置、评测材料或可选 AI 服务。OCR 在访问者浏览器内执行。容器断网可用，浏览器仍需连接该容器。
+
+**发布边界**　[Docker OCR 工作流](../../.github/workflows/docker.yml) 在 PR、main 更新、手动运行或发布 Release 时构建，导出、重新加载、使用只读文件系统启动，并用 Chrome 对合成纯外语表执行本地安全拒绝检查。另测无网络容器启动。此检查不代表真实图片准确率。只有本仓库正式发布非预览 `v主.次.修订` Release、目标仍是 main 最新提交且对应 Product checks 通过，才将已测试的同一镜像推送为版本号、完整 SHA 和 latest 三个标签。PR 和普通合并不写 GHCR，不创建 tag、Release 或对外服务。首次推送后需核对[包可见性](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)，默认私有，匿名下载需仓库所有者另行决定是否公开。
+
 ## 包装食品本地识别
 
 使用 Node 24 和 npm 11，在仓库根目录安装依赖后运行 `npm run dev`。首次准备需要访问 npm 仓库和 PaddlePaddle 官方模型源。启动脚本自动运行 `npm run ocr:prepare`，仅在缺少 SDK 时通过子项目锁文件安装 OCR 依赖，禁用依赖安装脚本。校验通过后将独立识别模块打包到 `.qa/ocr-reader/dist`。浏览器选图前不加载模型。识别过程在浏览器内完成，下载资源无需 API 密钥。
@@ -64,12 +81,12 @@ Vite生成`.vite/manifest.json`；自有构建插件通过`generateBundle`读取
 
 本机全量前端单worker通过、2worker通过以及远端Linux通过是不同证据，不能互相替代；任一未运行或失败必须在交付中明确说明。
 
-## 动态状态与仅CI边界（2026-12-06）
+## Product checks 与 Docker OCR 的边界
 
 README徽章固定展示ci.yml在main分支push事件的实际结果，点击进入main运行列表；它不反映尚未合并的PR分支。采用GitHub动态badge.svg，不使用手写绿色passing图片。草稿PR也运行检查；合并前看PR本身的head检查，合并后再核查main的新运行。
 
 去掉push分支限制后，包含本配置的分支每次push都会触发，创建/更新PR还会独立运行合并视图检查。已开PR的分支推送可能产生push和pull_request两次运行，这是预期行为；原有concurrency只取消相同引用的旧运行，保留最新提交检查，不以此冒充每个中间提交均完成。配置合入main后，后续从main建立的分支默认继承。
 
-OCR步骤执行独立包npm test，仅使用Node内置测试和合成坐标/文本；不安装OCR SDK、不下载权重、不跑模型推理，也不读取照片。它不等于OCR识别精度或真机验收。根锁文件npm ci仍在每个job先执行。独立OCR网页构建/推理不在此步骤范围内。
+Product checks 的 OCR 步骤安装锁定的 SDK，离线验证代码、Worker 指纹、缓存及合成坐标和文本，不下载模型或读取真实照片。Docker OCR 另行验证镜像与本地推理。
 
-当前只有CI：没有部署job、服务器地址、环境凭据、Release或CD步骤。未来CD另行规划。本次不配置分支保护，不改变仓库权限；不要把CI配置生效描述为已禁止所有未通过提交合并。跳过CI的提交指令及GitHub批量推送等平台限制仍以[官方触发规则](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push)为准。
+镜像发布不部署服务器，不配置分支保护或改变仓库权限。CI 触发范围以[官方触发规则](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push)为准。
