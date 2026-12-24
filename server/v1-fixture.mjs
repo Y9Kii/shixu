@@ -1,7 +1,6 @@
-// Local HTTP service entry point.
+// Frozen adapter for v1 contract tests and the historical evaluation harness only.
 import http from 'node:http';
-import { pathToFileURL } from 'node:url';
-import { parseAiDishRequest } from '../shared/aiDishContract.mjs';
+import { parseAiDishRequest } from '../shared/aiDishContract.ts';
 import { DishServiceError, suggestDish, validateDishPromptProfile } from './dishAi.mjs';
 
 const LOCAL_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173'];
@@ -83,12 +82,4 @@ export function createDishServer({ apiKey = '', allowedOrigins = [], fetchImpl =
   server.maxRequestsPerSocket = 20;
   server.keepAliveTimeout = 1000;
   return server;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.AI_PORT ?? 8787);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('AI_PORT必须是有效端口');
-  const server = createDishServer({ apiKey: process.env.BIGMODEL_API_KEY ?? '', allowedOrigins: (process.env.AI_ALLOWED_ORIGINS ?? '').split(',').map((v) => v.trim()).filter(Boolean), promptProfile: process.env.DISH_PROMPT_PROFILE ?? 'baseline' });
-  server.on('error', () => { console.error('本地AI服务启动失败，请检查端口与配置。'); process.exitCode = 1; });
-  server.listen(port, '127.0.0.1', () => console.log(`本地AI服务监听 http://127.0.0.1:${port}；状态仅表示是否配置密钥。`));
 }

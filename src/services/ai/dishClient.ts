@@ -1,8 +1,8 @@
 // Same-origin browser boundary for the local dish suggestion service.
-import { parseAiDishRequest, parseAiDishResponse, parseAiStatus } from '../../../shared/aiDishContract.mjs';
-import type { AiDishRequest, AiDishResponse, AiStatus } from '../../../shared/aiDishContract.mjs';
+import { parseAiDishRequest, parseAiDishResponse, parseAiStatus } from '../../../shared/aiDishContract.ts';
+import type { AiDishRequest, AiDishResponse, AiStatus } from '../../../shared/aiDishContract.ts';
 
-export type { AiDishRequest, AiDishResponse, AiDishSuggestion, AiDishIngredient, AiDishNutrition, AiStatus } from '../../../shared/aiDishContract.mjs';
+export type { AiDishRequest, AiDishResponse, AiDishSuggestion, AiDishIngredient, AiDishNutrition, AiStatus } from '../../../shared/aiDishContract.ts';
 export type AiDishClientErrorCode = 'invalid_request' | 'invalid_response' | 'dish_mismatch' | 'not_configured' | 'authentication_failed' | 'rate_limited' | 'busy' | 'timeout' | 'cancelled' | 'provider_error' | 'network_error' | 'forbidden_origin';
 const messages: Record<AiDishClientErrorCode, string> = {
   invalid_request: '请输入本次菜名或描述（1至1000字符）',

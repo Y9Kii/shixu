@@ -124,7 +124,7 @@ export function ProfileForm({
       <span className="eyebrow">可选 · 个人营养参考</span>
       <h2 className="content-heading">只为维持体重，先看参考再决定。</h2>
       <p className="helper">
-        可以跳过，直接使用下面的手动目标。资料仅保存在当前浏览器；修改资料不会覆盖已有目标。
+        可以跳过，直接使用下面的手动目标。已保存的资料由当前食序服务保管；修改资料不会覆盖已有目标。
       </p>
       <div className="personal-profile-grid">
         {(

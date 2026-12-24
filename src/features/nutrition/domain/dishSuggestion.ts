@@ -5,7 +5,7 @@ import { inferPreparation } from './preparation';
 import { automaticFoodReference } from './foodParser';
 import { catalogEntryById } from './foodCatalog';
 import { dishRequestContext, buildDishRequestText } from './dishRequestContext';
-import { dishIngredientFacts, reconcileDishRecordingFacts } from '../../../../shared/dishInputFacts.mjs';
+import { dishIngredientFacts, reconcileDishRecordingFacts } from '../../../../shared/dishInputFacts.ts';
 
 type Weighing = ReturnType<typeof dishIngredientFacts>['weighing'];
 export const weighingLabels: Record<Weighing, string> = {

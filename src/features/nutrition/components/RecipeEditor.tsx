@@ -18,7 +18,7 @@ import { DishSuggestion, dishSuggestionPatch, manualDishEntryPatch } from './Dis
 import { NutritionAmounts, previewDraftItem } from './NutritionAmounts';
 import { calculateFoodItem } from '../domain/foodCalculation';
 import { completeRecipeReferences, isReferenceCandidate, hasLocalIngredientReference, deriveRecipeReferenceOptions } from '../domain/ingredientNutritionReference';
-import { isNoAddedOil } from "../../../../shared/dishPreparation.mjs";
+import { isNoAddedOil } from "../../../../shared/dishPreparation.ts";
 import { numberText } from "./DailySummary";
 import { CookbookNutrition, type DishReviewState } from "./DishCookbook";
 import { useDishReviewMotion } from './useDishReviewMotion';

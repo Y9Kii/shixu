@@ -9,34 +9,27 @@ docker load -i shixu-linux-amd64.tar.gz
 docker compose -p shixu-local -f compose.yaml up -d --wait --no-build --pull never
 ```
 
-可先用 `sha256sum -c SHA256SUMS` 核对文件。Windows 启动脚本自动校验。该摘要用于检查传输完整性，只使用自己信任的来源。容器健康后打开 http://127.0.0.1:5173/ 。同目录运行 `docker compose -p shixu-local -f compose.yaml down` 停止并移除该容器。再次启动可重复执行上述命令。加载新包会更新本地 `shixu:local` 标签，回退时加载之前保存的包并再次执行 up。
+可先用 `sha256sum -c SHA256SUMS` 核对文件。Windows 启动脚本自动校验。该摘要用于检查传输完整性，只使用自己信任的来源。容器健康后打开 http://127.0.0.1:5173/ 。同目录运行 `docker compose -p shixu-local -f compose.yaml down` 停止并移除该容器。再次启动可重复执行上述命令。加载新包会更新本地 `shixu:local` 标签，回退前须按下文演练最新记录到旧版的恢复。
 
-**端口与手机**　默认只绑定回环地址。若 5173 已被占用，手动运行 Compose 前可在 PowerShell 设置 `$env:SHIXU_PORT='5174'`。同一可信局域网共享时，另设 `$env:SHIXU_BIND='<电脑当前局域网 IPv4>'`（替换为实际地址），再手动执行上面的 Compose 命令。两台设备打开同一 `http://电脑局域网IPv4:端口/` 地址。脚本固定仅本机 5173。限制入站访问范围，不将此无认证 HTTP 服务暴露到公网。地址、端口、浏览器或设备改变后本地记录不会自动共享，迁移前请[备份并核对恢复](../local-data-backup.md)。
+**端口与数据**　默认只绑定回环地址。可设置 SHIXU_PORT 更换端口。固定 Compose 项目名和 records 持久卷，严禁删除卷或只换镜像回退数据。旧浏览器需先导出，见[数据库迁移和停写回退](../architecture/fastapi-sqlite.md)。
 
-**源码构建**　仓库根目录执行 `docker compose up -d --build --wait`。首次需要 Docker Hub、npm 仓库及下列模型源。镜像固定基础镜像摘要，更新时需复验。只把白名单构建输入发送到构建器，在 Node 阶段按锁文件安装、下载并校验，断网执行 `build:local-ocr`。最终阶段使用非 root Nginx，仅提供审核过的静态产物。内置模型、WASM、Worker 与许可声明，不带开发依赖、个人配置、评测材料或可选 AI 服务。OCR 在访问者浏览器内执行。容器断网可用，浏览器仍需连接该容器。
+**源码构建**　运行 docker compose up -d --build --wait。首次需要 Docker、npm、Python 包及官方模型源。白名单输入在 Node 构建阶段生成产品、规则和冻结的 OCR，运行阶段以非 root 用户启动 Nginx、FastAPI 和 SQLite。容器断网仍能本地记录，AI 需另配服务端密钥和网络。
 
 **发布边界**　[Docker OCR 工作流](../../.github/workflows/docker.yml) 在 PR、main 更新、手动运行或发布 Release 时构建，导出、重新加载、使用只读文件系统启动，并用 Chrome 对合成纯外语表执行本地安全拒绝检查。另测无网络容器启动。此检查不代表真实图片准确率。只有本仓库正式发布非预览 `v主.次.修订` Release、目标仍是 main 最新提交且对应 Product checks 通过，才将已测试的同一镜像推送为版本号、完整 SHA 和 latest 三个标签。PR 和普通合并不写 GHCR，不创建 tag、Release 或对外服务。首次推送后需核对[包可见性](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)，默认私有，匿名下载需仓库所有者另行决定是否公开。
 
 ## 包装食品本地识别
 
-使用 Node 24 和 npm 11，在仓库根目录安装依赖后运行 `npm run dev`。首次准备需要访问 npm 仓库和 PaddlePaddle 官方模型源。启动脚本自动运行 `npm run ocr:prepare`，仅在缺少 SDK 时通过子项目锁文件安装 OCR 依赖，禁用依赖安装脚本。校验通过后将独立识别模块打包到 `.qa/ocr-reader/dist`。浏览器选图前不加载模型。识别过程在浏览器内完成，下载资源无需 API 密钥。
+使用 Node 24、npm 11 和 .venv 中的 Python，安装前后端依赖后运行 `npm run dev`。首次准备需要访问 npm 仓库和 PaddlePaddle 官方模型源。启动脚本自动运行 `npm run ocr:prepare`，仅在缺少 SDK 时通过子项目锁文件安装 OCR 依赖，禁用依赖安装脚本。校验通过后将独立识别模块打包到 `.qa/ocr-reader/dist`。浏览器选图前不加载模型。识别过程在浏览器内完成，下载资源无需 API 密钥。
 
 **离线准备与校验**　首次安装依赖后，可预先运行 `npm run ocr:prepare`。缓存放在 `experiments/browser-ocr/public/assets`。下载受阻时可参照[官方模型清单](../../experiments/browser-ocr/model-manifest.json)下载两份原始 tar，分别保存为 `det.tar` 和 `rec.tar`，无需解压。也可从已验证机器复制这两个文件。缺失或损坏时自动重新下载，大小和 SHA-256 均正确才替换。WASM 由锁定的 ONNX Runtime Web 提供。依赖校验失败时运行 `npm ci --prefix experiments/browser-ocr --ignore-scripts`。源码或 Worker 校验失败时先检查检出版本及本机修改，不能绕过指纹检查。
 
 **授权与归属**　PaddlePaddle 发布的 [PP-OCRv5 mobile 检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx)与[识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx)的官方模型卡和两份 tar 内的 README 均标注 Apache-2.0。保留原始包，不在 Git 或 Release 托管副本。带识别的产物提供 [ocr-licenses.txt](../../experiments/browser-ocr/phone/ocr-licenses.txt)，保留上游许可与声明并说明 Worker 修改。再次分发时须保留这些材料并遵守[许可第 4 条](https://www.apache.org/licenses/LICENSE-2.0#redistribution)。
 
-**同网段手机试用**　使用下列命令，最后一个参数换成本机实际局域网 IPv4。
-
-```powershell
-npm run build:local-ocr
-npm run serve:local-ocr -- <本机局域网IPv4>
-```
-
-构建先执行默认产品检查，再核对冻结文件、Worker 指纹，组合成独立产物 `.qa/package-app/dist`。启动时只向同网段提供这个静态目录的应用与资源。重建后需重新启动。仅在可信局域网使用，电脑与手机均打开终端打印的同一地址，默认端口 5173。此服务没有后端代理。识别在客户端执行，照片不写入记餐库。HTTP 下使用单线程 WASM，OpenCV 绑定需要允许动态函数构造。
+**同网段手机试用**　采用[受控 HTTPS 启动说明](../architecture/fastapi-sqlite.md)，仅开放独立口令保护的构建产物与 API。浏览器内识别，照片不写入记录库。
 
 默认 `npm run build` 的 `dist` 与 `npm run dev:manual` 不带模型且不启用识别入口。CI 离线验证源码、Worker、缓存错误处理和合成表单输入。真实下载、模型推理与设备成绩另计。
 
-状态：本地实现；公网部署搁置，产品版本仍为1.0.0。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
+状态：本地实现；公网部署搁置，产品版本见[版本登记](../releases/version-register.md)。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
 
 ## 入口与输出
 

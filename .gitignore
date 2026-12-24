@@ -35,3 +35,10 @@ shixu-backup-*.json
 
 # Local isolated Git worktrees
 .worktrees/
+
+.venv/
+__pycache__/
+backend/generated/
+*.sqlite*
+*.db*
+.shixu/

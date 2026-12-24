@@ -40,7 +40,7 @@ export default defineConfig(({ mode, command }) => ({
       return [{tag:'meta',attrs:{name:'shixu-package-reader',content:'p11-v1'},injectTo:'head'}];
     },
   }],
-  server: { proxy: apiProxy },
+  server: { proxy: apiProxy, fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.qa/**", "**/.shixu/**", "**/.venv/**", "**/*.{sqlite,db}*"] } },
   preview: { proxy: apiProxy },
   build: {
     outDir: mode === "lab" ? "dist-lab" : "dist",

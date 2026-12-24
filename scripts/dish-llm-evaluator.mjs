@@ -1,4 +1,4 @@
-import { parseAiDishSuggestion } from "../shared/aiDishContract.mjs";
+import { parseAiDishSuggestion } from "../shared/aiDishContract.ts";
 import { parseProviderDish } from "../server/dishProviderResult.mjs";
 
 const normalize = (value) => String(value).normalize("NFKC").replace(/\s+/g, "").toLowerCase();

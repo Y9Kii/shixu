@@ -3,7 +3,11 @@ services:
     image: ${SHIXU_IMAGE:-shixu:local}
     build: .
     ports:
-      - "${SHIXU_BIND:-127.0.0.1}:${SHIXU_PORT:-5173}:80"
+      - "127.0.0.1:${SHIXU_PORT:-5173}:80"
+    volumes:
+      - records:/data
+    environment:
+      AI_ALLOWED_ORIGINS: http://127.0.0.1:${SHIXU_PORT:-5173},http://localhost:${SHIXU_PORT:-5173}
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -11,3 +15,6 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  records:

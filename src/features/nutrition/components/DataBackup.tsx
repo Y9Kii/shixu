@@ -101,6 +101,6 @@ export function DataBackup({ backup, onRestored, settingsDirty = false }: {
     </div>}
     {error && !confirming && <p role="alert" className="error-message">{error}</p>}
     {status && <p role="status" className="success-message">{status}</p>}
-    {confirming && preview && <ConfirmDialog className="backup-confirm" title={`恢复${labels[confirming]}？`} description={`将补入${preview[confirming].added}项，跳过${preview[confirming].skipped}项相同记录。${confirming === "meals" ? (preview.meals.settings === "restore" ? "将采用备份中的资料与目标。" : "现有资料与目标保持不变。") : "常吃模板保留原有ID和来源。"}此操作只保存当前确认的这一类数据。`} confirm="确认恢复" busy={busy} error={error} onConfirm={() => void restore()} onCancel={() => { if (!busy) { setConfirming(undefined); setError(""); } }} />}
+    {confirming && preview && <ConfirmDialog className="backup-confirm" title={`恢复${labels[confirming]}？`} description={`将补入${preview[confirming].added}项，跳过${preview[confirming].skipped}项相同记录。${confirming === "meals" ? (preview.meals.settings === "restore" ? "将采用备份中的资料与目标。" : "现有资料与目标保持不变。") : "常吃模板保留原有ID和来源。"}仅将当前确认的这一类数据提交到食序服务。`} confirm="确认恢复" busy={busy} error={error} onConfirm={() => void restore()} onCancel={() => { if (!busy) { setConfirming(undefined); setError(""); } }} />}
   </section>;
 }

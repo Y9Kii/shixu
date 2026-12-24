@@ -21,8 +21,8 @@ import { FoodMealEditor } from "../features/nutrition/components/FoodMealEditor"
 import { MealEditor } from "../features/nutrition/components/MealEditor";
 import { SettingsView } from "../features/nutrition/components/SettingsView";
 import { HistoryView, HistoryDateLabel } from "../features/nutrition/components/HistoryView";
+import { createApiRepositories } from "../features/nutrition/data/apiRepository";
 import type { PersonalFoodRepository } from "../features/nutrition/data/PersonalFoodRepository";
-import { createLocalPersonalFoodRepository } from "../features/nutrition/data/localPersonalFoodRepository";
 import { copyMealForDate } from "../features/nutrition/domain/mealReuse";
 import { DietHome } from "../features/nutrition/components/DietHome";
 import "../features/nutrition/components/coreEditorial.css";
@@ -62,11 +62,9 @@ export function FitnessApp({
   coreDesign?: "legacy" | "editorial";
 }) {
   const homePresentation = renderDietHome ?? (homeDesign === "converged" ? (props: DietHomePresentationProps) => <DietHome {...props} /> : undefined);
-  const [defaultPersonalRepository] = useState(() => createLocalPersonalFoodRepository({
-    getItem: key => window.localStorage.getItem(key),
-    setItem: (key, value) => window.localStorage.setItem(key, value),
-  }));
-  const personal = personalRepository ?? defaultPersonalRepository;
+  // The composition root supplies the only writable store. Never switch stores on error.
+  const [defaultPersonal] = useState(() => personalRepository ?? createApiRepositories(() => today).personalRepository);
+  const personal = personalRepository ?? defaultPersonal;
   const [active, setActive] = useState(readModule);
   const [records, setRecords] = useState<MealRecord[]>([]),
     [settings, setSettings] = useState<Settings>({ dailyEnergyTarget: null });

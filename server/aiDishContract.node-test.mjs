@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as contract from '../shared/aiDishContract.mjs';
+import * as contract from '../shared/aiDishContract.ts';
 
 const ingredient = () => ({ name: '合成食材', amount: null, unit: 'g', preparation: '生重', quantityBasis: 'unknown', reason: '尚未提供数量' });
 const suggestion = () => ({ version: 1, dishName: '合成菜', summary: '等待核对', ingredients: [ingredient()], questions: ['请提供重量'] });
