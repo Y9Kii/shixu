@@ -123,6 +123,10 @@ export function reviseFoodItem(
       },
     ],
   };
+  // A changed quantity needs new weighing evidence. Keep the prior calculation in history.
+  if (next.reference?.weight && (next.name !== item.name || next.quantity.unit !== item.quantity.unit ||
+      next.quantity.amount !== item.quantity.amount) && next.reference.weight.referenceGrams !== next.quantity.amount)
+    next.reference = null;
   validateFoodItem(next);
   return next;
 }

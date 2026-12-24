@@ -1,6 +1,6 @@
 import { describe,it,expect } from "vitest";
 import { newFoodItem, type FoodItem } from "./food";
-import { weighFood,type Weighing } from "./foodWeight";
+import { weighFood,estimateUpper,convertNet,type Weighing } from "./foodWeight";
 import { calculateFoodItem,calculateFoodMeal } from "./foodCalculation";
 import { buildLocalFoodMatchPresentation } from "./localFoodMatchPresentation";
 import { parseFoodText } from "./foodParser";
@@ -18,6 +18,69 @@ function ready(food:FoodItem,id:string,input:Weighing){
   return result.item;
 }
 const kcal=(food:FoodItem)=>calculateFoodItem(food).nutrients.energy.value;
+const rice="usda:169756";
+const batch={rawNet:100,cookedNet:250,catalogId:rice,method:"boiledSteamed",source:"同一锅实测",version:"test",waterOnly:true} as const;
+const cooked:Weighing={state:"cooked",method:"boiledSteamed",skin:"notApplicable",batch};
+describe("edible yield and conservative estimates",()=>{
+  it("uses the same batch in either direction and preserves energy, including a yield below one",()=>{
+    expect(convertNet(100,"raw","cooked",batch)).toBe(250);
+    expect(convertNet(200,"cooked","raw",batch)).toBe(80);
+    expect(convertNet(70,"cooked","raw",{...batch,cookedNet:70})).toBe(100);
+    const portion=ready(item("米饭"),rice,cooked);
+    expect(portion.reference?.weight).toMatchObject({yieldRatio:2.5,referenceGrams:80,edibleGrams:200});
+    const direct=ready(item("大米",80),rice,{state:"raw",skin:"notApplicable",method:"raw"});
+    expect(kcal(portion)).toBe(292);
+    expect(kcal(direct)).toBe(kcal(portion));
+    const reverse=ready(item("大米",80),"tfda:A0550601",{...cooked,state:"raw",skin:"unknown",
+      batch:{...batch,catalogId:"tfda:A0550601"}});
+    expect(reverse.quantity.amount).toBe(200);
+    const cookedDirect=ready(item("米饭"),"tfda:A0550601",{...cooked,skin:"unknown"});
+    expect(kcal(cookedDirect)).toBe(kcal(reverse));
+    expect(cookedDirect.reference?.weight?.yieldRatio).toBeUndefined();
+    expect(kcal(cookedDirect)).toBe(366);
+  });
+  it("rejects invalid batches and unsupported dimensions",()=>{
+    for(const bad of [{rawNet:0},{cookedNet:-1},{rawNet:Infinity},{waterOnly:false},{source:""},
+        {catalogId:wing},{method:"deepFried"}])
+      expect(weighFood(item("米饭"),rice,{...cooked,batch:{...batch,...bad} as typeof batch}).status).toBe("pending");
+    expect(weighFood(item("米饭"),rice,{...cooked,batch:undefined}).status).toBe("pending");
+    expect(weighFood(item("米饭",200,"ml"),rice,cooked).status).toBe("pending");
+    expect(weighFood(item("米饭",280),rice,cooked).status).toBe("pending");
+    const unknown=calculateFoodItem(item("米饭")).nutrients;
+    expect(unknown.energy.value).toBeNull();
+    expect(unknown.fiber.value).toBeNull();
+  });
+  it("uses actual recipe ingredients and finished weight once, leaves label and overrides authoritative",()=>{
+    const base=ready(item("大米",100),rice,{state:"raw",skin:"notApplicable",method:"raw"});
+    const oil={...item("大豆油",10),id:"oil",reference:{catalogId:"usda:171411",preparationConfirmed:true,
+      portionConfirmed:true,gramsPerUnit:null}};
+    const dish={...item("油饭"),recipe:{ingredients:[base,oil],portion:{kind:"cookedWeight" as const,amount:130,total:260}}};
+    expect(kcal(dish)).toBeCloseTo((365+88.4)/2);
+    expect(weighFood(dish,rice,cooked).status).toBe("pending");
+    const energy={...newFact("energy"),source:"label" as const,value:120};
+    const labeled={...item("米饭"),label:{entryMode:"package" as const,basis:{kind:"per100g" as const},nutrients:{energy}}};
+    expect(weighFood(labeled,rice,cooked).status).toBe("pending");
+    expect(kcal(labeled)).toBe(240);
+    expect(kcal({...labeled,manual:{energy:{...energy,value:11,source:"manual"}}})).toBe(11);
+  });
+  it("persists one high-energy row, not independent maxima",()=>{
+    const ids=["tfda:A0500205","tfda:A0500103"];
+    const opts:Weighing={state:"raw",method:"raw",skin:"unknown"};
+    const result=estimateUpper(item("大米",100),ids,opts);
+    if(result.status!=="ready") throw Error(result.reason);
+    const {item:row}=result;
+    expect(row.reference?.weight).toMatchObject({estimated:true,range:{energy:{min:353,max:357}}});
+    const facts=calculateFoodItem(row).nutrients;
+    expect(facts.energy.value).toBe(357);
+    expect(facts.protein.value).toBe(6.1);
+    expect(facts.energy.source).toBe("estimate");
+    for(const other of [wing,"tfda:A0550601",ids[0],"missing"])
+      expect(estimateUpper(item("大米",100),[ids[0],other],opts).status).toBe("pending");
+    row.reference!.weight!.range!.energy.max=900;
+    expect(()=>kcal(row)).toThrow();
+  });
+});
+
 describe("same-basis bone-in weights",()=>{
   it("uses a single edible weight across preview, recipe and snapshot",()=>{
     const draft=ready(item("鸡翅"),wing,{...raw,ratio});
