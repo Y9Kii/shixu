@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "ocr:prepare": "node experiments/browser-ocr/phone/build.mjs --dev",
+    "predev": "npm run ocr:prepare",
+    "dev": "vite --mode ocr",
+    "dev:manual": "vite",
     "build": "tsc -b && vite build && npm run check:product-build",
     "build:local-ocr": "npm run build && node experiments/browser-ocr/phone/build.mjs --product",
     "serve:local-ocr": "node experiments/browser-ocr/phone/serve.mjs --product",

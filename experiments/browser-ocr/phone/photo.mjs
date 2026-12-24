@@ -2,7 +2,7 @@ import { bounds } from './review.mjs';
 
 // The frozen runtime already supports single-thread WASM on LAN HTTP.
 export async function scan(bitmap, signal) {
-  const {createDesktopSession} = await import('../../../.qa/web50/trial-P11/browser-ocr/eval/desktop-runtime.mjs');
+  const {createDesktopSession} = await import('../eval/desktop-runtime.mjs');
   if (signal.aborted) return;
   const session = await createDesktopSession({threads:1});
   let disposed = false;

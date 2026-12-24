@@ -13,10 +13,11 @@ node --test experiments/browser-ocr/phone/review.node-test.mjs
 npm test -- --pool=threads --maxWorkers=1 experiments/browser-ocr/phone/phone.test.jsx
 ```
 
-完整预览另需本机冻结的 `.qa/web50/trial-P11/browser-ocr`、对应依赖和原回归环境锁。公开仓库不包含该快照、私有证据和模型。仅在具备这些文件的工作树根目录执行以下命令。
+在根目录安装依赖后运行以下命令复现演示。模型从官方源获取，使用仓库内的 P11 锁校验。
 
 ```sh
-node experiments/browser-ocr/phone/build.mjs "<P11 回归目录>/environment.json"
+npm run ocr:prepare
+node experiments/browser-ocr/phone/build.mjs
 node experiments/browser-ocr/phone/serve.mjs <本机局域网IPv4>
 ```
 

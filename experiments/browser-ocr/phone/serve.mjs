@@ -11,6 +11,7 @@ if (!iface || !/^(?:192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.|127\.0\.0\.1$)/.
 const root = fileURLToPath(new URL(product ? '../../../.qa/package-app/dist/' : '../../../.qa/ocr012/dist/', import.meta.url));
 const port = product ? Number(process.argv[4] ?? 5173) : 5187;
 const assets = new Set(readdirSync(join(root,'assets')).map(file => '/assets/' + file));
+assets.add('/ocr-licenses.txt');
 if(product) for(const name of ['food-sources.md','geist-OFL.txt','software-licenses.txt','index.html']) assets.add('/'+name);
 const types = {'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html; charset=utf-8','.wasm':'application/wasm','.woff2':'font/woff2','.css':'text/css','.png':'image/png','.webp':'image/webp','.md':'text/plain; charset=utf-8','.txt':'text/plain; charset=utf-8'};
 const local = address => address.split('.').every((part, i) => {

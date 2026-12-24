@@ -1,0 +1,37 @@
+{
+  "version": "P11",
+  "worker": "96826452e5f6240db9fae12ff422f87c531a2305087e9144f903afde33727ee8",
+  "source": {
+    "package-lock.json": "503472de607c8273d73a539a3e59b332d3be4eb6cef8a887f1b1776fe8deea62",
+    "model-manifest.json": "bd9926d0a0e99d538efe372f52a783666b79c689730a9f3f41f4ab149987fd1d",
+    "runtime-manifest.json": "f4b9a7a581bbd1593f1311468f58b6b849ee6dcd561861d487d1d42d0f1b7317",
+    "eval/desktop-candidate.mjs": "b0b986c3166476a3ab3ea318e4280c7ba5eaed729b55c87f683e3c051320cb03",
+    "eval/desktop-server.mjs": "0d5f8cbb9fbb664955f44f33a977c5c8b1e432bf8ff35f1fdd143727782599e6",
+    "eval/desktop-runtime.mjs": "8a7209ba064498decfa5044a5af81a55d1e72e3c918e42485b12e4f0abed9cb7",
+    "eval/orientation-hint.mjs": "bf76464ec3d5fb34560cb9ecf0aca5b64ef8c344aa91abc4339e9e6b97bff07b",
+    "eval/sideways.mjs": "684522840e4d5a79a90c2fbf520d96e856913c5057b72a57b92299df29aaec47",
+    "e01/worker-patch.mjs": "ba99536dd838a0b2a6485b4863eca5d41f40c625c03413aa0b30d75c59c006ce",
+    "geometry.mjs": "4a5fbeae80b93bcb57c7e19339d2b5f69baac56d044532df977a85eca8f5dddb",
+    "single-table.mjs": "8ef576fae1891a52d42aaffbf9f7edb94b6d65f70c141a74172d491ec660c4d4",
+    "table.mjs": "fc201f1ec72050579557ecf51f339f4ee04495af3f20aad65b62a2e3f211e68b",
+    "unit-review.mjs": "106a3fec4c134e4cec6b4adfc424330f8dfd64141a729d5f369da3cd667f3d66"
+  },
+  "dependencies": {
+    "@paddleocr/paddleocr-js/dist/assets/worker-entry-C9UNuyOJ.js": "477db3f009c118823a5f9ebe15f1e96c1c464165715ba28a9884290f61addf52",
+    "@paddleocr/paddleocr-js/dist/index.mjs": "8610d82fdc539e48fa0147763be4b676c699d646a8db75fbceb627d9d37deb94",
+    "onnxruntime-web/dist/ort.bundle.min.mjs": "647b039fd94e4fd5fc686ec30f637fdf99e164a512a98a84905e12bb54511d86",
+    "@techstark/opencv-js/dist/opencv.js": "19b46167b59efbef9cc3836264b0b657110833e4b1df84282004b8b3141c048d",
+    "clipper-lib/clipper.js": "a650c6946682edc1a64016f6553eeb5c32ce45eb7ca0ad5d8221961af011d97c",
+    "js-yaml/dist/js-yaml.mjs": "cea276c7e15f409a1adbe5d177aba7824398a474f7cf702bd57962c7d570636f"
+  },
+  "runtime": {
+    "ort-wasm-simd-threaded.jsep.mjs": {
+      "bytes": 46595,
+      "sha256": "9a99acd12acc495184c9ea4d458ac9424f8180aacfbc7b8371ed64f9351e4a81"
+    },
+    "ort-wasm-simd-threaded.jsep.wasm": {
+      "bytes": 25014754,
+      "sha256": "2e0a3d0e3f6b7c13ecfaba38c13691fd19c9ed470e72f9d7d8416ca59ab6dbcd"
+    }
+  }
+}
