@@ -36,7 +36,9 @@ export const packageFieldsVisible = (row: PackageRow) =>
 export const readerAvailable = () => typeof document !== 'undefined' &&
   !!document.querySelector('meta[name="shixu-package-reader"][content="p11-v1"]');
 export async function readPackage(file: File, signal: AbortSignal): Promise<LabelResult> {
-  const url = '/assets/package-reader.mjs';
+  // Keep the prebuilt module on this origin. A root-relative dynamic import
+  // makes the Vite dev client add ?import and reject public assets.
+  const url = new URL('/assets/package-reader.mjs', window.location.origin).href;
   const engine = await import(/* @vite-ignore */ url);
   if (signal.aborted) throw new Error('已取消');
   return engine.readLabel(file, signal);
