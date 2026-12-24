@@ -26,6 +26,7 @@ WORKDIR /app
 COPY backend/requirements.txt backend/
 RUN pip install --no-cache-dir --only-binary=:all: -r backend/requirements.txt
 COPY backend/*.py backend/
+COPY --from=build /app/backend/food-index.sqlite backend/
 COPY --from=build /app/backend/generated/ backend/generated/
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/entry.py ./

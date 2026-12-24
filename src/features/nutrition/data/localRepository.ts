@@ -1,3 +1,5 @@
+import { canonical } from "../domain/canonical";
+export { canonical };
 import { validatePersonal, targetsForDate } from "../domain/recommendations";
 import type { KeyValueStorage, MealRepository } from "./MealRepository";
 import { createId } from "../../../shared/createId";
@@ -13,19 +15,6 @@ interface Snapshot {
   appliedRequests: Record<string, { id: string; signature: string }>;
 }
 const key = "shixu.development.v1";
-export function canonical(value: unknown): string {
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  if (isObject(value))
-    return (
-      "{" +
-      Object.keys(value)
-        .sort()
-        .map((key) => JSON.stringify(key) + ":" + canonical(value[key]))
-        .join(",") +
-      "}"
-    );
-  return JSON.stringify(value);
-}
 export function decodeMeals(raw: string | null): Snapshot {
   if (raw === null)
     return {

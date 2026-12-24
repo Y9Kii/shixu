@@ -2,36 +2,9 @@ import { localFoodCatalogSnapshot as bundledSnapshot } from "../data/localFoodCa
 import type { FoodFacet, LocalFoodCatalogSnapshot, LocalFoodEntry } from "./localFoodKnowledge";
 import { parseFoodQuery, type FoodQuery } from "./foodQuery";
 
+import { searchAliases } from "./foodNames";
+import { identifyFood, foodForReference } from "./foodIdentity";
 const snapshot: LocalFoodCatalogSnapshot = bundledSnapshot;
-// Product search names are kept separate from the official TFDA source aliases.
-const searchAliases: Readonly<Record<string, readonly string[]>> = {
-  'tfda:E5800402': ['青花菜', '西兰花', '西蓝花', '西蘭花'],
-  'tfda:E0200101': ['胡萝卜'],
-  'tfda:E0400101': ['白萝卜'],
-  'tfda:B0900101': ['莲藕'],
-  'tfda:E6200103': ['冬瓜'],
-  'tfda:E6400101': ['大黄瓜'],
-  'tfda:E3200601': ['小白菜'],
-  'tfda:G1300201': ['杏鲍菇'],
-  'tfda:G1600101': ['金针菇'],
-  'tfda:B0700202': ['去皮马铃薯', '去皮土豆'],
-  'tfda:I0402402': ['去皮鸡胸肉', '鸡胸肉'],
-  'tfda:J0402402': ['去皮大西洋三文鱼中段'],
-  'tfda:A0500103': ['大米', '籼米'],
-  'tfda:A0500205': ['大米', '粳米'],
-  'usda:169756': ['大米'],
-  'tfda:A0550601': ['白饭', '米饭', '熟米饭', '熟白饭'],
-  'tfda:A0800101': ['燕麦'],
-  'usda:169230': ['大蒜', '鲜蒜', '新鲜大蒜', '鲜蒜末'],
-  'tfda:E2300102': ['大葱', '山东大葱'],
-  'tfda:E2400101': ['洋葱', '白洋葱'],
-  'tfda:E2400201': ['洋葱', '紫洋葱'],
-  'tfda:E7700701': ['绿豆芽'],
-  'tfda:R4700902': ['豆腐', '传统豆腐', '板豆腐'],
-  'tfda:R4701201': ['豆腐'],
-  'tfda:P0800301': ['蚝油'],
-  'tfda:P1004101': ['豆瓣酱'],
-};
 export type MatchMethod = "canonical" | "alias" | "keyword";
 export interface RankedFoodCandidate {
   entry: LocalFoodEntry;
@@ -106,7 +79,10 @@ function candidateLimit(limit: number): number {
 }
 
 export function retrieveFoodCandidates(query: FoodQuery, limit = 3): RankedFoodCandidate[] {
+  const identity = identifyFood(query.normalizedName).identity;
   return snapshot.entries.map(entry => rankEntry(query, entry))
+    .filter(candidate => !identity || !candidate || identity.weighing !== "gross" ||
+      foodForReference(candidate.entry.id) === identity || candidate.method !== "keyword")
     .filter((candidate): candidate is RankedFoodCandidate => candidate !== null)
     .filter(candidate => !hasAttributeConflict(query, candidate.entry))
     .sort(compareCandidates).slice(0, candidateLimit(limit));

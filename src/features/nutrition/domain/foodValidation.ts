@@ -4,6 +4,7 @@ import { catalogEntryById } from "./foodCatalog";
 import { isLocalFoodMatchEvidence } from "./localFoodMatchEvidence";
 import { nutrientSpecs } from "./nutrientSpecs";
 import { isObject, validNumber, validFact } from "./validation";
+import { validWeight } from "./foodWeight";
 function facts(value: unknown): boolean {
   return (
     isObject(value) &&
@@ -106,6 +107,7 @@ export function validateFoodItem(
     !label(value.label)
   )
     return bad();
+  if (!validWeight(value as unknown as FoodItem)) return bad();
   if (value.recipe !== undefined) validateRecipe(value.recipe, depth + 1);
   if (
     !facts(value.manual) ||

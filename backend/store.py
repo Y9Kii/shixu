@@ -69,12 +69,37 @@ def session(path, *, write=False):
             raise
 
 
-def records(db, domain, day=None):
+def records(db, domain, day=None, *, start=None, end=None):
     if domain not in ("meals", "personalFoods"):
         raise ValueError
+    if start is not None or end is not None:
+        if domain != "meals" or day is not None or not start or not end or start > end:
+            raise ValueError("invalid range")
+        rows = db.execute("SELECT snapshot FROM meals WHERE day >= ? AND day <= ? ORDER BY rowid",
+                          (start, end))
+        return [json.loads(row[0]) for row in rows]
     where = " WHERE day=?" if day else ""
     rows = db.execute(f"SELECT snapshot FROM {domain}{where} ORDER BY rowid", (day,) if day else ())
     return [json.loads(row[0]) for row in rows]
+
+
+def frequent(db, end):
+    from datetime import date, timedelta
+    from . import catalog
+    try:
+        start = (date.fromisoformat(end) - timedelta(days=29)).isoformat()
+    except (ValueError, OverflowError):
+        raise Problem(400, "invalid_date", "日期超出可查询范围。") from None
+    result = rule("frequent", dict(records=records(db, "meals", start=start, end=end),
+                                  templates=records(db, "personalFoods"), end=end))
+    with closing(catalog.connect()) as index:
+        for item in result:
+            if "catalogId" in item:
+                ref = catalog.reference(index, item["catalogId"])
+                if not ref:
+                    raise Problem(503, "catalog", "目录与服务版本不一致，请重建规则。")
+                item["reference"] = {k: ref[k] for k in ("name", "cut", "code", "source", "version", "url")}
+    return result
 
 
 def snapshot(db, domain):

@@ -85,6 +85,20 @@ def execute(path, raw):
         return {"result": result}
 
 
+def check_dates(request, day, start, end):
+    params = request.query_params
+    try:
+        if any(len(params.getlist(k)) > 1 for k in ("day", "start", "end")):
+            raise ValueError
+        for value in (day, start, end):
+            if value is not None and date.fromisoformat(value).isoformat() != value:
+                raise ValueError
+        if (start is None) != (end is None) or (start is not None and (day is not None or start > end)):
+            raise ValueError
+    except ValueError:
+        raise Problem(400, "invalid_date", "请指定单日或完整起止日期，格式为 YYYY-MM-DD。") from None
+
+
 def create_app(path, *, allowed=(), **dish):
     source()  # Fail before touching storage if the deployment is incomplete.
     store.init(path)
@@ -98,11 +112,19 @@ def create_app(path, *, allowed=(), **dish):
         return response(Problem(503, "database", "无法访问记录库，请保留输入并检查存储。"))
 
     @app.get("/api/meals")
-    def meals(day: date | None = None):
+    def meals(request: Request, day: str | None = None, start: str | None = None, end: str | None = None,
+              frequentOn: str | None = None):
+        check_dates(request, day, start, end)
+        if frequentOn is not None:
+            if any(v is not None for v in (day, start, end)) or len(request.query_params.getlist("frequentOn")) != 1:
+                raise Problem(400, "invalid_date", "常吃查询请只指定截止日。")
+            check_dates(request, frequentOn, None, None)
         with store.session(path) as db:
+            if frequentOn is not None:
+                return store.frequent(db, frequentOn)
             state = db.execute("SELECT settings, settings_version FROM state").fetchone()
             return dict(settings=json.loads(state[0]), settingsVersion=state[1],
-                        records=store.records(db, "meals", day.isoformat() if day else None))
+                        records=store.records(db, "meals", day, start=start, end=end))
 
     @app.get("/api/personal-foods")
     def templates():

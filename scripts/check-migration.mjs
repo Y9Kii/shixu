@@ -14,10 +14,11 @@ registerHooks({resolve(s,ctx,next) {
   return next(s,ctx);
 }});
 const root="../src/features/nutrition/";
-const {createLocalRepository}=await import(root+"data/localRepository.ts");
-const {createLocalPersonalFoodRepository}=await import(root+"data/localPersonalFoodRepository.ts");
+const previous=process.argv.includes("--baseline")?"../.qa/previous/src/features/nutrition/":root;
+const {createLocalRepository}=await import(previous+"data/localRepository.ts");
+const {createLocalPersonalFoodRepository}=await import(previous+"data/localPersonalFoodRepository.ts");
 const {createApiRepositories}=await import(root+"data/apiRepository.ts");
-const {createLocalBackup}=await import(root+"data/localBackup.ts");
+const {createLocalBackup}=await import(previous+"data/localBackup.ts");
 const {newFoodItem}=await import(root+"domain/food.ts");
 const {newMealInput,newFact}=await import(root+"domain/defaults.ts");
 const {sumDay}=await import(root+"domain/sumDay.ts");
@@ -45,12 +46,13 @@ async function compare(a,b) {
 }
 const python=process.platform==="win32"?".venv/Scripts/python.exe":".venv/bin/python";
 const dir=mkdtempSync(join(tmpdir(),"shixu-check-")),db=join(dir,"test.sqlite");
-const server=spawn(python,["-m","backend","--port","0"],{windowsHide:true,stdio:["ignore","pipe","inherit"],
-  env:{...process.env,SHIXU_DB:db,BIGMODEL_API_KEY:"",PYTHON_DOTENV_DISABLED:"1"}});
+function start(db) { return spawn(python,["-m","backend","--port","0"],{windowsHide:true,stdio:["ignore","pipe","inherit"],
+  env:{...process.env,SHIXU_DB:db,BIGMODEL_API_KEY:"",PYTHON_DOTENV_DISABLED:"1"}}); }
+let server=start(db);
 const fetchReal=globalThis.fetch;
 try {
   const lines=createInterface({input:server.stdout});
-  const {value:origin}=await lines[Symbol.asyncIterator]().next();
+  let {value:origin}=await lines[Symbol.asyncIterator]().next();
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
   let writes=0;
   globalThis.fetch=(path,options)=>{
@@ -103,6 +105,18 @@ try {
   assert.equal(restored.records[2].id,next.id);
   assert.ok(!restored.records.some(r=>r.id===removed.id));
   console.log("v1 → SQLite → clean v1: snapshots, source, portion, precision, zero, null, daily sums and mutation history OK");
+  async function restart(name) {
+    if(server.exitCode===null){server.kill();await once(server,"exit")}
+    server=start(join(dir,name));
+    const lines=createInterface({input:server.stdout});
+    origin=(await lines[Symbol.asyncIterator]().next()).value;
+    assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
+  }
+  await restart("history.sqlite");
+  const {checkHistory}=await import("./check-meal-history.mjs");
+  await checkHistory({live,restart,writes:()=>writes,legacy,recover,compare,
+    freeze:name=>execFileSync(python,["-m","backend.maintenance",join(dir,name),"freeze",join(dir,"history-copy.sqlite")],
+      {windowsHide:true})});
 }finally{
   globalThis.fetch=fetchReal;
   if(server.exitCode===null){server.kill();await once(server,"exit")}

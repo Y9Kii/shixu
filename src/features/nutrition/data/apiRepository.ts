@@ -4,6 +4,10 @@ import type { PersonalFoodRepository, PersonalFoodTemplate } from "./PersonalFoo
 import { createLocalBackup, type BackupPreview, type BackupDomain, type LocalBackup } from "./localBackup";
 import type { MealRecord, Settings } from "../domain/types";
 
+import { copyMealForDate } from "../domain/mealReuse";
+import type { FrequentFood } from "../domain/frequentFoods";
+import { summarizeWindow, windowDates } from "../domain/mealWindow";
+
 type Export = { text: string; versions: Record<BackupDomain, number> };
 type FileData = { meals: string | null; personalFoods: string | null };
 type Snapshot = { records: MealRecord[]; settings: Settings; settingsVersion: number };
@@ -41,12 +45,32 @@ function previewStore(text: string) {
 export function createApiRepositories(today: () => string) {
   let settingsVersion = -1;
   let loadId = 0;
-  const repository: MealRepository = {
+  const loadRange = (start:string,end:string) => api<Snapshot>("meals?"+new URLSearchParams({start,end}));
+  const repository: MealRepository & {
+    frequent(end:string):Promise<FrequentFood[]>;
+    draftFor(candidate:FrequentFood,date:string):Promise<MealRecord["input"]>;
+    loadRange: typeof loadRange;
+    loadDay(day:string): Promise<Snapshot>;
+    summary(end:string,days:7|30): Promise<ReturnType<typeof summarizeWindow>>;
+  } = {
     async load() {
       const current = ++loadId;
       const snapshot = await api<Snapshot>("meals");
       if (current === loadId) settingsVersion = snapshot.settingsVersion;
       return snapshot;
+    },
+    loadRange,
+    frequent: frequentOn=>api<FrequentFood[]>("meals?"+new URLSearchParams({frequentOn})),
+    async draftFor({example},date) {
+      const {records}=await repository.loadDay(example.date);
+      const meal=records.find(r=>r.id===example.id && r.revision===example.revision);
+      if(!meal) throw Error("原餐已变更，请刷新后再试。");
+      return copyMealForDate(meal.input,date);
+    },
+    loadDay: day=>api<Snapshot>("meals?"+new URLSearchParams({day})),
+    async summary(end,days) {
+      const {records,settings}=await loadRange(windowDates(end,days)[0],end);
+      return summarizeWindow(records,settings,end,days);
     },
     create: (input, requestId) => write<MealRecord>({ domain: "meals", action: "create", input, requestId }),
     update: (id, input, revision) => write<MealRecord>({ domain: "meals", action: "update", input, id, revision }),

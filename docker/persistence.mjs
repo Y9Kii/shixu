@@ -17,4 +17,8 @@ assert.equal(records.length,1);
 assert.deepEqual(records[0].input,input);
 assert.equal(records[0].consumed.protein.value,0);
 assert.equal(records[0].consumed.fat.value,null);
+const query=async params=>fetch(base+"meals?"+params);
+assert.deepEqual((await (await query("start=2026-12-24&end=2026-12-24")).json()).records,records);
+assert.equal((await query("start=2026-12-24")).status,400);
+assert.deepEqual(await (await query("frequentOn=2026-12-24")).json(),[]);
 console.log("one synthetic record, zero and unknown preserved");

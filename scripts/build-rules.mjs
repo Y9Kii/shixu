@@ -1,3 +1,4 @@
+import {buildIndex} from "./build-food-index.mjs";
 import {build} from "vite";
 await build({
   configFile:false, publicDir:false,
@@ -6,3 +7,4 @@ await build({
     lib:{entry:"backend/rules.mjs",name:"Shixu",formats:["iife"],fileName:()=>"rules.js"},
   },
 });
+buildIndex();

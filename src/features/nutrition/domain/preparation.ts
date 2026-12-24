@@ -4,6 +4,7 @@ import {
   findFoodCandidates,
   type FoodCatalogEntry,
 } from "./foodCatalog";
+import { needsEdibleWeight } from "./foodWeight";
 export const preparationMethods = [
   "未说明",
   "煮",
@@ -53,6 +54,8 @@ export function preparationReference(
   if (!item.preparation) return item.reference;
   const entry = selectedPreparationEntry(item, name);
   if (!entry) return null;
+  if (item.reference?.weight && item.name === name && unit === "g" && item.reference.catalogId === entry.id)
+    return item.reference;
   const labelSize =
     unit === "serving"
       ? item.label?.servingSize
@@ -67,8 +70,8 @@ export function preparationReference(
     } : {}),
     preparationConfirmed: true,
     portionConfirmed:
-      unit === "g" ||
-      (unit !== "ml" &&
+      (unit === "g" && !needsEdibleWeight(name, entry.id)) ||
+      (unit !== "ml" && unit !== "g" &&
         (labelSize ? labelSize.unit === "g" : grams !== null && grams > 0)),
     gramsPerUnit: grams,
     ...(["piece", "serving", "package"].includes(unit)

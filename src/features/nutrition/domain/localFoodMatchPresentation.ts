@@ -8,6 +8,7 @@ import { rangeForCandidates, type NutritionRange, type RangeQuantity } from "./n
 import { coreKeys } from "./nutrientSpecs";
 import { validNumber } from "./validation";
 
+import { needsEdibleWeight } from "./foodWeight";
 export type LocalFoodMatchUnavailableReason =
   | "missingQuantity"
   | "unsupportedUnit"
@@ -135,6 +136,8 @@ export function buildLocalFoodMatchPresentation(
   }
   candidateNames = entries.map(entry => entry.name);
 
+  if (unit === "g" && !reference?.weight && entries.every(e=>needsEdibleWeight(item.name,e.id)) &&
+      (!reference || !reference.portionConfirmed)) return unavailable("missingConversion");
   const hasPieceOverride = unit === "piece" && quantity.unit === "g";
   if (!hasPieceOverride && quantity.unit !== "piece") {
     const hasEdible = entries.some(entry => entry.attributes.edibleBasis === "edible");
