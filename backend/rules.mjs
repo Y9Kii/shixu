@@ -15,7 +15,9 @@ import { validatePersonal, targetsForDate } from "../src/features/nutrition/doma
 import { validDate, validateTarget } from "../src/features/nutrition/domain/validation.ts";
 
 globalThis.structuredClone = value => JSON.parse(JSON.stringify(value));
+import { identifyFood } from "../src/features/nutrition/domain/foodIdentity.ts";
 const rules = {
+  identifyFood,
   canonical,
   meal: input => ({consumed: normalizeIntake(input), signature: canonical(input)}),
   day: ({records, date}) => sumDay(records, date),

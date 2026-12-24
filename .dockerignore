@@ -30,6 +30,7 @@
 !docker/nginx.conf
 !docker/entry.py
 !scripts/build-rules.mjs
+!scripts/build-food-index.mjs
 !server/dishProviderResult.mjs
 !server/dishIdentity.mjs
 !server/dishIngredientNames.mjs
