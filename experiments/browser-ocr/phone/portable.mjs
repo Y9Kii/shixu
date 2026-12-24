@@ -25,11 +25,11 @@ export function checkSource() {
 }
 
 function ensurePackages() {
-  if (!existsSync(join(modules,'@paddleocr/paddleocr-js/package.json')) ||
-      !existsSync(join(modules,'onnxruntime-web/package.json'))) {
+  const packages = ['@paddleocr/paddleocr-js','onnxruntime-web','vite'];
+  if (packages.some(name=>!existsSync(join(modules,name,'package.json')))) {
     if (!process.env.npm_execpath) throw Error('请先运行 npm ci --prefix experiments/browser-ocr --ignore-scripts');
     console.log('安装锁定的 OCR 依赖…');
-    const result = spawnSync(process.execPath,[process.env.npm_execpath,'ci','--ignore-scripts',
+    const result = spawnSync(process.execPath,[process.env.npm_execpath,'ci','--ignore-scripts','--include=dev',
       '--no-audit','--no-fund','--prefer-offline','--replace-registry-host=always'],
       {cwd:root,stdio:'inherit'});
     if (result.error || result.status!==0) throw result.error ?? Error('OCR 依赖安装失败，请检查 npm 仓库连接。');
