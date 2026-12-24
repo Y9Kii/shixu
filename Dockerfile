@@ -14,12 +14,26 @@ COPY shared/ shared/
 COPY public/ public/
 RUN --network=none npm run build:local-ocr
 
-FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+COPY server/ server/
+COPY backend/rules.mjs backend/
+RUN --network=none npm run rules:build
+
+FROM python:3.13-slim-bookworm
 LABEL org.opencontainers.image.source="https://github.com/Y9Kii/shixu"
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 SHIXU_DB=/data/shixu.sqlite
+RUN apt-get update && apt-get install -y --no-install-recommends nginx wget && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY backend/requirements.txt backend/
+RUN pip install --no-cache-dir --only-binary=:all: -r backend/requirements.txt
+COPY backend/*.py backend/
+COPY --from=build /app/backend/generated/ backend/generated/
 COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/entry.py ./
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/doc/shixu/
 COPY --from=build /app/.qa/package-app/dist/ /srv/shixu/
-USER nginx
+RUN install -d -o www-data -g www-data -m 700 /data
+VOLUME ["/data"]
+USER www-data
 EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
-ENTRYPOINT ["nginx","-g","daemon off;"]
+HEALTHCHECK --interval=10s --timeout=4s --start-period=10s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1/api/ai-status || exit 1
+ENTRYPOINT ["python","entry.py"]

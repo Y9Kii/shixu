@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
-import * as service from './index.mjs';
+import * as service from './v1-fixture.mjs';
 import * as dishAi from './dishAi.mjs';
 
 const valid = { version: 1, dishName: '合成测试菜', summary: '需核对', ingredients: [{ name: '合成食材', amount: null, unit: 'ml', preparation: '', quantityBasis: 'unknown', reason: '未提供数量' }], questions: ['多少毫升？'] };

@@ -44,12 +44,22 @@ jobs:
         run: |
           npm install --prefix docker --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright-core@1.58.2
           timeout 150 node docker/smoke.mjs http://127.0.0.1:5173
+      - name: Verify SQLite transactions and volume after recreation
+        run: |
+          node docker/persistence.mjs create
+          docker compose up --wait --wait-timeout 90 --no-build --pull never --force-recreate
+          node docker/persistence.mjs read
       - name: Check startup without any container network
         run: |
-          docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --entrypoint sh shixu:local -ec '
-            nginx
-            wget -qO- http://127.0.0.1/ | grep -q shixu-package-reader
-            wget -qO /dev/null http://127.0.0.1/assets/rec.tar'
+          docker run -d --name shixu-offline --network none --read-only --tmpfs /tmp --cap-drop ALL shixu:local
+          for i in {1..30}; do
+            if docker exec shixu-offline wget -qO- http://127.0.0.1/api/ai-status | grep -q configured; then break; fi
+            sleep 1
+          done
+          docker exec shixu-offline wget -qO- http://127.0.0.1/api/meals | grep -q records
+          docker exec shixu-offline wget -qO- http://127.0.0.1/ | grep -q shixu-package-reader
+          docker exec shixu-offline wget -qO /dev/null http://127.0.0.1/assets/rec.tar
+          docker rm -fv shixu-offline
       - if: always()
         run: docker compose logs --tail 40 && docker compose down
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { createDishServer } from '../server/index.mjs';
+import { createDishServer } from '../server/v1-fixture.mjs';
 import { acquireEvaluationRequestLease, openEvaluationState, reserveAttempt, finishAttempt } from './dish-llm-run-state.mjs';
 
 // The expected facts stay in this rubric and are never sent to either arm.
@@ -43,7 +43,7 @@ function score(sample, suggestion) {
 }
 
 function fingerprint() {
-  const paths = [import.meta.url, ...['server/index.mjs', 'server/dishAi.mjs', 'server/dishGeneralPrompt.mjs', 'server/dishProviderResult.mjs', 'server/dishIdentity.mjs', 'server/dishIngredientNames.mjs', 'shared/dishPreparation.ts', 'shared/dishInputFacts.ts', 'shared/aiDishContract.ts'].map(path => new URL(`../${path}`, import.meta.url))];
+  const paths = [import.meta.url, ...['server/v1-fixture.mjs', 'server/dishAi.mjs', 'server/dishGeneralPrompt.mjs', 'server/dishProviderResult.mjs', 'server/dishIdentity.mjs', 'server/dishIngredientNames.mjs', 'shared/dishPreparation.ts', 'shared/dishInputFacts.ts', 'shared/aiDishContract.ts'].map(path => new URL(`../${path}`, import.meta.url))];
   const hash = createHash('sha256');
   for (const file of paths) hash.update(readFileSync(new URL(file)));
   return hash.digest('hex');

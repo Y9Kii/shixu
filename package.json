@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "ocr:prepare": "node experiments/browser-ocr/phone/build.mjs --dev",
-    "predev": "npm run ocr:prepare",
-    "dev": "vite --mode ocr",
-    "dev:manual": "vite",
+    "predev": "npm run rules:build && npm run ocr:prepare",
+    "dev": "node scripts/web.mjs ocr",
+    "dev:manual": "npm run rules:build && node scripts/web.mjs development",
     "build": "tsc -b && vite build && npm run check:product-build",
     "build:local-ocr": "npm run build && node experiments/browser-ocr/phone/build.mjs --product",
-    "serve:local-ocr": "node experiments/browser-ocr/phone/serve.mjs --product",
+    "serve:local-ocr": "npm run rules:build && node scripts/web.mjs standalone",
     "build:lab": "tsc -b && vite build --mode lab",
     "check:product-build": "node scripts/check-product-build.mjs",
     "test": "vitest run",
@@ -21,8 +21,9 @@
     "eval:dish-llm": "node --env-file-if-exists=.env scripts/run-dish-llm-evaluation.mjs",
     "eval:bigmodel-prompt": "node --env-file-if-exists=.env scripts/run-bigmodel-general-prompt.mjs",
     "typecheck": "tsc -b",
-    "preview": "vite preview",
-    "ai:server": "node --env-file-if-exists=.env server/index.mjs"
+    "preview": "npm run rules:build && node scripts/web.mjs preview",
+    "rules:build": "node scripts/build-rules.mjs",
+    "api": "npm run rules:build && node scripts/web.mjs api"
   },
   "dependencies": {
     "react": "19.3.1",

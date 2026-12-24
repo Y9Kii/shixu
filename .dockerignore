@@ -28,6 +28,17 @@
 !experiments/browser-ocr/phone/ocr-licenses.txt
 !experiments/browser-ocr/phone/p11-lock.json
 !docker/nginx.conf
+!docker/entry.py
+!scripts/build-rules.mjs
+!server/dishProviderResult.mjs
+!server/dishIdentity.mjs
+!server/dishIngredientNames.mjs
+!server/dishGeneralPrompt.mjs
+!server/prompt.mjs
+!backend/*.py
+backend/test_*.py
+!backend/rules.mjs
+!backend/requirements.txt
 **/*.node-test.mjs
 **/node_modules
 **/.env*
