@@ -6,7 +6,7 @@
 
 本仓库由既有私有项目的审核快照首次公开，使用独立的干净历史。后续代码、PR和版本更新均在这里维护，旧私库归档只读；不会伪造此前的公开贡献记录。
 
-**食序 1.1.0** · [版本说明与旧数据保护](docs/releases/1.1.0.md) · [获取发布版](https://github.com/Y9Kii/shixu/releases/tag/v1.1.0)
+**食序 1.2.0** · [版本说明与旧数据保护](docs/releases/1.2.0.md) · [获取发布版](https://github.com/Y9Kii/shixu/releases/tag/v1.2.0)
 
 先记吃了什么，再核对份量和营养。手机优先，兼顾电脑回看。
 
@@ -36,12 +36,12 @@
 
 - **下载即用**　从 [Docker OCR](https://github.com/Y9Kii/shixu/actions/workflows/docker.yml) 成功运行的 Artifacts 下载 `shixu-linux-amd64` 并解压。Windows 启动 Docker Desktop 后双击 `start-shixu.cmd`，校验和导入镜像，启动后自动打开网页。其他平台或手动启动见[离线安装](docs/standards/build-and-ci.md#docker-镜像)。
 - **已有源代码**　在仓库根目录运行 `docker compose up -d --build --wait`，首次构建需要联网。
-- **版本区别**　已发布的 v1.0.0 是静态版，记录保存在浏览器。v1.1.0 使用 FastAPI 和 SQLite，旧记录不会自动导入。保留旧环境时请固定 v1.0.0，避免使用 latest。
+- **版本区别**　已发布的 v1.0.0 是静态版，记录保存在浏览器。从 v1.1.0 起使用 FastAPI 和 SQLite，旧记录不会自动导入。保留旧环境时请固定 v1.0.0，避免使用 latest。
 
 首次安装可直接运行以下命令。已有容器请先核对卷名与备份。
 
 ```sh
-docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -e AI_ALLOWED_ORIGINS=http://127.0.0.1:5173 -v shixu-records:/data ghcr.io/y9kii/shixu:v1.1.0
+docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -e AI_ALLOWED_ORIGINS=http://127.0.0.1:5173 -v shixu-records:/data ghcr.io/y9kii/shixu:v1.2.0
 ```
 
 打开 [食序](http://127.0.0.1:5173/)。默认仅限本机。记录保存在独立卷，重建须保持同一卷。升级先阅读[部署、备份与无损回退](docs/architecture/fastapi-sqlite.md)。
