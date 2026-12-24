@@ -5,6 +5,7 @@ import { newFact } from "./defaults";
 import { catalogEntryById, localFoodCatalogSnapshot } from "./foodCatalog";
 import { matchLocalFood } from "./foodMatcher";
 
+import { needsEdibleWeight } from "./foodWeight";
 /** Identity and dimensions must both be proven before a new reference is attached. */
 export function automaticFoodReference(name: string, quantity: FoodQuantity): FoodReference | null {
   // Only these complete single-food phrases normalize an explicit boiled method.
@@ -13,7 +14,7 @@ export function automaticFoodReference(name: string, quantity: FoodQuantity): Fo
     : /^(?:水煮|煮)(?:红薯|地瓜|甘薯)$/.test(name) ? '水煮去皮红薯' : name;
   const match = matchLocalFood(identity);
   const entry = match.automaticId ? catalogEntryById(match.automaticId) : undefined;
-  if (!entry) return null;
+  if (!entry || (quantity.unit === "g" && needsEdibleWeight(name,entry.id))) return null;
   let gramsPerUnit: number | null = null;
   if (quantity.unit !== entry.basis.unit) {
     if (quantity.unit !== 'piece' || entry.basis.unit !== 'g' || !entry.portions.length) return null;

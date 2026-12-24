@@ -80,7 +80,7 @@ function revise(item:FoodItem, changes:FoodItemChanges) {
   return reviseFoodItem(item,changes,'补全通用营养参考情景；保留原始输入与此前依据。');
 }
 export function completeIngredientReference(item:FoodItem, options:IngredientReferenceOptions={}):FoodItem {
-  if (item.kind!=='food'||item.recipe||protectedLabel(item)) return item;
+  if (item.kind!=='food'||item.recipe||item.reference?.weight||protectedLabel(item)) return item;
   const kind = category(item);
   if (!kind) return item;
   if (kind==='wing' && options.wingKind==='unknown') return clearLocal(item);
@@ -102,7 +102,8 @@ export function completeIngredientReference(item:FoodItem, options:IngredientRef
   } else {
     const entry=dishIngredientReferences.find(e=>e.id=== (kind==='wing'?'srlegacy:05100':kind==='ginger'?'srlegacy:11216':'srlegacy:16123'))!;
     if (kind==='wing') {
-      if (/熟重|熟制|煮熟|烤熟/.test(context)) return item;
+      if (/熟重|熟制|煮熟|烤熟|去皮|无皮|二节翅|翅根|翅尖/.test(context)) return clearLocal(item);
+      if (unit==='g' && /翅中|中翅|完整鸡翅|整翅|全翅/.test(item.name)) return clearLocal(item);
       if (unit==='g' && (!/可食部|去骨/.test(context)||/带骨/.test(context))) return item;
       if (unit!=='g' && unit!=='piece') return item;
       const mid=/翅中/.test(`${item.name} ${userText}`);

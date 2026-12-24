@@ -2,9 +2,9 @@ import { localFoodCatalogSnapshot as bundledSnapshot } from "../data/localFoodCa
 import type { FoodFacet, LocalFoodCatalogSnapshot, LocalFoodEntry } from "./localFoodKnowledge";
 import { parseFoodQuery, type FoodQuery } from "./foodQuery";
 
-const snapshot: LocalFoodCatalogSnapshot = bundledSnapshot;
-
 import { searchAliases } from "./foodNames";
+import { identifyFood, foodForReference } from "./foodIdentity";
+const snapshot: LocalFoodCatalogSnapshot = bundledSnapshot;
 export type MatchMethod = "canonical" | "alias" | "keyword";
 export interface RankedFoodCandidate {
   entry: LocalFoodEntry;
@@ -79,7 +79,10 @@ function candidateLimit(limit: number): number {
 }
 
 export function retrieveFoodCandidates(query: FoodQuery, limit = 3): RankedFoodCandidate[] {
+  const identity = identifyFood(query.normalizedName).identity;
   return snapshot.entries.map(entry => rankEntry(query, entry))
+    .filter(candidate => !identity || !candidate || identity.weighing !== "gross" ||
+      foodForReference(candidate.entry.id) === identity || candidate.method !== "keyword")
     .filter((candidate): candidate is RankedFoodCandidate => candidate !== null)
     .filter(candidate => !hasAttributeConflict(query, candidate.entry))
     .sort(compareCandidates).slice(0, candidateLimit(limit));

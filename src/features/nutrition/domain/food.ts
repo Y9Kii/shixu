@@ -19,6 +19,7 @@ export interface FoodLabel {
   packageSize?: { amount: number; unit: "g" | "ml" };
 }
 export interface FoodReference {
+  weight?: import("./foodWeight").WeightSnapshot;
   catalogId: string;
   preparationConfirmed: boolean;
   portionConfirmed: boolean;
