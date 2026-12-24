@@ -4,6 +4,8 @@ import type { PersonalFoodRepository, PersonalFoodTemplate } from "./PersonalFoo
 import { createLocalBackup, type BackupPreview, type BackupDomain, type LocalBackup } from "./localBackup";
 import type { MealRecord, Settings } from "../domain/types";
 
+import { summarizeWindow, windowDates } from "../domain/mealWindow";
+
 type Export = { text: string; versions: Record<BackupDomain, number> };
 type FileData = { meals: string | null; personalFoods: string | null };
 type Snapshot = { records: MealRecord[]; settings: Settings; settingsVersion: number };
@@ -41,12 +43,23 @@ function previewStore(text: string) {
 export function createApiRepositories(today: () => string) {
   let settingsVersion = -1;
   let loadId = 0;
-  const repository: MealRepository = {
+  const loadRange = (start:string,end:string) => api<Snapshot>("meals?"+new URLSearchParams({start,end}));
+  const repository: MealRepository & {
+    loadRange: typeof loadRange;
+    loadDay(day:string): Promise<Snapshot>;
+    summary(end:string,days:7|30): Promise<ReturnType<typeof summarizeWindow>>;
+  } = {
     async load() {
       const current = ++loadId;
       const snapshot = await api<Snapshot>("meals");
       if (current === loadId) settingsVersion = snapshot.settingsVersion;
       return snapshot;
+    },
+    loadRange,
+    loadDay: day=>api<Snapshot>("meals?"+new URLSearchParams({day})),
+    async summary(end,days) {
+      const {records,settings}=await loadRange(windowDates(end,days)[0],end);
+      return summarizeWindow(records,settings,end,days);
     },
     create: (input, requestId) => write<MealRecord>({ domain: "meals", action: "create", input, requestId }),
     update: (id, input, revision) => write<MealRecord>({ domain: "meals", action: "update", input, id, revision }),

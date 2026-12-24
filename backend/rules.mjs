@@ -18,7 +18,9 @@ globalThis.structuredClone = value => JSON.parse(JSON.stringify(value));
 import { identifyFood } from "../src/features/nutrition/domain/foodIdentity.ts";
 import { weighFood, estimateUpper } from "../src/features/nutrition/domain/foodWeight.ts";
 import { calculateFoodItem } from "../src/features/nutrition/domain/foodCalculation.ts";
+import { summarizeWindow } from "../src/features/nutrition/domain/mealWindow.ts";
 const rules = {
+  window: ({records,settings,end,days}) => summarizeWindow(records,settings,end,days),
   identifyFood,
   previewWeight: ({item,catalogId,measurement,alternatives}) => {
     const draft = alternatives ? estimateUpper(item,alternatives,measurement) : weighFood(item,catalogId,measurement);
