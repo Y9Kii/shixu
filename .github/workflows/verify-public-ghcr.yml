@@ -1,0 +1,52 @@
+name: Public GHCR cold start
+on:
+  push:
+    branches: [codex/verify-public-ghcr]
+    paths: ['.github/workflows/verify-public-ghcr.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  anonymous:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Run the public image with an empty Docker config and no cached image
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          printf '{}\n' > "$DOCKER_CONFIG/config.json"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          test -z "$(docker image ls ghcr.io/y9kii/shixu --quiet)"
+          docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 ghcr.io/y9kii/shixu:latest
+          docker image inspect --format '{{json .RepoDigests}}' ghcr.io/y9kii/shixu:latest | grep -F 'ghcr.io/y9kii/shixu@sha256:bb81160a2f3a81036369da38c75049f33bd11258fd8c6896d3703e907b0f5158'
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5173/ -o "$RUNNER_TEMP/index.html"
+          grep -q shixu-package-reader "$RUNNER_TEMP/index.html"
+          for i in {1..20}; do
+            if [[ "$(docker inspect -f '{{.State.Health.Status}}' shixu)" == healthy ]]; then break; fi
+            sleep 2
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' shixu)" = healthy
+          revision="$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' shixu)"
+          test "$revision" = 'f6f00ffdd54292cd6ba99bd9e1da3fd475cf5770'
+          for tag in v1.0.0 "sha-$revision"; do
+            docker pull "ghcr.io/y9kii/shixu:$tag"
+            test "$(docker inspect -f '{{.Image}}' shixu)" = "$(docker image inspect -f '{{.Id}}' "ghcr.io/y9kii/shixu:$tag")"
+          done
+          echo "Healthy, anonymous, revision $revision"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f6f00ffdd54292cd6ba99bd9e1da3fd475cf5770
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - name: Check the published reader in Chrome
+        run: |
+          npm install --prefix docker --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright-core@1.58.2
+          timeout 150 node docker/smoke.mjs http://127.0.0.1:5173
+      - if: always()
+        run: docker logs --tail 20 shixu && docker stop shixu
