@@ -1,9 +1,30 @@
+import json
+from pathlib import Path
 import unittest
 
 from .catalog import lookup
+from .rules import rule
 
 
 class CatalogTest(unittest.TestCase):
+    def test_original_names_and_aliases(self):
+        path = Path(__file__).parents[1] / "data/nutrition/local-food-catalog.v1.json"
+        for row in json.loads(path.read_text("utf8"))["entries"]:
+            for name in {row["name"], *row["aliases"]}:
+                ids = {ref["catalog_id"] for g in lookup(name) for ref in g["references"]}
+                self.assertIn(row["id"], ids, name)
+        self.assertEqual(lookup("蒸米饭")[0]["references"][0]["code"], "A0550601")
+
+    def test_preview_uses_bundled_rules(self):
+        item = dict(id="sample", name="鸡翅", kind="food", attribution="food", rawText="鸡翅200g",
+                    quantity=dict(unit="g", amount=200), reference=None, manual={}, label=None, history=[])
+        measurement = dict(state="raw", skin="withSkin", method="raw")
+        preview = rule("previewWeight", dict(item=item, measurement=measurement, catalogId="srlegacy:05100"))
+        self.assertEqual(preview["item"]["quantity"]["amount"], 124)
+        self.assertAlmostEqual(preview["nutrients"]["energy"]["value"], 191 * 1.24)
+        self.assertEqual(preview["item"]["reference"]["weight"]["ratio"]["value"],
+                         lookup("鸡翅")[0]["references"][0]["conversions"][0]["low"])
+
     def test_identity(self):
         for name, cut in {"鸡翅中": "midWing", "鸡中翅": "midWing", "鸡整翅": "wholeWing",
                           "三节翅": "wholeWing", "二节翅": "twoJointWing", "鸡翅根": "wingRoot",

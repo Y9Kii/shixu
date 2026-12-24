@@ -62,6 +62,16 @@ class StoreTest(unittest.TestCase):
         self.send(self.first, 409)
         self.assertEqual(self.snapshot()["meals"]["records"], [])
 
+    def test_backup_budget_is_transactional(self):
+        self.assertEqual(store.LIMIT, 10 * 1024 * 1024)
+        self.send(self.first)
+        original = self.snapshot()
+        # The request is smaller than the limit but the exported file must also
+        # include the complete idempotency signature. Roll back both rows.
+        large = dict(meal(), rawText="x" * (store.LIMIT // 2))
+        self.send(dict(self.first, input=large, requestId="large"), 413)
+        self.assertEqual(original, self.snapshot())
+
     def test_reopen_and_rollback(self):
         self.send(self.first)
         command = dict(domain="personalFoods", action="create", name="常吃", input=meal(), requestId="food")

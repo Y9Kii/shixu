@@ -28,23 +28,26 @@ def lookup(text):
     query = rule("identifyFood", text)
     focus = query.get("identity")
     if focus:
-        sql, value = DETAIL + " WHERE f.id=?", focus["id"]
+        # A source alias may belong to several more specific identities.
+        sql = DETAIL + """ WHERE f.id=? OR EXISTS (SELECT 1 FROM lookup l
+            WHERE l.term=? AND l.food_id=f.id AND l.catalog_id=n.catalog_id)"""
+        params = (focus["id"], text.strip())
     else:
         sql = DETAIL + """ JOIN lookup l ON l.food_id=f.id
               AND (l.catalog_id IS NULL OR l.catalog_id=n.catalog_id) WHERE l.term=?"""
-        value = text.strip()
+        params = (text.strip(),)
     groups = {}
     with closing(connect()) as db:
-        for record in db.execute(sql + " ORDER BY f.id,n.catalog_id", (value,)):
+        for record in db.execute(sql + " ORDER BY f.id,n.catalog_id", params):
             row = dict(record)
             head = {key: row.pop(key) for key in ("id", "name", "cut", "weighing", "category")}
             group = groups.setdefault(head["id"], {**head, "references": []})
-            if not row["catalog_id"] or any(query[key] and row[attr] != expected for key, attr, expected in (
+            if not row["catalog_id"] or focus and any(query[key] and row[attr] != expected for key, attr, expected in (
                 ("raw", "state", "raw"), ("cooked", "state", "cooked"),
                 ("withSkin", "skin", "withSkin"), ("skinless", "skin", "skinless"),
             )):
                 continue
-            if query.get("method") and row["preparation"] != query["method"]:
+            if focus and query.get("method") and row["preparation"] != query["method"]:
                 continue
             row["nutrients"] = json.loads(row["nutrients"])
             row["conversions"] = [dict(c) for c in db.execute(

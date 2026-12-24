@@ -38,8 +38,12 @@ export const focusFoods = [
   food("egg", "鸡蛋|雞蛋|全蛋", "egg", "usda:171287 usda:173424 tfda:K0100101"),
   food("shrimp", "虾|蝦", "seafood", "", "", "shellOn"),
   food("shrimp-meat", "虾仁|蝦仁|虾肉", "seafood", "usda:174210"),
-  food("lettuce", "生菜", "vegetable", ""),
+  food("lettuce", "生菜", "vegetable", "tfda:E5300601"),
 ];
+// TFDA A0550601 describes rice cooked with water in an electric rice cooker.
+export function preparationOf(id: string, method?: string) {
+  return method ?? (id === "tfda:A0550601" ? "boiledSteamed" : "unknown");
+}
 const names = new Map(focusFoods.flatMap(row => [row.name, ...row.aliases].map(n => [n, row] as const)));
 const byId = new Map(focusFoods.flatMap(row => row.refs.map(ref => [ref, row] as const)));
 export function foodForReference(id: string) { return byId.get(id); }

@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { newFoodItem, type FoodItem } from "./food";
+import { newFoodItem, reviseFoodItem, type FoodItem } from "./food";
 import { weighFood,estimateUpper,convertNet,type Weighing } from "./foodWeight";
 import { calculateFoodItem,calculateFoodMeal } from "./foodCalculation";
 import { buildLocalFoodMatchPresentation } from "./localFoodMatchPresentation";
@@ -94,6 +94,9 @@ describe("same-basis bone-in weights",()=>{
     const dish={...item("配方"),recipe:{ingredients:[draft],portion:{kind:"fraction" as const,amount:1,total:2}}};
     expect(kcal(dish)).toBe(kcal(draft)!/2);
     expect(calculateFoodMeal([draft]).energy.value).toBe(kcal(draft));
+    const renamed=reviseFoodItem(draft,{name:"其他食材"},"重新核对");
+    expect(renamed.reference).toBeNull();
+    expect(renamed.history.at(-1)?.reference?.weight).toEqual(draft.reference?.weight);
     const altered=structuredClone(draft);
     altered.reference!.weight!.input.ratio!.value=0.6;
     expect(()=>kcal(altered)).toThrow();

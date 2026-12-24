@@ -13,6 +13,7 @@
 
 ## 当前权威文档
 
+- [食材称重、日期统计、常吃候选与回退复验](architecture/食材称重与历史查询.md)
 - [FastAPI、SQLite 与 v1 停写回退](architecture/fastapi-sqlite.md)
 
 - [Docker 离线安装、局域网共享与镜像发布](standards/build-and-ci.md#docker-镜像)

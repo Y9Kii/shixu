@@ -1,6 +1,6 @@
 import type { FoodItem, FoodQuantity } from "./food";
 import { catalogEntryById, localFoodCatalogSnapshot } from "./foodCatalog";
-import { foodForReference, identifyFood, refuse } from "./foodIdentity";
+import { foodForReference, identifyFood, refuse, preparationOf } from "./foodIdentity";
 import type { FoodAttributes } from "./localFoodKnowledge";
 
 import { canonical } from "./canonical";
@@ -19,7 +19,8 @@ export interface Batch {
   source: string; version: string; waterOnly: true;
 }
 export function convertNet(g: number, from: State, to: State, batch: Batch): number | null {
-  if (!positive(g) || !positive(batch.rawNet) || !positive(batch.cookedNet) ||
+  if (!["raw","cooked"].includes(from) || !["raw","cooked"].includes(to) ||
+      !positive(g) || !positive(batch.rawNet) || !positive(batch.cookedNet) ||
       batch.waterOnly !== true || !text(batch.source) || !text(batch.version) ||
       !text(batch.method) || !text(batch.catalogId)) return null;
   const yieldRatio = batch.cookedNet / batch.rawNet;
@@ -103,17 +104,16 @@ function resolve(name: string, original: FoodQuantity, id: string, input: Weighi
       (query.edible && input.basis === "gross") || (query.gross && input.basis === "edible")) return null;
   const a = entry.attributes;
   const target = a.state;
-  if (target === "unknown" || a.skin !== input.skin) return null;
+  if (target === "unknown" || a.skin !== input.skin ||
+      (query.identity?.id === "rice-meal" && input.state !== "cooked")) return null;
   const direct = target === input.state;
   const batch = input.batch;
   if (direct) {
-    const method = a.preparation ?? (a.state === "raw" ? "raw" :
-      id === "tfda:A0550601" ? "boiledSteamed" : "unknown");
+    const method = a.state === "raw" ? "raw" : preparationOf(id,a.preparation);
     if (method !== input.method) return null;
   } else if (!batch || batch.catalogId !== id || batch.method !== input.method ||
       batch.method === "raw" || batch.method === "unknown" ||
-      (target === "cooked" && batch.method !== (a.preparation ?? (rice ? "boiledSteamed" : undefined))) ||
-      (query.identity?.id === "rice-meal" && input.state !== "cooked")) return null;
+      (target === "cooked" && batch.method !== preparationOf(id,a.preparation))) return null;
   const samples = input.alternatives && upperSample(input.alternatives,input);
   if (input.alternatives && (!samples || samples[0].id !== id || unit !== "g")) return null;
   const basis = unit === "piece" ? "piece" : input.basis ??
@@ -154,7 +154,8 @@ function resolve(name: string, original: FoodQuantity, id: string, input: Weighi
 // Materialize edible reference grams in the existing v1 fields. Older readers
 // therefore reproduce consumed without knowing the additional evidence.
 export function weighFood(item: FoodItem, catalogId: string, input: Weighing) {
-  if (item.recipe || item.kind !== "food" || item.label || item.reference?.weight)
+  if (item.recipe || item.kind !== "food" || item.label || item.reference?.weight ||
+      (item.reference?.matchMethod === "manual" && item.reference.catalogId !== catalogId))
     return {status:"pending" as const, reason:"保留原配方或标注，请核对实际食用量。"};
   const weight = resolve(item.name,item.quantity,catalogId,input);
   if (!weight) return {status:"pending" as const, reason:"请核对部位、皮、生熟和可食重量。"};

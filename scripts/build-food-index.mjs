@@ -3,7 +3,7 @@ import {renameSync, rmSync, existsSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {localFoodCatalogSnapshot} from "../src/features/nutrition/data/localFoodCatalog.generated.ts";
-import {focusFoods,refuse} from "../src/features/nutrition/domain/foodIdentity.ts";
+import {focusFoods,refuse,preparationOf} from "../src/features/nutrition/domain/foodIdentity.ts";
 import {searchAliases} from "../src/features/nutrition/domain/foodNames.ts";
 
 const output = fileURLToPath(new URL("../backend/food-index.sqlite",import.meta.url));
@@ -58,7 +58,7 @@ export function buildIndex(path = output, snapshot = localFoodCatalogSnapshot) {
           !["energy","protein","fat","carbs","fiber"].every(k=>Number.isFinite(e.nutrients[k])&&e.nutrients[k]>=0))
           throw Error("无效来源或营养 "+id);
         const ref=snapshot.version+"/"+id;
-        addNutrition.run(row.id,ref,id,e.name,a.state,a.skin,a.preparation??"unknown",
+        addNutrition.run(row.id,ref,id,e.name,a.state,a.skin,preparationOf(id,a.preparation),
           e.basis.amount,e.basis.unit,JSON.stringify(e.nutrients),source.name,source.version,code,source.url,snapshot.version);
         for(const term of new Set([e.name,...e.aliases,...(searchAliases[id]??[])])) {
           if(term!==row.name && !row.aliases.includes(term)) addName.run(term,row.id,id);
