@@ -19,7 +19,9 @@ import { identifyFood } from "../src/features/nutrition/domain/foodIdentity.ts";
 import { weighFood, estimateUpper } from "../src/features/nutrition/domain/foodWeight.ts";
 import { calculateFoodItem } from "../src/features/nutrition/domain/foodCalculation.ts";
 import { summarizeWindow } from "../src/features/nutrition/domain/mealWindow.ts";
+import { frequentFoods } from "../src/features/nutrition/domain/frequentFoods.ts";
 const rules = {
+  frequent: ({records,templates,end}) => frequentFoods(records,templates,end),
   window: ({records,settings,end,days}) => summarizeWindow(records,settings,end,days),
   identifyFood,
   previewWeight: ({item,catalogId,measurement,alternatives}) => {

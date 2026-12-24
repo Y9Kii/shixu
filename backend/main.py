@@ -112,9 +112,16 @@ def create_app(path, *, allowed=(), **dish):
         return response(Problem(503, "database", "无法访问记录库，请保留输入并检查存储。"))
 
     @app.get("/api/meals")
-    def meals(request: Request, day: str | None = None, start: str | None = None, end: str | None = None):
+    def meals(request: Request, day: str | None = None, start: str | None = None, end: str | None = None,
+              frequentOn: str | None = None):
         check_dates(request, day, start, end)
+        if frequentOn is not None:
+            if any(v is not None for v in (day, start, end)) or len(request.query_params.getlist("frequentOn")) != 1:
+                raise Problem(400, "invalid_date", "常吃查询请只指定截止日。")
+            check_dates(request, frequentOn, None, None)
         with store.session(path) as db:
+            if frequentOn is not None:
+                return store.frequent(db, frequentOn)
             state = db.execute("SELECT settings, settings_version FROM state").fetchone()
             return dict(settings=json.loads(state[0]), settingsVersion=state[1],
                         records=store.records(db, "meals", day, start=start, end=end))
