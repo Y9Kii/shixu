@@ -1,0 +1,41 @@
+.package-food-editor .label-scan {
+  background:var(--c-soft);
+  color:var(--c-ink);
+  padding:16px 16px 8px;
+  margin:4px 0 16px;
+  border-radius:16px;
+  overflow-wrap:anywhere;
+}
+.label-scan-head { display:flex; align-items:center; gap:12px; }
+.label-scan-head > svg { color:var(--c-accent); flex:none; }
+.label-scan-head strong { font-weight:600; font-size:1rem; }
+.label-scan-head p, .scan-note p, .scan-confirm p { color:var(--c-muted); font-size:.875rem; line-height:1.55; margin:4px 0; }
+.label-scan .label-thumb { width:52px; height:56px; padding:0; border:1px solid var(--c-line); border-radius:10px; overflow:hidden; flex:none; }
+.label-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+.scan-actions, .scan-columns, .scan-notes { display:flex; flex-wrap:wrap; align-items:center; column-gap:12px; row-gap:4px; }
+.label-scan .scan-actions { margin-top:6px; }
+.label-scan .scan-actions button, .scan-columns button, .scan-notes > button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:.875rem;
+  min-height:44px; padding-block:8px; max-width:100%; line-height:1.35;
+}
+.label-scan .scan-actions .text-button { padding-inline:2px; color:var(--c-accent); }
+.label-scan .scan-actions .secondary-button { background:var(--c-surface); color:var(--c-accent); padding-inline:14px; }
+.label-scan .scan-actions svg { flex:none; }
+.label-scan progress { display:block; width:100%; height:5px; margin:12px 0 0; accent-color:var(--c-accent); }
+.scan-source { display:block; width:100%; margin:8px auto; border-radius:8px; }
+.scan-columns { margin-block:8px; }
+.scan-columns button { flex:1 1 124px; padding-inline:8px; border:1px solid var(--c-line); background:var(--c-surface); border-radius:12px; }
+.scan-columns button[aria-pressed=true] { color:var(--c-on-accent); background:var(--c-accent); }
+.scan-notes:not(:empty) { border-top:1px solid var(--c-line); margin-top:6px; }
+.scan-notes > button { border:0; background:none; color:var(--sx-warning); padding-inline:0; }
+.scan-note { width:100%; margin-bottom:8px; padding:10px 12px; border-radius:10px; background:var(--c-surface); }
+.scan-note strong { font-size:.875rem; font-weight:500; color:var(--sx-warning); }
+.package-food-editor .scan-note label, .scan-confirm label { display:flex; gap:10px; align-items:center; min-height:44px; cursor:pointer; font-size:.9375rem; }
+.package-food-editor :is(.scan-note,.scan-confirm) input { width:19px; height:19px; min-height:0; margin:0; flex:none; accent-color:var(--c-accent); }
+.package-food-editor .scan-origin { color:var(--c-accent); font-weight:400; margin-inline-start:6px; font-size:.8rem; }
+.scan-confirm { margin-top:10px; }
+.scan-confirm svg { color:var(--c-accent); }
+@media (max-width:380px) {
+  .package-food-editor .label-scan {padding:12px 12px 6px;}
+  .label-scan .scan-actions { column-gap:8px; }
+}

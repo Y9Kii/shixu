@@ -1,6 +1,7 @@
 import { Apple, ArrowLeft, ChevronRight, CookingPot, Package } from "lucide-react";
 import type { JSX } from "react";
 import type { UserRecordingMode } from "./recordingMode";
+import {readerAvailable} from './packageScanDraft';
 import "./mealRecording.css";
 
 export interface RecordingModePickerProps {
@@ -31,7 +32,7 @@ export function RecordingModePicker({ busy, onSelect, onCancel }: RecordingModeP
             <span className="recording-mode-icon" aria-hidden="true"><Icon size={20} /></span>
             <span className="recording-mode-copy">
               <span className="recording-mode-title">{title}</span>
-              <span className="recording-mode-description">{description}</span>
+              <span className="recording-mode-description">{mode==='package' && readerAvailable()?'拍照识别或照表填写':description}</span>
             </span>
             <ChevronRight size={18} aria-hidden="true" />
           </button>

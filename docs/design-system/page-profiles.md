@@ -1,5 +1,11 @@
 # 页面设计档案
 
+### 包装食品 · 识别与核对
+
+沿用现有紧凑记餐表单和食用量预览。拍照与相册在包装标注下方，识别后原位换成缩略图与核对摘要。双列先选基准，疑点用警示色和文字标明，展开后提供行图、候选及手填。预填、已确认和手填用文字区分。缺项与真实零值分开。编辑撤回确认，整餐仍只在原保存按钮提交。
+
+复用浅深主题、字体、分隔线、焦点和弹窗。操作最小高度 44 px，窄屏按钮换行。照片输入有独立标签，识别阶段用状态区域，候选支持键盘。检查手填、加载取消、选列、重拍、预览与历史回查。
+
 新增或重构页面先记录：purpose、primaryTask、usageFrequency、informationDensity、emotionalTone、visualAnchor、layoutStrategy、interactionPriority、experimentLevel、accessibilityConstraints。下面是现有模块档案，不把未来概念当成业务。
 
 | 页面 | 目的/任务/频率 | 密度/情绪/锚点 | 构图与交互优先 | 实验自由度/约束 |
