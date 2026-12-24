@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { relative } from "node:path";
+import { existsSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
 function chunkModules(): Plugin {
@@ -27,8 +28,18 @@ const productInputs: Record<string, string> = { app: "index.html" };
 const labInputs: Record<string, string> = { designSystem: "design-system.html", representatives: "representatives.html" };
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), chunkModules()],
+export default defineConfig(({ mode, command }) => ({
+  ...(mode === 'ocr' && command === 'serve' ? {publicDir: '.qa/ocr-reader/dist'} : {}),
+  plugins: [react(), chunkModules(), {
+    name: 'shixu-dev-package-reader',
+    apply: 'serve',
+    transformIndexHtml(_html, context) {
+      if (mode !== 'ocr' || !['/', '/index.html'].includes(context.path)) return;
+      if (!existsSync('.qa/ocr-reader/dist/assets/package-reader.mjs'))
+        throw Error('请先运行 npm run ocr:prepare');
+      return [{tag:'meta',attrs:{name:'shixu-package-reader',content:'p11-v1'},injectTo:'head'}];
+    },
+  }],
   server: { proxy: apiProxy },
   preview: { proxy: apiProxy },
   build: {

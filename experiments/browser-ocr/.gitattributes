@@ -1,0 +1,5 @@
+# These modules serialize JavaScript into the pinned OCR Worker.
+eval/orientation-hint.mjs text eol=lf
+eval/desktop-server.mjs text eol=lf
+e01/worker-patch.mjs text eol=lf
+eval/desktop-candidate.mjs text eol=lf

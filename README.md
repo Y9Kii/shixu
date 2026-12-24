@@ -26,7 +26,7 @@
 
 当前为 **本地/局域网试用的轻量记餐原型**。支持随手记餐、包装数值换算、个人营养参考、食材配方、再记一次、个人常吃、用户触发的 AI 拆菜候选，以及版本化本地食材目录和确定性营养范围计算。普通食物已有输入、结果与核对流程。公网账户、云同步及餐食照片尚未实现。
 
-**包装食品识别** 已接入食序新建记餐。具备冻结运行环境时，按[本地识别构建说明](docs/standards/build-and-ci.md#包装食品本地识别)启动。手机和电脑使用同一局域网地址，记录按浏览器分别保存。选图后本机预填，核对并保存后进入原有历史。普通构建保留手填。[独立原型](experiments/browser-ocr/README.md)仍供研究，技术准入状态见[评测硬门槛](docs/ocr/评测硬门槛.md)。
+**包装食品识别** 随 `npm run dev` 启用。首次启动需联网安装锁定的 OCR 依赖、下载并校验两份官方模型。后续启动复用本地缓存。进入「记一餐 → 包装食品」，选图后本机预填，核对并保存后进入原有历史。手机和电脑可使用同一[局域网地址](docs/standards/build-and-ci.md#包装食品本地识别)，记录按浏览器分别保存。识别质量结论见[评测硬门槛](docs/ocr/评测硬门槛.md)。
 
 项目定位、当前实现和版本条件分别见[文档导航](docs/index.md)、[当前交接](docs/handoff/CURRENT.md)、[产品愿景](docs/product/vision.md)和[产品路线图](docs/product/roadmap.md)。特定日期的测试数字与实际操作保留在验收证据中，不在README中冒充永久当前状态。
 
@@ -38,12 +38,14 @@
 
 本次验证环境：Node 24.18.0、npm 11.16.0。依赖版本由 `package-lock.json` 固定。
 
-```powershell
-npm.cmd ci
-npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```sh
+git clone https://github.com/Y9Kii/shixu.git
+cd shixu
+npm install
+npm run dev
 ```
 
-打开终端实际输出的地址，默认 `http://127.0.0.1:5173/`。这个地址只用于本机检查，不能作为分享给他人的在线产品链接。
+已有代码从安装依赖开始，也可使用 `npm ci`。Windows 如果限制 PowerShell 脚本，可将 npm 换成 npm.cmd。打开终端打印的本机地址。初次准备前无需 Python、密钥、评测材料或旧电脑的工作目录。网络受限时见[离线准备与校验](docs/standards/build-and-ci.md#包装食品本地识别)，只手填可运行 `npm run dev:manual`。
 
 AI是可选增强。按[本地AI服务说明](server/README.md)在被Git忽略的`.env`配置本人的标准API Key，在另一个终端运行`npm.cmd run ai:server`。网页的dev/preview均把同源`/api`转到回环8787；手机仍访问网页地址，并需配置其实际Origin。没有Key时可以手动记录，代码不会返回假识别。当前固定官方免费型号，保留20秒时限、取消和失败草稿，不自动切付费模型。Key不放在聊天、浏览器代码或Git。
 

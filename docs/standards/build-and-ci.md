@@ -2,17 +2,22 @@
 
 ## 包装食品本地识别
 
-在已具备冻结的 `.qa/web50/trial-P11/browser-ocr`、对应依赖和原回归环境锁的工作树根目录运行。模型与锁不提交到 Git。
+使用 Node 24 和 npm 11，在仓库根目录安装依赖后运行 `npm run dev`。首次准备需要访问 npm 仓库和 PaddlePaddle 官方模型源。启动脚本自动运行 `npm run ocr:prepare`，仅在缺少 SDK 时通过子项目锁文件安装 OCR 依赖，禁用依赖安装脚本。校验通过后将独立识别模块打包到 `.qa/ocr-reader/dist`。浏览器选图前不加载模型。识别过程在浏览器内完成，下载资源无需 API 密钥。
+
+**离线准备与校验**　首次安装依赖后，可预先运行 `npm run ocr:prepare`。缓存放在 `experiments/browser-ocr/public/assets`。下载受阻时可参照[官方模型清单](../../experiments/browser-ocr/model-manifest.json)下载两份原始 tar，分别保存为 `det.tar` 和 `rec.tar`，无需解压。也可从已验证机器复制这两个文件。缺失或损坏时自动重新下载，大小和 SHA-256 均正确才替换。WASM 由锁定的 ONNX Runtime Web 提供。依赖校验失败时运行 `npm ci --prefix experiments/browser-ocr --ignore-scripts`。源码或 Worker 校验失败时先检查检出版本及本机修改，不能绕过指纹检查。
+
+**授权与归属**　PaddlePaddle 发布的 [PP-OCRv5 mobile 检测模型](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx)与[识别模型](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx)的官方模型卡和两份 tar 内的 README 均标注 Apache-2.0。保留原始包，不在 Git 或 Release 托管副本。带识别的产物提供 [ocr-licenses.txt](../../experiments/browser-ocr/phone/ocr-licenses.txt)，保留上游许可与声明并说明 Worker 修改。再次分发时须保留这些材料并遵守[许可第 4 条](https://www.apache.org/licenses/LICENSE-2.0#redistribution)。
+
+**同网段手机试用**　使用下列命令，最后一个参数换成本机实际局域网 IPv4。
 
 ```powershell
-$env:SHIXU_OCR_LOCK = '<本机 P11 回归目录>\environment.json'
 npm run build:local-ocr
 npm run serve:local-ocr -- <本机局域网IPv4>
 ```
 
-将占位符替换为实际路径与地址。构建先执行默认产品检查，再核对冻结文件、Worker 指纹，组合成独立产物 `.qa/package-app/dist`。启动时只向同网段提供这个静态目录的应用与资源。重建后需重新启动。仅在可信局域网使用，电脑与手机均打开终端打印的同一地址，默认端口 5173。此服务没有后端代理。识别在客户端执行，照片不写入记餐库。HTTP 下使用单线程 WASM，OpenCV 绑定需要允许动态函数构造。
+构建先执行默认产品检查，再核对冻结文件、Worker 指纹，组合成独立产物 `.qa/package-app/dist`。启动时只向同网段提供这个静态目录的应用与资源。重建后需重新启动。仅在可信局域网使用，电脑与手机均打开终端打印的同一地址，默认端口 5173。此服务没有后端代理。识别在客户端执行，照片不写入记餐库。HTTP 下使用单线程 WASM，OpenCV 绑定需要允许动态函数构造。
 
-默认 `npm run build` 生成的 `dist` 和常规开发服务均不带本地模型，未启用识别入口。CI 可用合成输入验证 `src/features/nutrition/packageOcrFlow.test.tsx`，真实设备和模型成绩另计。
+默认 `npm run build` 的 `dist` 与 `npm run dev:manual` 不带模型且不启用识别入口。CI 离线验证源码、Worker、缓存错误处理和合成表单输入。真实下载、模型推理与设备成绩另计。
 
 状态：本地实现；公网部署搁置，产品版本仍为1.0.0。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
 
