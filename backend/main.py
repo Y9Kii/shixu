@@ -1,0 +1,124 @@
+import json
+import sqlite3
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+from . import store
+from .api import Problem, body, install_guards
+from .dish import install_dish
+from .rules import rule
+
+Domain = Literal["meals", "personalFoods"]
+
+
+class Command(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Create(Command):
+    action: Literal["create"]
+    domain: Domain
+    requestId: str = Field(min_length=1, max_length=128)
+    input: dict
+    name: str = ""
+
+
+class Remove(Command):
+    action: Literal["remove"]
+    domain: Domain
+    id: str
+    revision: int = Field(ge=1, le=2**53-1)
+
+
+class Update(Command):
+    action: Literal["update"]
+    domain: Literal["meals"]
+    id: str
+    revision: int = Field(ge=1, le=2**53-1)
+    input: dict
+
+
+class Settings(Command):
+    action: Literal["settings"]
+    domain: Literal["meals"]
+    mode: Literal["personal", "target"]
+    target: float | None
+    personal: dict | None
+    effectiveDate: str
+    version: int
+
+
+class Restore(Command):
+    action: Literal["restore"]
+    domain: Domain
+    version: int
+    data: dict
+
+
+commands = TypeAdapter(Annotated[Create | Remove | Update | Settings | Restore, Field(discriminator="action")])
+
+
+def execute(path, raw):
+    cmd = commands.validate_python(raw)
+    domain = cmd.domain
+    with store.session(path, write=True) as db:
+        state = db.execute("SELECT * FROM state").fetchone()
+        result = None
+        if isinstance(cmd, Create):
+            result = store.create(db, domain, cmd)
+        elif isinstance(cmd, (Update, Remove)):
+            result = store.change(db, domain, cmd)
+        elif isinstance(cmd, Settings):
+            if state["settings_version"] != cmd.version:
+                store.conflict()
+            settings = rule("settings", {**cmd.model_dump(), "previous": json.loads(state["settings"])})
+            db.execute("UPDATE state SET settings=?,settings_version=settings_version+1", (store.encode(settings),))
+        elif isinstance(cmd, Restore):
+            if state[domain] != cmd.version:
+                store.conflict()
+            store.merge(db, cmd)
+        db.execute(f"UPDATE state SET {domain}={domain}+1")
+        return {"result": result}
+
+
+def create_app(path, *, allowed=(), **dish):
+    store.init(path)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    install_guards(app, allowed)
+    install_dish(app, **dish)
+
+    @app.exception_handler(sqlite3.Error)
+    async def unavailable(_, error):
+        from .api import response
+        return response(Problem(503, "database", "无法访问记录库，请保留输入并检查存储。"))
+
+    @app.get("/api/meals")
+    def meals(day: date | None = None):
+        with store.session(path) as db:
+            state = db.execute("SELECT settings, settings_version FROM state").fetchone()
+            return dict(settings=json.loads(state[0]), settingsVersion=state[1],
+                        records=store.records(db, "meals", day.isoformat() if day else None))
+
+    @app.get("/api/personal-foods")
+    def templates():
+        with store.session(path) as db:
+            return store.records(db, "personalFoods")
+
+    @app.get("/api/backup")
+    def backup():
+        with store.session(path) as db:
+            versions = dict(db.execute("SELECT meals,personalFoods FROM state").fetchone())
+            return {"text": store.export(db), "versions": versions}
+
+    @app.post("/api/write")
+    async def write(request: Request):
+        try:
+            return await run_in_threadpool(execute, path, await body(request, store.LIMIT + 2048))
+        except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+            raise Problem(400, "invalid_data", "记录、目标或营养快照无效，未保存。请检查输入。") from None
+
+    return app

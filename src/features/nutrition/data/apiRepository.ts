@@ -1,0 +1,95 @@
+import { createId } from "../../../shared/createId";
+import type { MealRepository } from "./MealRepository";
+import type { PersonalFoodRepository, PersonalFoodTemplate } from "./PersonalFoodRepository";
+import { createLocalBackup, type BackupPreview, type BackupDomain, type LocalBackup } from "./localBackup";
+import type { MealRecord, Settings } from "../domain/types";
+
+type Export = { text: string; versions: Record<BackupDomain, number> };
+type FileData = { meals: string | null; personalFoods: string | null };
+type Snapshot = { records: MealRecord[]; settings: Settings; settingsVersion: number };
+
+async function api<T>(path: string, command?: object): Promise<T> {
+  const offline = "记录服务未连接或响应中断，请保留输入，重试前核对保存状态。";
+  let response: Response;
+  try {
+    response = await fetch("/api/" + path, {
+      method: command ? "POST" : "GET",
+      ...(command ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) } : {}),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000),
+    });
+  } catch { throw new Error(offline); }
+  if (!response.headers.get("content-type")?.includes("application/json")) throw new Error(offline);
+  const data = await response.json().catch(() => { throw new Error(offline); });
+  if (!response.ok) throw new Error(typeof data?.error?.message === "string" ? data.error.message : offline);
+  return data;
+}
+
+async function write<T>(command: object): Promise<T> {
+  return (await api<{result: T}>("write", command)).result;
+}
+
+// Previews never upload the selected file. Reuse v1 validation and conflict
+// checks against an isolated copy of the active database export.
+function previewStore(text: string) {
+  const current: FileData = JSON.parse(text);
+  return createLocalBackup({
+    getItem: key => key === "shixu.development.v1" ? current.meals : current.personalFoods,
+    setItem: () => { throw new Error("预览只读"); },
+  });
+}
+
+export function createApiRepositories(today: () => string) {
+  let settingsVersion = -1;
+  let loadId = 0;
+  const repository: MealRepository = {
+    async load() {
+      const current = ++loadId;
+      const snapshot = await api<Snapshot>("meals");
+      if (current === loadId) settingsVersion = snapshot.settingsVersion;
+      return snapshot;
+    },
+    create: (input, requestId) => write<MealRecord>({ domain: "meals", action: "create", input, requestId }),
+    update: (id, input, revision) => write<MealRecord>({ domain: "meals", action: "update", input, id, revision }),
+    remove: (id, revision) => write<void>({ domain: "meals", action: "remove", id, revision }),
+    setTarget: (target, options) => write<void>({ domain: "meals", action: "settings", mode: "target",
+      version: settingsVersion, target, personal: options?.personal ?? null, effectiveDate: options?.effectiveDate ?? today() }),
+    savePersonalSettings: (personal, effectiveDate) => write<void>({ domain: "meals", action: "settings", mode: "personal",
+      version: settingsVersion, target: null, personal, effectiveDate }),
+  };
+  const pending = new Map<string, string>();
+  const personalRepository: PersonalFoodRepository = {
+    list: () => api<PersonalFoodTemplate[]>("personal-foods"),
+    async create(name, input) {
+      const identity = JSON.stringify([name, input]);
+      const requestId = pending.get(identity) ?? createId();
+      pending.set(identity, requestId);
+      const item = await write<PersonalFoodTemplate>({ domain: "personalFoods", action: "create", name, input, requestId });
+      pending.delete(identity);
+      return item;
+    },
+    remove: (id, revision) => write<void>({ domain: "personalFoods", action: "remove", id, revision }),
+  };
+
+  const plans = new WeakMap<BackupPreview, { file: FileData; versions: Export["versions"]; allowed: Set<BackupDomain> }>();
+  const backup: LocalBackup = {
+    async exportFile() {
+      const { text } = await api<Export>("backup");
+      await previewStore(text).preview(text);
+      return text;
+    },
+    async preview(text) {
+      const current = await api<Export>("backup");
+      const preview = await previewStore(current.text).preview(text);
+      const allowed = new Set((["meals", "personalFoods"] as const).filter(k => preview[k].canRestore && !preview[k].error));
+      plans.set(preview, { file: JSON.parse(text), versions: current.versions, allowed });
+      return preview;
+    },
+    async restore(preview, domain) {
+      const plan = plans.get(preview);
+      if (!plan?.allowed.has(domain)) throw new Error("请重新预览并核对备份。");
+      await write<void>({ domain, action: "restore", version: plan.versions[domain], data: JSON.parse(plan.file[domain]!) });
+      plan.allowed.delete(domain);
+    },
+  };
+  return { repository, personalRepository, backup };
+}

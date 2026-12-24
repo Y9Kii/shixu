@@ -202,7 +202,7 @@ export function SettingsView({
       <section className="settings-group">
         <h2>当前记录范围</h2>
         <p className="helper">
-          本阶段记录仅保存在当前浏览器，清除网站数据会丢失记录。云端保存、账号与跨设备访问还未接入；多标签同时编辑尚未验证。
+          记录保存在当前食序服务的数据库中。旧版浏览器记录不会自动迁入，请先从旧版下载备份，再在下方核对恢复。
         </p>
       </section>
       {backup && onRestored && <DataBackup backup={backup} settingsDirty={profileDirty || targetDirty} onRestored={async domain => {

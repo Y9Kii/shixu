@@ -62,7 +62,7 @@ export function FitnessApp({
   coreDesign?: "legacy" | "editorial";
 }) {
   const homePresentation = renderDietHome ?? (homeDesign === "converged" ? (props: DietHomePresentationProps) => <DietHome {...props} /> : undefined);
-  const [defaultPersonalRepository] = useState(() => createLocalPersonalFoodRepository({
+  const [defaultPersonalRepository] = useState(() => personalRepository ?? createLocalPersonalFoodRepository({
     getItem: key => window.localStorage.getItem(key),
     setItem: (key, value) => window.localStorage.setItem(key, value),
   }));

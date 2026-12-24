@@ -13,7 +13,7 @@ interface Snapshot {
   appliedRequests: Record<string, { id: string; signature: string }>;
 }
 const key = "shixu.development.v1";
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
   if (isObject(value))
     return (
@@ -26,6 +26,67 @@ function canonical(value: unknown): string {
     );
   return JSON.stringify(value);
 }
+export function decodeMeals(raw: string | null): Snapshot {
+  if (raw === null)
+    return {
+      version: 1,
+      records: [],
+      settings: { dailyEnergyTarget: null },
+      appliedRequests: {},
+    };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !isObject(parsed) ||
+      parsed.version !== 1 ||
+      !Array.isArray(parsed.records) ||
+      !isObject(parsed.settings) ||
+      !isObject(parsed.appliedRequests)
+    )
+      throw new Error();
+    validateTarget(parsed.settings.dailyEnergyTarget);
+    if (parsed.settings.personal !== undefined)
+      validatePersonal(
+        parsed.settings
+          .personal as import("../domain/recommendations").PersonalSettings,
+      );
+    const ids = new Set<string>();
+    for (const record of parsed.records) {
+      if (
+        !isObject(record) ||
+        typeof record.id !== "string" ||
+        !record.id ||
+        ids.has(record.id) ||
+        !Number.isInteger(record.revision) ||
+        Number(record.revision) < 1 ||
+        typeof record.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(record.createdAt)) ||
+        typeof record.updatedAt !== "string" ||
+        !Number.isFinite(Date.parse(record.updatedAt))
+      )
+        throw new Error();
+      validateMeal(record.input);
+      if (
+        canonical(record.consumed) !==
+        canonical(normalizeIntake(record.input))
+      )
+        throw new Error();
+      ids.add(record.id);
+    }
+    for (const request of Object.values(parsed.appliedRequests))
+      if (
+        !isObject(request) ||
+        typeof request.id !== "string" ||
+        typeof request.signature !== "string"
+      )
+        throw new Error();
+    return parsed as unknown as Snapshot;
+  } catch {
+    throw new Error(
+      "已有记录无法读取，原数据已保留。请勿清空浏览器数据；可先联系开发者检查。",
+    );
+  }
+}
 export function createLocalRepository(
   storage: KeyValueStorage,
   now: () => Date = () => new Date(),
@@ -37,65 +98,7 @@ export function createLocalRepository(
     } catch {
       throw new Error("无法读取浏览器记录，请检查浏览器存储权限。");
     }
-    if (raw === null)
-      return {
-        version: 1,
-        records: [],
-        settings: { dailyEnergyTarget: null },
-        appliedRequests: {},
-      };
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (
-        !isObject(parsed) ||
-        parsed.version !== 1 ||
-        !Array.isArray(parsed.records) ||
-        !isObject(parsed.settings) ||
-        !isObject(parsed.appliedRequests)
-      )
-        throw new Error();
-      validateTarget(parsed.settings.dailyEnergyTarget);
-      if (parsed.settings.personal !== undefined)
-        validatePersonal(
-          parsed.settings
-            .personal as import("../domain/recommendations").PersonalSettings,
-        );
-      const ids = new Set<string>();
-      for (const record of parsed.records) {
-        if (
-          !isObject(record) ||
-          typeof record.id !== "string" ||
-          !record.id ||
-          ids.has(record.id) ||
-          !Number.isInteger(record.revision) ||
-          Number(record.revision) < 1 ||
-          typeof record.createdAt !== "string" ||
-          !Number.isFinite(Date.parse(record.createdAt)) ||
-          typeof record.updatedAt !== "string" ||
-          !Number.isFinite(Date.parse(record.updatedAt))
-        )
-          throw new Error();
-        validateMeal(record.input);
-        if (
-          canonical(record.consumed) !==
-          canonical(normalizeIntake(record.input))
-        )
-          throw new Error();
-        ids.add(record.id);
-      }
-      for (const request of Object.values(parsed.appliedRequests))
-        if (
-          !isObject(request) ||
-          typeof request.id !== "string" ||
-          typeof request.signature !== "string"
-        )
-          throw new Error();
-      return parsed as unknown as Snapshot;
-    } catch {
-      throw new Error(
-        "已有记录无法读取，原数据已保留。请勿清空浏览器数据；可先联系开发者检查。",
-      );
-    }
+    return decodeMeals(raw);
   }
   function write(snapshot: Snapshot) {
     try {
