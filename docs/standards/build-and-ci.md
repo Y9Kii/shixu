@@ -1,5 +1,19 @@
 # 正式构建与自动检查
 
+## 包装食品本地识别
+
+在已具备冻结的 `.qa/web50/trial-P11/browser-ocr`、对应依赖和原回归环境锁的工作树根目录运行。模型与锁不提交到 Git。
+
+```powershell
+$env:SHIXU_OCR_LOCK = '<本机 P11 回归目录>\environment.json'
+npm run build:local-ocr
+npm run serve:local-ocr -- <本机局域网IPv4>
+```
+
+将占位符替换为实际路径与地址。构建先执行默认产品检查，再核对冻结文件、Worker 指纹，组合成独立产物 `.qa/package-app/dist`。启动时只向同网段提供这个静态目录的应用与资源。重建后需重新启动。仅在可信局域网使用，电脑与手机均打开终端打印的同一地址，默认端口 5173。此服务没有后端代理。识别在客户端执行，照片不写入记餐库。HTTP 下使用单线程 WASM，OpenCV 绑定需要允许动态函数构造。
+
+默认 `npm run build` 生成的 `dist` 和常规开发服务均不带本地模型，未启用识别入口。CI 可用合成输入验证 `src/features/nutrition/packageOcrFlow.test.tsx`，真实设备和模型成绩另计。
+
 状态：本地实现；公网部署搁置，产品版本仍为1.0.0。远端运行结果以GitHub实际检查为准，增加工作流文件不等于CI已通过。
 
 ## 入口与输出

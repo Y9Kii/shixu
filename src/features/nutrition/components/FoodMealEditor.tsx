@@ -51,6 +51,7 @@ import { DishSuggestion, dishSuggestionPatch, manualDishEntryPatch } from './Dis
 import { DishCompose, dishReviewState } from './DishCookbook';
 import { copyMealForDate } from "../domain/mealReuse";
 import { hasPackageInput, PackageFoodEditor } from './PackageFoodEditor';
+import { packageFieldsVisible, readerAvailable, scanIssue, type PackageRow } from './packageScanDraft';
 import { newPackageDraft, beginPackageDraft } from './packageFoodDraft';
 import { NutritionAmounts, previewDraftItem } from './NutritionAmounts';
 import { catalogEntryById } from "../domain/foodCatalog";
@@ -74,7 +75,7 @@ const recordingTitles: Record<RecordingMode, string> = {
   legacy: "餐食记录",
 };
 
-type MealRow = ItemDraft & { preserveOriginal?: boolean; untouchedPackage?: boolean };
+type MealRow = PackageRow & { preserveOriginal?: boolean; untouchedPackage?: boolean };
 
 function hasSingleOrdinaryFood(items: FoodItem[] | undefined) {
   return items?.length === 1 && items[0].kind === "food" && !items[0].recipe && items[0].label?.entryMode !== "package";
@@ -239,7 +240,11 @@ export function FoodMealEditor({
     if (next === mode || busy) return;
     const filledRows = rows.filter(row => !row.untouchedPackage);
     try {
-      filledRows.forEach(buildRow);
+      // Rejected or unselected scans have no editable name yet. They still
+      // count as drafts for the replacement dialog and cannot be saved.
+      filledRows.forEach((row, i) => {
+        if (packageFieldsVisible(row)) buildRow(row, i);
+      });
     } catch (error) {
       setRecordingStep("edit");
       if (mode === "dish") setAwaitingDishPath(false);
@@ -315,9 +320,11 @@ export function FoodMealEditor({
       setPendingTemplate(template);
     else adoptTemplate(template);
   }
-  function changeRow(index: number, patch: Partial<ItemDraft>) {
+  function changeRow(index: number, patch: Partial<PackageRow>) {
+    // Recognition may finish after a sibling was edited, moved or removed.
+    const id=rows[index].item.id;
     setRows(
-      rows.map((row, i) => i === index
+      current => current.map(row => row.item.id === id
         ? {
             ...patchItemDraft(row, patch),
             preserveOriginal: row.preserveOriginal && !changesItemContent(row, patch),
@@ -387,6 +394,13 @@ export function FoodMealEditor({
       throw new FieldError("请填写有效的用餐日期。", "meal-date");
     if (name.trim().length > 120)
       throw new FieldError("餐名最多 120 个字。", "meal-name");
+    if (checkAttribution) rows.forEach((row,i)=>{
+      if (!row.scan) return;
+      const issue=scanIssue(row);
+      if(issue || !row.scan.confirmed) throw new FieldError(
+        `包装食品 ${i+1} · ${issue || '请核对基准、营养值和食用量。'}`,
+        row.item.id+(issue?'-scan':'-verified'));
+    });
     const items = rows.map(buildRow);
     if (checkAttribution) {
       const pending = items.findIndex((i) => i.attribution === "pending");
@@ -564,6 +578,7 @@ export function FoodMealEditor({
   const focusedRow = mode === "food" && foodStage === "result" ? singleRow : undefined;
   const foodStart = mode === "food" && foodStage === "input" && rows.length === 0;
   const showDraftReview = mode === "legacy" || rows.length > 0;
+  const enableScan = mode === "package" && !record && !seed && readerAvailable();
   const showIntakePreview = mode === "package"
     ? rows.some(hasPackageInput) || hasWholeMealFacts
     : !foodStart && (rows.length > 0 || whole);
@@ -705,7 +720,7 @@ export function FoodMealEditor({
             <button type="button" onClick={() => selectDishPath("estimate")}>按菜名估算</button>
             <button type="button" onClick={() => selectDishPath("ingredients")}>按食物详细计算</button>
           </div>}
-          {mode === "package" && <h2>手动填写包装信息</h2>}
+          {mode === "package" && <h2>{enableScan ? '拍照或手填包装信息' : '手动填写包装信息'}</h2>}
           {foodEntry && <div className="food-compose panel">
             <label className="field" htmlFor="food-text">
               <span>食物与数量</span>
@@ -763,6 +778,7 @@ export function FoodMealEditor({
             {rows.map((row, index) =>
               row.packageEditing ? (
                 <PackageFoodEditor key={row.item.id} row={row} index={index}
+                  enableScan={enableScan}
                   errorId={errorId} changeRow={changeRow}
                   onRemove={() => {
                     setRows(rows.filter((_, i) => i !== index));

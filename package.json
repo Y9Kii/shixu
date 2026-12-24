@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && npm run check:product-build",
+    "build:local-ocr": "npm run build && node experiments/browser-ocr/phone/build.mjs --product",
+    "serve:local-ocr": "node experiments/browser-ocr/phone/serve.mjs --product",
     "build:lab": "tsc -b && vite build --mode lab",
     "check:product-build": "node scripts/check-product-build.mjs",
     "test": "vitest run",
