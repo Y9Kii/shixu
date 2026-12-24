@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.requests import ClientDisconnect
+from starlette.exceptions import HTTPException
 
 
 class Problem(Exception):
@@ -31,13 +32,24 @@ def install_guards(app: FastAPI, allowed):
     async def handle(_, error):
         return response(error)
 
+    @app.exception_handler(HTTPException)
+    async def http_error(_, error):
+        if error.status_code == 405:
+            return response(Problem(405, "method_not_allowed", "请求方法不支持"))
+        return response(Problem(error.status_code, "not_found", "接口不存在"))
+
     @app.middleware("http")
     async def guard(request: Request, call_next):
         h = request.headers
         if (h.get("host") not in hosts or h.get("sec-fetch-site") == "cross-site"
                 or ("origin" in h and h["origin"] not in origins)):
             return response(Problem(403, "forbidden_origin", "仅允许已配置的本地应用访问"))
-        if request.method not in ("GET", "HEAD") and h.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        path = request.url.path
+        if path in {"/api/ai-status", "/api/dish-suggestions"}:
+            expected = "GET" if path == "/api/ai-status" else "POST"
+            if request.method != expected:
+                return response(Problem(405, "method_not_allowed", "请求方法不支持"))
+        if request.method == "POST" and h.get("content-type", "").split(";")[0].strip().lower() != "application/json":
             return response(Problem(415, "unsupported_media_type", "请使用JSON提交描述"))
         result = await call_next(request)
         result.headers["Cache-Control"] = "no-store"

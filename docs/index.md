@@ -13,6 +13,8 @@
 
 ## 当前权威文档
 
+- [FastAPI、SQLite 与 v1 停写回退](architecture/fastapi-sqlite.md)
+
 - [Docker 离线安装、局域网共享与镜像发布](standards/build-and-ci.md#docker-镜像)
 
 - [包装食品本地识别](standards/build-and-ci.md#包装食品本地识别) 提供新电脑首次启动、模型来源、离线准备和局域网使用说明。

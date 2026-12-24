@@ -57,6 +57,7 @@ def main():
 
         config = uvicorn.Config(app, access_log=False, proxy_headers=False, server_header=False,
                                 ssl_certfile=args.cert, ssl_keyfile=args.key, log_level="warning")
+        sock.listen(128)
         print(origin, flush=True)
         uvicorn.Server(config).run(sockets=[sock])
 

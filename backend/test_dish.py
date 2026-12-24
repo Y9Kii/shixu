@@ -54,6 +54,7 @@ class DishTest(unittest.IsolatedAsyncioTestCase):
 
         async with create("mock", mock) as client:
             url = "/api/dish-suggestions"
+            self.assertEqual((await client.get(url)).json()["error"]["code"], "method_not_allowed")
             self.assertEqual((await client.post(url, json={"text": "test", "history": []})).status_code, 400)
             self.assertEqual((await client.post(url, content=b"x")).status_code, 415)
             self.assertEqual((await client.post(url, json={"text": "x"*9000})).status_code, 413)

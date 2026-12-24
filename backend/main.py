@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from . import store
 from .api import Problem, body, install_guards
 from .dish import install_dish
-from .rules import rule
+from .rules import rule, source
 
 Domain = Literal["meals", "personalFoods"]
 
@@ -86,6 +86,7 @@ def execute(path, raw):
 
 
 def create_app(path, *, allowed=(), **dish):
+    source()  # Fail before touching storage if the deployment is incomplete.
     store.init(path)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_guards(app, allowed)

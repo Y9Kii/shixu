@@ -107,7 +107,7 @@ export function AppShell({
           </main>
           <footer className="workspace-footer">
             <span>食序 · 食物日志</span>
-            <span>仅保存在当前浏览器</span>
+            <span>记录由当前食序服务保存</span>
           </footer>
         </div>
       </div>

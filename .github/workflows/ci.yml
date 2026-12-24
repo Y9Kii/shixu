@@ -71,6 +71,7 @@ jobs:
           .venv/bin/python -m pip install --only-binary=:all: -r backend/requirements.txt
           npm run rules:build
           .venv/bin/python -m unittest discover -s backend -t .
+          node scripts/check-migration.mjs
       - run: npm run test:server
       - run: npm run test:scripts
       - name: Install locked OCR dependencies for Worker tests
