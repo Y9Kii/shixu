@@ -29,7 +29,7 @@ export function DailySummary({
 }) {
   const energy = summary.energy!,
     rawPercentage =
-      energy.knownTotal !== null && target !== null
+      energy.knownTotal !== null && !energy.missingMeals && target !== null
         ? Math.round((energy.knownTotal / target) * 100)
         : null,
     percentage =
@@ -54,13 +54,13 @@ export function DailySummary({
           >
             {energy.knownTotal === null
               ? count
-                ? "待补充"
-                : "待记录"
+                ? "—"
+                : "未记录"
               : numberText(energy.knownTotal)}
           </div>
           <span className="energy-unit">
             {energy.knownTotal === null ? "营养随记录更新" : "kcal"}
-            {energy.knownTotal !== null && target !== null && (
+            {energy.knownTotal !== null && !energy.missingMeals && target !== null && (
               <span>
                 {" "}
                 / 目标 <span className="numeric">{numberText(target)}</span>
@@ -95,7 +95,7 @@ export function DailySummary({
             {count === 0
               ? "还没有记录"
               : energy.missingMeals
-                ? `有 ${energy.missingMeals} 餐热量待补充`
+                ? `${energy.knownTotal === null ? "暂无热量数据" : "已知小计"} · ${energy.missingMeals} 餐数据不全${energy.hasEstimate ? " · 含估算" : ""}`
                 : energy.hasEstimate
                   ? "包含估算值，记录时可查看依据"
                   : `已记录 ${count} 餐`}
@@ -116,14 +116,14 @@ export function DailySummary({
           return (
             <div className="nutrient-stat" key={key}>
               <div>
-                <span>{item.label}</span>
+                <span>{item.label}</span>{item.hasEstimate && <small>含估算</small>}
                 {item.knownTotal !== null && item.missingMeals > 0 && (
-                  <small>已知部分 · {item.missingMeals} 餐待补</small>
+                  <small>已知小计 · {item.missingMeals} 餐数据不全{item.traces ? " · 另含微量" : ""}</small>
                 )}
               </div>
               <strong className="numeric" data-testid={`${key}-total`}>
                 {item.knownTotal === null ? (
-                  <span className="unknown-value">待补充</span>
+                  <span className="unknown-value">{item.traces ? "微量" : "—"}</span>
                 ) : (
                   <>
                     {numberText(item.knownTotal)}
@@ -148,7 +148,7 @@ export function DailySummary({
               <div key={key}>
                 <span>{key === "vitamin:c" ? "维生素 C" : "维生素 D"}</span>
                 <ReferenceDisplay reference={reference} />
-                {!summary[key as NutrientKey] && <small>摄入待补充</small>}
+                {!summary[key as NutrientKey] && <small>暂无摄入数据</small>}
               </div>
             ))}
           <p className="helper">
@@ -163,12 +163,12 @@ export function DailySummary({
                     <span>
                       {item.label}
                       {item.missingMeals > 0 && (
-                        <small> · {item.missingMeals} 餐待补</small>
+                        <small> · {item.missingMeals} 餐数据不全</small>
                       )}
                     </span>
                     <span className="numeric">
                       {item.knownTotal === null
-                        ? "待补充"
+                        ? "—"
                         : `${numberText(item.knownTotal)} ${displayUnit(item.unit)}`}
                     </span>
                   </div>

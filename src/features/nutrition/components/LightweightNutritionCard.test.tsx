@@ -51,7 +51,7 @@ it("keeps a known zero visible", () => {
 
   expect(screen.getByText("0 kcal")).toBeVisible();
   expect(screen.getAllByText("0 g")).toHaveLength(4);
-  expect(screen.queryByText("待补")).not.toBeInTheDocument();
+  expect(screen.queryByText("—")).not.toBeInTheDocument();
 });
 
 it("marks each partial interval as a known range", () => {
@@ -83,7 +83,7 @@ it.each([
 
   const card = within(screen.getByRole("region", { name: "本餐营养" }));
   expect(card.getByText(message)).toBeVisible();
-  expect(card.getAllByText("待补")).toHaveLength(4);
+  expect(card.getAllByText("—")).toHaveLength(4);
   expect(card.queryByText(/\d\s*(?:kcal|g)$/)).not.toBeInTheDocument();
 });
 

@@ -99,12 +99,14 @@ def check_dates(request, day, start, end):
         raise Problem(400, "invalid_date", "请指定单日或完整起止日期，格式为 YYYY-MM-DD。") from None
 
 
-def create_app(path, *, allowed=(), nutrition=None, **dish):
+def create_app(path, *, allowed=(), nutrition=None, phone=False, **dish):
     source()  # Fail before touching storage if the deployment is incomplete.
     if nutrition is not None:
         from contextlib import closing
         try:
             nutrition = private_food.external(nutrition, path)
+            if phone:
+                nutrition = private_food.PhoneLibrary(nutrition)
             with closing(private_food.connect(nutrition)):
                 pass
         except (ValueError, sqlite3.Error, OSError, TypeError):

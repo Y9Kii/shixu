@@ -20,11 +20,19 @@ npm run dev
 - 本机默认库为 .shixu/data.sqlite，可在服务环境配置 SHIXU_DB 绝对路径。不要放在网页目录、共享网络盘、公共仓库或同步文件夹。程序不读取任何旧浏览器记录。服务停止时保留编辑输入，恢复连接后先核对保存状态，勿刷新未提交草稿。
 - Docker 源码一键启动用 docker compose up -d --build --wait。容器内非 root Nginx 只将已声明的 API 路径转发到回环 FastAPI。SQLite 在 records 卷 /data/shixu.sqlite。重建时保持项目名和卷不变，停止用 docker compose down，不加 -v。单容器使用 docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -e AI_ALLOWED_ORIGINS=http://127.0.0.1:5173 -v shixu-records:/data shixu:local 。注意单容器与 Compose 的默认卷名不同，切换方式前先核对卷。
 - npm、Docker 和单独指定路径的进程可能使用不同的库。不要把一个空库误认为原库丢失。服务从本机环境读取可选 BIGMODEL_API_KEY，Compose 默认不传入。没有密钥也能记餐。禁止将密钥写入镜像、前端、日志和备份。
-- 手机试用仅限可信内网，使用独立测试库和合成记录。先设 SHIXU_PASSWORD 为独立随机口令（至少 16 位），提供设备信任且匹配本机地址的证书和私钥，再运行 npm run serve:local-ocr -- <内网IPv4> 5173 --cert <证书> --key <私钥> 。用户名 shixu。两端经同一 HTTPS 地址访问，刷新读取同一个库。不要直接对外绑定 Vite、转发裸 HTTP 或开放公网。没有账号隔离，任何获准访问者均可读写全库。停止试用后关闭服务。
+- 手机试用仅限可信内网，优先使用独立测试库和合成记录。个人营养查询还须满足[本人手机核对](../../data/nutrition/大陆食材来源与隔离验证.md#本人手机核对)的来源条件和专用开关。先设 SHIXU_PASSWORD 为独立随机口令（至少 16 位），提供设备信任且匹配本机地址的证书和私钥，再运行 npm run serve:local-ocr -- <内网IPv4> 5173 --cert <证书> --key <私钥> 。用户名 shixu。两端经同一 HTTPS 地址访问，刷新读取同一个库。不要直接对外绑定 Vite、转发裸 HTTP 或开放公网。没有账号隔离，任何获准访问者均可读写全库。停止试用后关闭服务。
 
 ## 写入与验证
 
-开发分支新增[食材索引、称重与历史查询](食材称重与历史查询.md)，沿用个人库 schema 1 和同源接口。
+[食材索引、称重与历史查询](食材称重与历史查询.md)沿用记录库 schema 1 和同源接口。v1.4.0 不要求重写旧餐。
+
+| 数据位置 | 访问方式 | 保存内容 |
+| --- | --- | --- |
+| SHIXU_DB | 服务端事务读写 | state 保存设置与版本，meals 保存日期、修订与快照，personalFoods 保存个人模板，requests 和 template_requests 区分两类防重请求 |
+| SHIXU_NUTRITION_DB | 单独导入，运行时只读 | metadata 记录用途和有效期，foods 组织食材与父类，lookup 建立检索关联，food_nutrition 保存来源、样品及可选商品信息 |
+| 随包目录与索引 | 构建时生成 | 空结构和名称规则，不附带真实参考 |
+
+POST /api/nutrition 按名称查询，指定样品与份量后按本次条件预览。商品选择带版本摘要。保存时对变化的选择重新查验，旧快照和重复请求不依赖当前样品。外部库整批替换先在临时文件中完成校验，已有编号缺失或归属冲突时拒绝切换。关闭外部库后仍能回读旧餐。
 
 FastAPI 统一处理 AI、读取、写入和备份。GET /api/meals 可加 day=YYYY-MM-DD，GET /api/personal-foods 读取模板，GET /api/backup 获取当前 v1 及两域版本。POST /api/write 接收限定的创建、修改、删除、设置与分域恢复命令。Python 负责请求边界、SQLite 事务、防重、并发修订、备份停写、模型调用和取消。Pydantic 约束命令。构建阶段用 Vite 打包既有 TypeScript 营养算法、v1 校验与拆菜纯函数。Python 通过 quickjs-ng 在无文件和网络接口的上下文中执行这些规则，输入只作为 JSON 参数传递。运行镜像不带 Node、评估入口或测试数据。
 

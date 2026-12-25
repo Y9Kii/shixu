@@ -6,17 +6,26 @@ import {coreKeys} from "./nutrientSpecs";
 
 type State="raw"|"cooked";
 type Attributes={state:State;skin:string;method:string};
-type Ref=Attributes & {id:string;sample:Sample;notices:Pick<Notice,"category"|"status"|"source">[]};
+type Product={brand:string;title:string;pack:string;formula:string};
+type Ref=Attributes & {id:string;sample:Sample;product?:Product;notices:Pick<Notice,"category"|"status"|"source">[]};
+export type Option=Attributes & {
+  ref:string;revision:string;unit:Sample["basis"];product?:Product;version?:string;count?:number;
+};
+type Ranges=Record<keyof Sample["values"],{count:number;min?:number;max?:number}>;
 export type Selection=Attributes & {
+  revision?:string;
   ref:string;quantity:{unit:"g"|"ml"|"serving";amount:number};basis?:"gross"|"edible";
   edibleGrams?:number;leftovers?:{state:State;bone:number;other:number};
   batch?:{rawNet:number;cookedNet:number;source:string;version:string;waterOnly:boolean};
 };
 export type Candidate=Partial<Attributes>&{
+  options?:Option[];
   food:string;name:string;basis:string;parent:string|null;ref?:string;conditions?:string;unit?:string;
 };
 type Request={term:string;selection:Selection};
 export type Snapshot={
+  hasProducts?:boolean;
+  productChoice?:{used:string;product:Product} & ({kind:"estimate";ranges:Ranges}|{kind:"confirmed"});
   request:Request;mode:"CN-mainland"|"synthetic";food:string;name:string;credit:string;
   referenceQuantity:FoodQuantity;source:string;version:string;code:string;conditions:string;
   values:Sample["values"];notices:Notice[];
@@ -38,6 +47,22 @@ export function validPersonalPortion(item:FoodItem){
       !Number.isFinite(p.referenceQuantity.amount) || !(p.referenceQuantity.amount!>0) ||
       !["g","ml","serving"].includes(p.referenceQuantity.unit))return false;
   const fields=[...coreKeys,"sodium"] as const;
+  const choice=p.productChoice;
+  if(choice){
+    if(!s.revision || !choice.used || !choice.product?.title || !choice.product.brand ||
+        !choice.product.formula || !choice.product.pack)return false;
+    if(choice.kind==="estimate"){
+      const count=choice.ranges?.energy?.count;
+      if(!s.ref.startsWith("cn:range-") || p.notices.length || !(count>=2) ||
+        !fields.every(k=>{
+          const r=choice.ranges[k], value=p.values[k];
+          if(!r || !Number.isInteger(r.count) || r.count<0 || r.count>count)return false;
+          if(r.count<2)return r.min===undefined && r.max===undefined && (r.count>0 || typeof value!=="number");
+          return Number.isFinite(r.min)&&Number.isFinite(r.max)&&r.min!>=0&&r.min!<=r.max!&&
+            (typeof value!=="number" || (value>=r.min!&&value<=r.max!));
+        }) || p.values.energy!==choice.ranges.energy.max)return false;
+    }else if(choice.kind!=="confirmed" || s.ref!==choice.used)return false;
+  }else if(s.revision)return false;
   if(!fields.every(k=>{
     const v=p.values[k];
     if(v!==null && v!=="trace" && !(typeof v==="number"&&Number.isFinite(v)&&v>=0))return false;
@@ -61,13 +86,33 @@ export function checkSample(ref:Ref){
 }
 
 // The public bundle has the rules only. Receipts capture the confirmed portion, never the source table.
-export function privatePreview({mode,credit,info,ref,request}:{
-  mode:Snapshot["mode"];credit:string;info:Candidate;ref:Ref;request:Request;
+export function privatePreview({mode,credit,info,ref,request,samples}:{
+  mode:Snapshot["mode"];credit:string;info:Candidate;ref:Ref;request:Request;samples?:Ref[];
 }):Preview{
   const s=request.selection;
   const pending={status:"pending"} as const;
   const {amount,unit}=s.quantity;
-  if(s.skin!==ref.skin || ref.id!==s.ref || (ref.state===s.state && ref.method!==s.method))return pending;
+  let productChoice:Snapshot["productChoice"];
+  if(samples || ref.product){
+    if(!s.revision || s.batch || s.leftovers || s.edibleGrams!==undefined || s.basis==="gross")return pending;
+    if(samples){
+      if(samples.length<2 || !s.ref.startsWith("cn:range-"))return pending;
+      const portions=samples.map(r=>({r,values:previewSample(r.sample,s.quantity)?.values}));
+      if(portions.some(({r,values})=>!r.product || typeof values?.energy!=="number" ||
+          r.state!==s.state || r.method!==s.method || r.skin!==s.skin))return pending;
+      // The server provides unique formulas sorted by stable id. Never mix columns.
+      ref=portions.reduce((a,b)=>Number(b.values!.energy)>Number(a.values!.energy)?b:a).r;
+      const ranges={} as Ranges;
+      for(const k of [...coreKeys,"sodium"] as const){
+        const values=portions.map(x=>x.values![k]).filter((v):v is number=>typeof v==="number");
+        ranges[k]=values.length<2?{count:values.length}:
+          {count:values.length,min:Math.min(...values),max:Math.max(...values)};
+      }
+      productChoice={kind:"estimate",used:ref.id,product:ref.product!,ranges};
+    }else productChoice={kind:"confirmed",used:ref.id,product:ref.product!};
+    if(s.state!==ref.state)return pending;
+  }
+  if(s.skin!==ref.skin || (!samples && ref.id!==s.ref) || (ref.state===s.state && ref.method!==s.method))return pending;
   if(unit!=="g" && (s.edibleGrams!==undefined||s.leftovers||s.batch||s.basis==="gross"))return pending;
   let net=amount;
   if(unit==="g"){
@@ -94,12 +139,14 @@ export function privatePreview({mode,credit,info,ref,request}:{
   if(!portion)return pending;
   const {source,version,code,conditions}=ref.sample;
   const personal:Snapshot={mode,credit,request,name:info.name,food:info.food,referenceQuantity,
-    source,version,code,conditions,values:portion.values,notices:evidence(ref)};
+    source,version,code,conditions,values:portion.values,notices:samples?[]:evidence(ref)};
+  if(productChoice)personal.productChoice=productChoice;
+  else if(info.options?.length)personal.hasProducts=true;
   const label:FoodLabel={basis:{kind:"consumed"},personal,nutrients:{}};
   for(const k of coreKeys){
     const value=portion.values[k];
-    if(typeof value==="number")label.nutrients[k]={...newFact(k),value,source:"estimate",
-      note:[mode==="synthetic"?"合成试验":"个人库",source,version,code,conditions].join(" · ")};
+    if(typeof value==="number")label.nutrients[k]={...newFact(k),value,source:productChoice?.kind==="confirmed"?"label":"estimate",
+      note:[mode==="synthetic"?"合成试验":samples?"同类商品估算":productChoice?"已确认商品":"个人库",source,version,code,conditions].join(" · ")};
   }
   return {status:"ready",name:info.name,quantity:s.quantity,label};
 }

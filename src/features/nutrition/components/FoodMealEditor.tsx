@@ -460,11 +460,13 @@ export function FoodMealEditor({
   let wholeMealEvidence: WholeMealEvidence = null;
   let preview: Nutrients | undefined,
     previewItems: FoodItem[] = [];
+  let previewOverrides: Partial<Nutrients> | undefined;
   let previewNeedsReview = false;
   try {
     const input = buildInput();
     preview = calculateFoodMeal(input.items!, input.nutrients, input.basis);
     previewItems = input.items!;
+    previewOverrides = input.nutrients;
     if (hasWholeMealFacts) {
       wholeMealEvidence = input.basis.kind !== "consumed" && input.basis.amount === null ? "pending" : "applied";
     }
@@ -475,6 +477,8 @@ export function FoodMealEditor({
       const nutrients = buildFacts(facts, '', '整餐 · ');
       const mealBasis: IntakeBasis = basis === 'consumed' ? { kind: basis } : { kind: basis, amount: numberValue(amount, 'whole-amount', '整餐实际食用量') };
       preview = calculateFoodMeal(items, nutrients, mealBasis);
+      previewItems = items;
+      previewOverrides = nutrients;
     } catch { /* Keep all invalid input available for correction. */ }
   }
   const singleRow = rows.length === 1 ? rows[0] : undefined;
@@ -503,8 +507,7 @@ export function FoodMealEditor({
     if (!firstIssue) return;
     const row = document.getElementById(`dish-review-${firstIssue.id}`);
     const control = row?.querySelector<HTMLElement>(
-      firstIssue.action === "amount" ? '[data-dish-amount]' :
-      firstIssue.action === "basis" ? '.ingredient-details-toggle' : 'button[data-dish-nutrition], [data-dish-nutrition] button',
+      firstIssue.action === "amount" ? '[data-dish-amount]' : '.ingredient-details-toggle',
     );
     row?.scrollIntoView?.({ block: "nearest" });
     control?.focus({ preventScroll: true });
@@ -971,15 +974,15 @@ export function FoodMealEditor({
             </div>
           )}
           </MealOptions>}
-          {showIntakePreview && !showLightweightNutrition && (!review || hasWholeMealFacts) && <NutritionAmounts title="本次摄入预览" nutrients={preview} needsReview={previewNeedsReview} energyTestId={review ? undefined : "meal-preview"} />}
+          {showIntakePreview && !showLightweightNutrition && (!review || hasWholeMealFacts) && <NutritionAmounts title="本次摄入预览" portions={{items:previewItems, nutrients:previewOverrides}} nutrients={preview} needsReview={previewNeedsReview} energyTestId={review ? undefined : "meal-preview"} />}
           {showIntakePreview && breakdown && (
             <details className="energy-breakdown">
               <summary>
-                查看供能明细{!breakdown.complete ? " · 待补充" : ""}
+                查看供能明细{!breakdown.complete ? " · 数据不全" : ""}
               </summary>
               {!breakdown.complete ? (
                 <p className="helper">
-                  供能明细不完整，部分营养或能量依据待补，暂不显示完整构成比例。
+                  部分营养资料缺失，暂不显示完整供能比例。
                 </p>
               ) : (
                 <div className="breakdown-list">
@@ -989,7 +992,7 @@ export function FoodMealEditor({
                         {key === "other" ? "其他" : nutrientSpecs[key].label}
                         <span>
                           {breakdown[key] === null
-                            ? "待补"
+                            ? "—"
                             : `${numberText(breakdown[key]!)}%`}
                         </span>
                       </p>
@@ -1011,7 +1014,7 @@ export function FoodMealEditor({
             {error}
           </div>
         )}
-        {editorial && mode === "food" && foodStage === "input" && !rows.length && !whole && <p className="helper">先整理食物，再核对并保存；营养不清楚也可以先存为待补记录。</p>}
+        {editorial && mode === "food" && foodStage === "input" && !rows.length && !whole && <p className="helper">先整理食物，再核对并保存；缺少营养资料也可以直接保存。</p>}
         {!cookbookComposer && !review && <div className={reviewingDish ? "form-actions dish-review-actions" : "form-actions"}>
           <button
             type="button"

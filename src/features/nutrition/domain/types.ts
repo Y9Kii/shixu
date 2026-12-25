@@ -43,6 +43,7 @@ export interface NutrientTotal {
   unit: Unit;
   knownTotal: number | null;
   knownMeals: number;
+  traces?: number;
   missingMeals: number;
   hasEstimate: boolean;
 }

@@ -128,8 +128,9 @@ export function reviseFoodItem(
   if (next.reference?.weight && (next.name !== next.reference.weight.name || next.quantity.unit !== "g" ||
       next.reference.weight.referenceGrams !== next.quantity.amount))
     next.reference = null;
-  if(next.label?.personal && (next.name!==item.name || next.quantity.unit!==item.quantity.unit ||
-      next.quantity.amount!==item.quantity.amount)) next.label=null;
+  const selected=next.label?.personal;
+  if(selected && (next.name!==selected.name || next.quantity.unit!==selected.request.selection.quantity.unit ||
+      next.quantity.amount!==selected.request.selection.quantity.amount)) next.label=null;
   validateFoodItem(next);
   return next;
 }

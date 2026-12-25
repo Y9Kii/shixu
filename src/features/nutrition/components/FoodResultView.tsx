@@ -63,15 +63,15 @@ export function FoodResultView({
       <button type="button" className="text-button" ref={editButtonRef} onClick={onEditFood}>修改</button>
     </div>
     {presentation ? <LightweightNutritionCard ref={nutritionResultRef} presentation={presentation} />
-      : <NutritionAmounts title="本次摄入预览" nutrients={preview} energyTestId="meal-preview" />}
+      : <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={item && !wholeMealEvidence ? {items:[item]} : undefined} energyTestId="meal-preview" />}
     {presentation?.clarification && <FoodClarificationTrigger onClick={onRequestClarification} />}
     <details className="lightweight-reference"><summary>供能构成</summary>
       {breakdown?.complete ? <dl className="lightweight-nutrients">
         {(["protein", "fat", "carbs", "other"] as const).map(key => <div key={key}>
           <dt>{key === "other" ? "其他" : nutrientSpecs[key].label}供能</dt>
-          <dd>{breakdown[key] == null ? "待补" : numberText(breakdown[key]) + "%"}</dd>
+          <dd>{breakdown[key] == null ? "—" : numberText(breakdown[key]) + "%"}</dd>
         </div>)}
-      </dl> : <p className="helper">营养或能量依据待补，暂时无法计算完整比例。</p>}
+      </dl> : <p className="helper">部分营养资料缺失，暂时无法计算完整比例。</p>}
       {breakdown?.warnings.map(warning => <p className="helper" key={warning}>{warning}</p>)}
     </details>
     <details className="lightweight-reference"><summary>食物依据</summary>

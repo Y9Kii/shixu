@@ -155,6 +155,13 @@ export function patchItemDraft(
   if ((patch.amount !== undefined && patch.amount !== row.amount || unitChanged) && next.item.preparation?.note.includes('AI候选') && !next.item.preparation.note.startsWith('当前份量已手动修改')) {
     next.item = { ...next.item, preparation: { ...next.item.preparation, note: `当前份量已手动修改；${next.item.preparation.note}` } };
   }
+  if (row.item.label?.personal && !patch.item?.label?.personal &&
+      (renamed || unitChanged || (patch.amount !== undefined && patch.amount !== row.amount))) {
+    // Measured portions cannot be scaled or reassigned after a weight or identity edit.
+    next.item={...next.item,label:null};
+    next.facts=factsDraft({},"label");
+    next.basis="consumed";
+  }
   if (renamed || unitChanged) {
     next.localMatchAnswers = [];
     const { localFoodMatch: _discarded, ...itemWithoutStaleMatch } = next.item;

@@ -19,6 +19,8 @@ interface WindowTotal {
   missingMeals:number;
   incompleteDays:number;
   hasEstimate:boolean;
+  traces:number;
+  averageHasEstimate:boolean;
   completeDays:number;
   average:number|null;
 }
@@ -38,9 +40,11 @@ export function summarizeWindow(records:MealRecord[],settings:Settings,end:strin
   const recorded=daily.filter(day=>day.mealCount>0);
   const totals=Object.fromEntries(coreKeys.map(key=>{
     let knownTotal:number|null=null, missingMeals=0, completeDays=0, completeTotal=0, hasEstimate=false;
+    let traces=0, averageHasEstimate=false;
     for(const day of recorded) {
       const row=day.summary[key]!;
       missingMeals+=row.missingMeals;
+      traces+=row.traces??0;
       hasEstimate ||= row.hasEstimate;
       if(row.knownTotal===null) continue;
       knownTotal=(knownTotal??0)+row.knownTotal;
@@ -48,9 +52,10 @@ export function summarizeWindow(records:MealRecord[],settings:Settings,end:strin
       if(row.missingMeals===0) {
         completeTotal+=row.knownTotal;
         completeDays++;
+        averageHasEstimate ||= row.hasEstimate;
       }
     }
-    return [key,{knownTotal,missingMeals,hasEstimate,completeDays,incompleteDays:recorded.length-completeDays,
+    return [key,{traces,averageHasEstimate,knownTotal,missingMeals,hasEstimate,completeDays,incompleteDays:recorded.length-completeDays,
       average:completeDays ? completeTotal/completeDays : null}];
   })) as Record<CoreKey,WindowTotal>;
   return {start:dates[0],end,days,recordedDays:recorded.length,emptyDays:days-recorded.length,daily,totals};

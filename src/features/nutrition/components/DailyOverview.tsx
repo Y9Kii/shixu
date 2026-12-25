@@ -1,3 +1,4 @@
+import { dailyNote } from "../domain/nutrientCoverage";
 import type { JSX } from "react";
 import { DecorativeMotif } from "../../../shared/DecorativeMotif";
 import { displayUnit } from "../domain/nutrientSpecs";
@@ -29,7 +30,7 @@ export function DailyOverview({
   const hasKnownEnergy = energy.knownTotal !== null;
   const hasCompleteSetup = target !== null && nutrientKeys.every((key) => references[key] !== undefined);
   const percentage =
-    energy.knownTotal !== null && target !== null
+    energy.knownTotal !== null && !energy.missingMeals && target !== null
       ? Math.round((energy.knownTotal / target) * 100)
       : null;
 
@@ -44,12 +45,12 @@ export function DailyOverview({
             data-unknown={!hasKnownEnergy || undefined}
             data-testid="energy-total"
           >
-            {energy.knownTotal === null ? (count ? "待补充" : "待记录") : numberText(energy.knownTotal)}
+            {energy.knownTotal === null ? (count ? "—" : "未记录") : numberText(energy.knownTotal)}
           </strong>
           {hasKnownEnergy && <span className="daily-overview-label">{displayUnit(energy.unit)}</span>}
           {hasKnownEnergy && (energy.missingMeals > 0 || energy.hasEstimate) && (
             <small className="daily-overview-note">
-              {energy.missingMeals > 0 && `已知部分 · ${energy.missingMeals} 餐待补`}
+              {energy.missingMeals > 0 && `已知小计 · ${energy.missingMeals} 餐数据不全`}
               {energy.missingMeals > 0 && energy.hasEstimate && " · "}
               {energy.hasEstimate && "含估算值"}
             </small>
@@ -67,16 +68,15 @@ export function DailyOverview({
       <dl className="daily-overview-nutrients">
         {nutrientKeys.map((key) => {
           const item = summary[key]!;
+          const note = dailyNote(item);
           return (
             <div key={key}>
               <dt>{item.label}</dt>
               <dd>
                 <strong className="numeric" data-testid={`${key}-total`}>
-                  {item.knownTotal === null ? "待补" : numberText(item.knownTotal) + displayUnit(item.unit)}
+                  {item.knownTotal === null ? item.traces ? "微量" : "—" : numberText(item.knownTotal) + displayUnit(item.unit)}
                 </strong>
-                {item.knownTotal !== null && item.missingMeals > 0 && (
-                  <small className="daily-overview-note">已知部分 · {item.missingMeals} 餐待补</small>
-                )}
+                {note && <small className="daily-overview-note">{note}</small>}
               </dd>
             </div>
           );

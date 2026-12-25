@@ -149,7 +149,7 @@ export function RecipeEditor({
         {row.amount.trim() && <p>本次食用 {row.amount} {row.unit === "g" ? "克" : unitNames[row.unit]}</p>}
       </header> : <>
         {nameInput}
-        <NutritionAmounts title="本菜营养 · 本人份额" nutrients={nutrients} needsReview={nutritionPreview.needsReview} missingEnergyItems={missingEnergyItems} summaryRef={summaryRef} />
+        <NutritionAmounts title="本菜营养 · 本人份额" portions={{items:[nutritionPreview.item]}} nutrients={nutrients} needsReview={nutritionPreview.needsReview} missingEnergyItems={missingEnergyItems} summaryRef={summaryRef} />
       </>}
       {review && <div className="cookbook-list-intro">
         <div className="cookbook-ingredients-heading"><h3>{preset === "whole" ? "我这份的原料" : "整锅的原料"}</h3>

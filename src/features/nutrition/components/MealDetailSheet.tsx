@@ -1,3 +1,4 @@
+import { coverageDetails, factNote } from "../domain/nutrientCoverage";
 import { flushSync } from "react-dom";
 import { BottomSheet } from "../../../shared/BottomSheet";
 import type { MealRecord } from "../domain/types";
@@ -22,9 +23,19 @@ export function MealDetailSheet({ record, onClose, onEdit, editorial = false }: 
       <ChineseNutritionPresentation value={editorial}>
       {editorial && <section className="meal-detail-result" aria-label="这餐营养结果">
         <p>{record.input.date} · {mealLabels[record.input.mealType]}</p>
-        <p className={record.consumed.energy.coverage === "partial" ? "detail-coverage" : undefined}>{record.consumed.energy.value === null ? "热量待补充" : record.consumed.energy.coverage === "partial" ? `已知热量 · 仍有食物待补${record.consumed.energy.source === "estimate" ? " · 含估算" : ""}` : record.consumed.energy.source === "estimate" ? "这餐的估算热量" : "这餐的热量"}</p>
+        <p className={record.consumed.energy.coverage === "partial" ? "detail-coverage" : undefined}>{record.consumed.energy.value === null ? "热量 —" : record.consumed.energy.coverage === "partial" ? `热量 · 已知小计${record.consumed.energy.source === "estimate" ? " · 含估算" : ""}` : record.consumed.energy.source === "estimate" ? "这餐的估算热量" : "这餐的热量"}</p>
         {record.consumed.energy.value !== null && <><div className="meal-detail-energy" tabIndex={numberText(record.consumed.energy.value).length>8 ? 0 : undefined} aria-label={`${numberText(record.consumed.energy.value)} 千卡`}><strong>{numberText(record.consumed.energy.value)}</strong><span>千卡</span></div>{numberText(record.consumed.energy.value).length > 8 && <small>较长数字可左右滑动核对</small>}</>}
-        <dl>{(["protein","fat","carbs","fiber"] as const).map(key=><div key={key}><dt>{key==="protein"?"蛋白质":key==="fat"?"脂肪":key==="carbs"?"碳水":"膳食纤维"}</dt><dd>{record.consumed[key].value===null ? "待补" : <><strong>{numberText(record.consumed[key].value)}</strong> 克{record.consumed[key].coverage==="partial"&&<small>已知部分</small>}</>}</dd></div>)}</dl>
+        <dl>{(["protein","fat","carbs","fiber"] as const).map(key => {
+          const fact = record.consumed[key];
+          const { traces, missing } = coverageDetails(record.input, key);
+          const note = factNote(fact, traces);
+          return <div key={key}><dt>{fact.label}</dt>
+            <dd>{fact.value === null ? traces ? "微量" : "—" : <><strong>{numberText(fact.value)}</strong> 克</>}
+              {note && <small>{note}</small>}
+              {!!missing && (fact.value == null || fact.coverage === "partial") && <small>{missing} 项缺少{fact.label}数据</small>}
+            </dd>
+          </div>;
+        })}</dl>
       </section>}
       <MealRecordDetails record={record} />
       {record.input.rawText && (

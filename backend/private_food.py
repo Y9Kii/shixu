@@ -1,6 +1,8 @@
 """One external, operator-supplied nutrition file. Never scan for user data."""
 import argparse
+import hashlib
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import date
 import json
 import os
@@ -54,8 +56,17 @@ class WarningEvidence(Record):
     source: Text
 
 
+class Product(Record):
+    brand: Text
+    title: Text
+    pack: Text
+    formula: Id  # same across pack sizes, new id for a reformulation
+    archived: bool = False
+
+
 class Reference(Record):
     id: Id
+    product: Product | None = None
     state: State
     skin: Skin
     method: Text
@@ -76,6 +87,7 @@ class Dataset(Record):
     format: Literal["shixu-private-v1"]
     origin: Literal["CN-mainland", "synthetic"]
     permission: Text
+    phonePermission: Text | None = None
     attribution: Text
     expires: Text | None
     foods: list[Food] = Field(min_length=1)
@@ -102,15 +114,28 @@ def check_date(expires):
         require(date.fromisoformat(expires) >= date.today())
 
 
+@dataclass(frozen=True)
+class PhoneLibrary:
+    path: Path
+
+
 def connect(path, *, allow_expired=False):
+    phone = isinstance(path, PhoneLibrary)
+    if phone:
+        path = path.path
     db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
     try:
         db.execute("PRAGMA query_only=ON")
         db.execute("PRAGMA trusted_schema=OFF")
         require(db.execute("PRAGMA application_id").fetchone()[0] == APP_ID)
         require(db.execute("PRAGMA user_version").fetchone()[0] == 1)
-        if not allow_expired:
-            check_date(db.execute("SELECT expires FROM metadata").fetchone()[0])
+        if phone or not allow_expired:
+            (expires,), = db.execute("SELECT expires FROM metadata").fetchall()
+            check_date(expires)
+        if phone:
+            # Older libraries and computer-only grants cannot be promoted by a launch flag.
+            (permission,), = db.execute("SELECT phone_permission FROM metadata").fetchall()
+            require(isinstance(permission, str) and permission.strip())
         return db
     except Exception:
         db.close()
@@ -121,6 +146,10 @@ def unique_object(items):
     result = dict(items)
     require(len(result) == len(items))
     return result
+
+
+class IncompleteUpdate(ValueError):
+    """The proposed full database does not account for existing identities."""
 
 
 def import_file(file, target, meals, *, synthetic=False):
@@ -144,7 +173,7 @@ def import_file(file, target, meals, *, synthetic=False):
                 PRAGMA user_version=1;
                 PRAGMA foreign_keys=ON;
                 BEGIN;
-                CREATE TABLE metadata(origin TEXT,permission TEXT,attribution TEXT,expires TEXT) STRICT;
+                CREATE TABLE metadata(origin TEXT,permission TEXT,attribution TEXT,expires TEXT,phone_permission TEXT) STRICT;
                 CREATE TABLE foods(id TEXT PRIMARY KEY, name TEXT UNIQUE, basis TEXT,
                     parent TEXT REFERENCES foods(id) DEFERRABLE INITIALLY DEFERRED) STRICT;
                 CREATE TABLE lookup(term TEXT, food_id TEXT REFERENCES foods(id),PRIMARY KEY(term,food_id)) STRICT;
@@ -152,8 +181,8 @@ def import_file(file, target, meals, *, synthetic=False):
                     source TEXT,version TEXT,code TEXT,payload TEXT,UNIQUE(source,version,code)) STRICT;
                 CREATE INDEX by_food ON food_nutrition(food_id);
             """)
-            db.execute("INSERT INTO metadata VALUES(?,?,?,?)",
-                       (data.origin, data.permission, data.attribution, data.expires))
+            db.execute("INSERT INTO metadata VALUES(?,?,?,?,?)",
+                       (data.origin, data.permission, data.attribution, data.expires, data.phonePermission))
             for f in data.foods:
                 require(f.id.startswith("cn:test-") == synthetic)
                 require(f.references or f.id in parents)
@@ -168,6 +197,20 @@ def import_file(file, target, meals, *, synthetic=False):
                     require((f.name, f.basis, f.parent) == (standard["name"], standard["basis"], standard["parent"]))
                 db.execute("INSERT INTO foods VALUES(?,?,?,?)", (f.id, f.name, f.basis, f.parent))
                 names = [f.name, *f.terms, *(standard["terms"] if standard else [])]
+                formulas = {}
+                for ref in f.references:
+                    require(not ref.id.startswith("cn:range-"))
+                    p = ref.product
+                    if not p:
+                        continue
+                    require(f.basis == "edible" and ref.skin == "notApplicable")
+                    # A serving needs a documented conversion before import.
+                    require(ref.sample.basis in ("per100g", "per100ml"))
+                    if not p.archived:
+                        names.extend((p.brand, p.brand + f.name, p.title))
+                        signature = (p.brand, ref.state, ref.method, ref.sample.basis,
+                                     ref.sample.energyUnit, ref.sample.values, ref.notices)
+                        require(formulas.setdefault(p.formula, signature) == signature)
                 for term, ids in rule("nutritionTerms", names):
                     require(not ids or f.id in ids)
                     db.execute("INSERT OR IGNORE INTO lookup VALUES(?,?)", (term, f.id))
@@ -182,7 +225,8 @@ def import_file(file, target, meals, *, synthetic=False):
                             or sample.basis != "per100g")
                     rule("nutritionCheck", ref.model_dump())
                     db.execute("INSERT INTO food_nutrition VALUES(?,?,?,?,?,?)",
-                               (ref.id, f.id, sample.source, sample.version, sample.code, ref.model_dump_json()))
+                               (ref.id, f.id, sample.source, sample.version, sample.code,
+                                ref.model_dump_json(exclude={"product"} if not ref.product else set())))
             require(not db.execute("PRAGMA foreign_key_check").fetchall())
             require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)])
         with closing(connect(Path(temp))) as check:
@@ -191,6 +235,13 @@ def import_file(file, target, meals, *, synthetic=False):
             # Never replace an unrelated file. Preserve the previous version outside the repository.
             with closing(connect(dest, allow_expired=True)) as old:
                 require(old.execute("SELECT origin FROM metadata").fetchone()[0] == data.origin)
+                # A replacement is a complete snapshot, never a partial import.
+                old_foods = dict(old.execute("SELECT id,name FROM foods"))
+                old_refs = dict(old.execute("SELECT id,food_id FROM food_nutrition"))
+                new_refs = {r.id: f.id for f in data.foods for r in f.references}
+                if (any(k not in by_id or by_id[k].name != name for k, name in old_foods.items())
+                        or any(new_refs.get(k) != owner for k, owner in old_refs.items())):
+                    raise IncompleteUpdate("缺少旧条目或稳定编号冲突，请按编号合并完整输入后重试")
                 previous = dest.with_name(dest.stem + "-" + uuid4().hex + ".sqlite")
                 with previous.open("xb") as file_out:
                     os.chmod(previous, 0o600)
@@ -223,6 +274,7 @@ class Batch(Record):
 
 class Selection(Record):
     ref: Id
+    revision: Text | None = None
     quantity: Quantity
     state: State
     method: Text
@@ -238,6 +290,34 @@ class Query(Record):
     selection: Selection | None = None
 
 
+def product_choices(term, info, refs, generic):
+    """Keep package choices under their food. Only pool independent formulas."""
+    titles = [t for r in refs for t in (r["product"]["brand"],
+              r["product"]["brand"] + info["name"], r["product"]["title"])]
+    keys = [k for k, _ in rule("nutritionTerms", titles)]
+    specific = term in keys
+    choices, groups = [], {}
+    for i, r in enumerate(refs):
+        if specific and term not in keys[3*i:3*i+3]:
+            continue
+        p, unit = r["product"], r["sample"]["basis"]
+        common = dict(unit=unit, state=r["state"], skin=r["skin"], method=r["method"])
+        revision = hashlib.sha256(json.dumps(r, sort_keys=True).encode()).hexdigest()
+        choices.append(dict(**common, ref=r["id"], revision=revision, product=p, version=r["sample"]["version"]))
+        group = (r["state"], r["method"], r["skin"], unit)
+        groups.setdefault(group, {}).setdefault(p["formula"], r)
+    if not specific:
+        for key, formulas in groups.items():
+            state, method, skin, unit = key
+            if len(formulas) < 2 or any((g["state"], g["method"], g["skin"], g["unit"]) == key for g in generic):
+                continue
+            samples = list(formulas.values())
+            revision = hashlib.sha256(json.dumps(samples, sort_keys=True).encode()).hexdigest()
+            choices.append(dict(ref="cn:range-"+revision[:32], revision=revision, state=state,
+                                method=method, skin=skin, unit=unit, count=len(samples), samples=samples))
+    return choices, specific
+
+
 def query(path, data):
     if path is None:
         return {"mode": "builtin", "candidates": []}
@@ -251,22 +331,44 @@ def query(path, data):
         require(len(rows) < 65)
         candidates = []
         chosen = None
+        products = {}
         for food_id, name, basis, parent, payload in rows:
             ref = json.loads(payload) if payload else None
             info = dict(food=food_id, name=name, basis=basis, parent=parent)
+            if ref and ref.get("product"):
+                if not ref["product"]["archived"]:
+                    products.setdefault(food_id, (info, []))[1].append(ref)
+                continue
             if ref:
                 info.update(ref=ref["id"], state=ref["state"], skin=ref["skin"], method=ref["method"],
                             conditions=ref["sample"]["conditions"], unit=ref["sample"]["basis"])
-                if q.selection and ref["id"] == q.selection.ref:
-                    chosen = (info, ref)
+                if q.selection and ref["id"] == q.selection.ref and q.selection.revision is None:
+                    chosen = (info, ref, None)
             candidates.append(info)
-        response = dict(mode=mode, candidates=candidates, ambiguous=len(rows)>1 or len(owners)>1)
+        for food_id, (info, refs) in products.items():
+            generic = [c for c in candidates if c["food"] == food_id]
+            options, specific = product_choices(term, info, refs, generic)
+            if specific:
+                candidates = [c for c in candidates if c["food"] != food_id]
+                if chosen and chosen[0]["food"] == food_id:
+                    chosen = None
+            if specific or not generic:
+                candidates.append(info)
+            for option in options:
+                samples = option.pop("samples", None)
+                if q.selection and q.selection.ref == option["ref"] and q.selection.revision == option["revision"]:
+                    ref = samples[0] if samples else next(r for r in refs if r["id"] == option["ref"])
+                    chosen = (info, ref, samples)
+            for c in candidates:
+                if c["food"] == food_id:
+                    c["options"] = options
+        response = dict(mode=mode, candidates=candidates, ambiguous=len(candidates)>1 or len(owners)>1)
         if q.selection:
             if chosen is None:
                 raise Problem(409, "selection", "当前个人库没有对应样品，请重新核对。")
-            info, ref = chosen
+            info, ref, samples = chosen
             response["preview"] = rule("nutritionPreview", dict(
-                mode=mode, credit=credit, info=info, ref=ref, request=q.model_dump(exclude_none=True)))
+                mode=mode, credit=credit, info=info, ref=ref, samples=samples, request=q.model_dump(exclude_none=True)))
         return response
 
 
@@ -309,6 +411,8 @@ def main():
         load_dotenv(".env")
         previous = import_file(args.file, os.environ["SHIXU_NUTRITION_DB"],
                                os.environ.get("SHIXU_DB", ".shixu/data.sqlite"), synthetic=args.synthetic)
+    except IncompleteUpdate:
+        parser.exit(1, "导入冲突，旧条目缺失或编号归属改变。请核对完整输入，原库未切换。\n")
     except (ValueError, KeyError, OSError, sqlite3.Error, RecursionError, RuntimeError, TypeError):
         parser.exit(1, "导入失败，未切换。请核对路径、许可、版本、关联和单位。\n")
     print("校验通过，已保留旧版，请重启服务。" if previous else "校验通过，请重启服务。")

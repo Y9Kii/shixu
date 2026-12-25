@@ -248,7 +248,7 @@ test("manual create, edit and confirmed delete update the same daily total", asy
   await user.click(actions);
   await user.click(screen.getByRole("button", { name: "删除记录" }));
   await user.click(screen.getByRole("button", { name: "删除这条记录" }));
-  expect(await screen.findByTestId("energy-total")).toHaveTextContent("待记录");
+  expect(await screen.findByTestId("energy-total")).toHaveTextContent("未记录");
   expect((await repository.load()).records).toHaveLength(0);
 });
 test("failed save retains editable inputs and never changes stored totals", async () => {
@@ -288,7 +288,7 @@ test("unknown grams stay unknown while explicit zero calories is displayed", asy
   await user.type(screen.getByLabelText("热量，千卡"), "0");
   await user.click(screen.getByRole("button", { name: "确认记录" }));
   expect(await screen.findByTestId("energy-total")).toHaveTextContent("0");
-  expect(screen.getByTestId("fiber-total")).toHaveTextContent(/^待补$/);
+  expect(screen.getByTestId("fiber-total")).toHaveTextContent(/^—$/);
 });
 test("load error is presented instead of masquerading as a new empty account", async () => {
   const repository = {
@@ -358,7 +358,7 @@ test("dirty cancellation requires an explicit discard instead of losing input", 
   expect(screen.getByLabelText("餐名")).toHaveValue("未保存测试");
   await user.click(screen.getByRole("button", { name: "取消记餐" }));
   await user.click(screen.getByRole("button", { name: "放弃修改" }));
-  expect(await screen.findByTestId("energy-total")).toHaveTextContent("待记录");
+  expect(await screen.findByTestId("energy-total")).toHaveTextContent("未记录");
   expect((await repository.load()).records).toHaveLength(0);
 });
 test("pending save locks submission and does not report a saved record early", async () => {

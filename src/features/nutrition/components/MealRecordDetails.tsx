@@ -62,7 +62,7 @@ export function MealRecordDetails({ record }: { record: MealRecord }): JSX.Eleme
                     : item.label
                       ? "营养标注"
                       : result.nutrients.energy.value === null
-                        ? "营养待补充"
+                        ? "暂无热量数据"
                         : "已知营养"}
                 {result.nutrients.energy.coverage === "partial"
                   ? " · 部分已知"

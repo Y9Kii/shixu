@@ -1,3 +1,4 @@
+import { PersonalReference } from "./PersonalReference";
 import { SelectField } from "../../../shared/SelectField";
 import { useChineseNutrition, nutritionUnit } from "./NutritionPresentation";
 import { ChevronRight, Trash2 } from "lucide-react";
@@ -63,7 +64,8 @@ export function FoodItemRow({
   const quantityMissing = compact && row.name !== "待命名原料" && !row.amount.trim();
   const nutritionMissing = compact && row.item.kind === "food" && !!row.amount.trim() &&
     item?.quantity.amount !== 0 && coreKeys.some(key => calculation?.nutrients[key]?.value == null);
-  const inlineAnnotation = compact && row.item.kind === "food" && (nutritionMissing || row.expanded);
+  const personal = row.item.label?.personal;
+  const inlineAnnotation = compact && !personal && row.item.kind === "food" && (nutritionMissing || row.expanded);
   const referenceNote = row.item.preparation?.note ?? "";
   const weightState = referenceNote.includes("本人注明熟重") || /(?:^熟|熟重|[（(]熟[）)])/.test(row.name) ? "cooked" : "raw";
   const inlineReferences = compact && !showDetails && row.item.kind === "food" && row.unit === "g" &&
@@ -83,7 +85,7 @@ export function FoodItemRow({
       <Trash2 aria-hidden="true" />
     </button>
   );
-  const referencePicker = inlineReferences.length > 0 && <div data-dish-nutrition>
+  const referencePicker = inlineReferences.length > 0 && <div>
     <NutritionReferenceField row={row} index={index} changeRow={changeRow} options={inlineReferences}
       inline inlineLabel={cookbook ? "选择对应食物" : undefined} />
   </div>;
@@ -146,12 +148,12 @@ export function FoodItemRow({
           />
         </div>
       </div>
+      {(!compact || showDetails || (!personal && !quantityMissing)) &&
+        <PersonalReference row={row} change={patch=>changeRow(index,patch)}/>}
       {row.item.portionText && <p className="user-portion"><span>{row.item.portionText}</span>{!row.amount.trim() && <small>份量待估</small>}</p>}
       {hint && <p className="helper quantity-hint">{hint}</p>}
       {dishIssue ? <div className="cookbook-issue-line">
         <p className="cookbook-issue"><strong>这项还没算进去</strong> <span>{dishIssue.reason}</span></p>
-        {dishIssue.action === "nutrition" && (referencePicker || <button type="button" data-dish-nutrition
-          className="text-button" onClick={() => setDetailsOpen(true)}>补充营养标注</button>)}
         {dishIssue.action === "amount" && <button type="button" className="text-button"
           data-dish-amount onClick={() => {
             setDetailsOpen(true);
@@ -177,10 +179,11 @@ export function FoodItemRow({
         <>
           {showDetails && <p className="helper compact-basis">
             {entry && row.item.preparation?.method === "生食" ? "原料按生的可食部 · " : ""}
-            {aiEstimate ? entry ? "数据库参考优先；AI初始营养推断保留供追溯" : "AI每100g营养推断 · 估算，可修改"
+            {personal ? "个人库 · 已按本次份量核算"
+              : aiEstimate ? entry ? "数据库参考优先；AI初始营养推断保留供追溯" : "AI每100g营养推断 · 估算，可修改"
               : Object.values(row.facts.values).some(value => value !== "") || row.manualFacts
               ? "使用已填标注 / 手动数值；其余项目按可用参考"
-              : entry ? `${entry.name} · ${entry.preparation} · 参考估算` : "营养依据待补"}
+              : entry ? `${entry.name} · ${entry.preparation} · 参考估算` : "暂无营养依据"}
             {entry && !["g", "ml"].includes(row.unit) ? row.grams
               ? ` · 每${unitNames[row.unit]}可食部按${row.grams}g估算，可修改`
               : " · 每单位可食部克重待补" : ""}
@@ -191,7 +194,7 @@ export function FoodItemRow({
         </>
       )}
       <div id={`${prefix}details`} className="food-row-details" hidden={!showDetails}>
-      {cookbook && dishIssue?.action !== "nutrition" && referencePicker}
+      {cookbook && referencePicker}
       <p className="raw-fragment">原文：{row.item.rawText}</p>
       {row.item.portionText !== undefined && <label className="field">
         <span>本人描述的份量</span>
@@ -267,21 +270,21 @@ export function FoodItemRow({
           hideReferencePicker={inlineReferences.length > 0}
         />
       )}
-      {!inlineAnnotation && <ItemAnnotations row={row} index={index} changeRow={changeRow} errorId={errorId} />}
+      {!inlineAnnotation && !row.item.label?.personal && <ItemAnnotations row={row} index={index} changeRow={changeRow} errorId={errorId} />}
       </div>
       {calculation && ((!cookbook && showCompactNutrition) || showDetails) && row.item.attribution !== "pending" && (
         <div className="food-result">
           <strong>
             {calculation.nutrients.energy.value === null
-              ? "热量待补充"
-              : `${numberText(calculation.nutrients.energy.value)} ${nutritionUnit("kcal",chinese)}${calculation.nutrients.energy.coverage === "partial" ? " · 已知部分" : ""}`}
+              ? "热量 —"
+              : `${numberText(calculation.nutrients.energy.value)} ${nutritionUnit("kcal",chinese)}${calculation.nutrients.energy.coverage === "partial" ? " · 已知小计" : ""}`}
           </strong>
           {showDetails && <p className="helper">
             {coreKeys
               .filter((k) => k !== "energy")
               .map(
                 (k) =>
-                  `${nutrientSpecs[k].label} ${calculation.nutrients[k]?.value == null ? "待补" : `${numberText(calculation.nutrients[k]!.value!)} ${nutritionUnit(displayUnit(calculation.nutrients[k]!.unit),chinese)}`}`,
+                  `${nutrientSpecs[k].label} ${calculation.nutrients[k]?.value == null ? personal?.values[k] === "trace" ? "微量" : "—" : `${numberText(calculation.nutrients[k]!.value!)} ${nutritionUnit(displayUnit(calculation.nutrients[k]!.unit),chinese)}`}`,
               )
               .join(" · ")}
           </p>}
