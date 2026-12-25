@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Repeat2, Trash2 } from "lucide-react";
+import { ChevronRight, Repeat2, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../../../app/ConfirmDialog";
 import { useChineseNutrition } from "./NutritionPresentation";
 import { BottomSheet } from "../../../shared/BottomSheet";
@@ -58,10 +58,12 @@ export function SavePersonalFood({ record, repository, onClose, onSaved }: {
 }
 
 /** Picks an entire meal snapshot; adoption stays explicit even for equal names. */
-export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0 }: {
+export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0, shortcut = false, disabled = false }: {
   repository: PersonalFoodRepository;
   onSelect: (template: PersonalFoodTemplate) => void;
   selectionVersion?: number;
+  shortcut?: boolean;
+  disabled?: boolean;
 }) {
   const chinese=useChineseNutrition();
   const [open, setOpen] = useState(false), [templates, setTemplates] = useState<PersonalFoodTemplate[]>([]);
@@ -69,7 +71,7 @@ export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0 
   const [pending, setPending] = useState<PersonalFoodTemplate | null>(null), [busy, setBusy] = useState(false), [deleteError, setDeleteError] = useState("");
   useEffect(() => { setOpen(false); setPending(null); }, [selectionVersion]);
   useEffect(() => {
-    if (!open) return;
+    if (!open && !shortcut) return;
     let live = true;
     setLoading(true);
     setError("");
@@ -77,7 +79,7 @@ export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0 
       .catch(error => { if (live) setError(errorText(error)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, repository, loadVersion]);
+  }, [open, shortcut, repository, loadVersion]);
   async function remove() {
     if (!pending || busy) return;
     setBusy(true);
@@ -89,14 +91,20 @@ export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0 
     } catch (error) { setDeleteError(errorText(error)); }
     finally { setBusy(false); }
   }
+  if (shortcut && !open && !templates.length) return null;
   return <>
-    <button type="button" className="secondary-button personal-picker-toggle" aria-haspopup="dialog"
-      onClick={() => setOpen(true)} disabled={busy}>
+    {shortcut ? <button type="button" className="recording-mode-choice" aria-haspopup="dialog"
+      onClick={() => setOpen(true)} disabled={busy || disabled}>
+      <span className="recording-mode-icon"><Repeat2 size={20} aria-hidden="true" /></span>
+      <span className="recording-mode-copy"><span className="recording-mode-title">从常吃选择</span></span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button> : <button type="button" className="secondary-button personal-picker-toggle" aria-haspopup="dialog"
+      onClick={() => setOpen(true)} disabled={busy || disabled}>
       <Repeat2 aria-hidden="true" /><span>从常吃选择</span>
-    </button>
-    <BottomSheet closeLabel={chinese?"关闭":undefined} open={open} title="从常吃选择" onClose={() => { if (!pending) setOpen(false); }}>
+    </button>}
+    <BottomSheet closeLabel={shortcut || chinese?"关闭":undefined} open={open} title="从常吃选择" onClose={() => { if (!pending) setOpen(false); }}>
       <div className="personal-picker-body">
-        <p className="helper">选择整餐后可核对份量与标注，再确认记录。修改本餐不会更改常吃。</p>
+        <p className="helper">修改本餐不会更改常吃。</p>
         {loading ? <div className="reuse-loading" role="status"><span />正在读取常吃…</div>
           : error ? <div><p className="error-message" role="alert">{error}</p><button type="button" className="secondary-button" onClick={() => setLoadVersion(value => value + 1)}>重新读取常吃</button></div>
           : !templates.length ? <div className="personal-empty"><strong>还没有常吃</strong><p className="helper">在餐食的更多操作中选择「存为常吃」。</p></div>
@@ -105,7 +113,7 @@ export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0 
               setOpen(false);
               onSelect(template);
             }}>
-              <strong>{template.name}</strong><small>{template.input.name} · {mealLabels[template.input.mealType]} · {template.input.items?.length ?? 0} 项食物</small>
+              <strong>{template.name}</strong><small>{template.input.name !== template.name && template.input.name + " · "}{mealLabels[template.input.mealType]} · {template.input.items?.length ? template.input.items.length + " 项食物" : "整餐标注"}</small>
               <span className="helper">{new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" }).format(new Date(template.createdAt))} 保存</span>
             </button>
             <button type="button" className="delete-button" aria-label={`删除常吃${template.name}`} onClick={() => { setPending(template); setDeleteError(""); }}><Trash2 aria-hidden="true" /></button>

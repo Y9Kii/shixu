@@ -162,7 +162,7 @@ export function FoodMealEditor({
   );
   const [awaitingDishPath, setAwaitingDishPath] = useState(false);
   const [cookbookReview, setCookbookReview] = useState(false);
-  const [foodStage, setFoodStage] = useState<"input" | "result" | "review">(() => {
+  const [foodStage, setFoodStage] = useState<"input" | "result" | "review" | "template">(() => {
     if (mode === "food" && hasSingleOrdinaryFood(baseline.items)) return "result";
     return record || seed ? "review" : "input";
   });
@@ -301,7 +301,12 @@ export function FoodMealEditor({
     }
     setCookbookReview(false);
     setMode(recordingModeForInput(input));
-    setFoodStage(hasSingleOrdinaryFood(input.items) ? "result" : "review");
+    setRecordingStep("edit");
+    setAwaitingDishPath(false);
+    // Only collapse complete, consumed whole-meal templates. Never hide a pending portion.
+    const simpleMeal = recordingStep === "choose" && !input.items?.length && input.basis.kind === "consumed"
+      && Object.values(input.nutrients).some(fact => fact?.value != null);
+    setFoodStage(simpleMeal ? "template" : hasSingleOrdinaryFood(input.items) ? "result" : "review");
     setRawText(input.rawText ?? "");
     setOrganizedRaw(input.rawText ?? "");
     setRows(restoredRows(input));
@@ -356,7 +361,7 @@ export function FoodMealEditor({
     setError(message.startsWith("保存失败：") ? message : `保存失败：${message}`);
     if (error instanceof FieldError) {
       setErrorId(error.field);
-      if (error.field !== "meal-date" && foodStage === "result") setFoodStage("review");
+      if (error.field !== "meal-date" && (foodStage === "result" || foodStage === "template")) setFoodStage("review");
       if (
         error.field.startsWith("nutrient-") ||
         error.field === "whole-amount" ||
@@ -521,7 +526,8 @@ export function FoodMealEditor({
     summary?.scrollIntoView?.({ block: "nearest" });
   }, [reviewingDish]);
   const personalFoodPicker = !record && personalRepository && (
-    <PersonalFoodPicker repository={personalRepository} onSelect={selectTemplate} selectionVersion={selectionVersion} />
+    <PersonalFoodPicker repository={personalRepository} onSelect={selectTemplate} selectionVersion={selectionVersion}
+      shortcut={recordingStep === "choose"} disabled={busy} />
   );
   const singleItem = previewItems[0];
   const preparation = singleRow?.item.preparation;
@@ -606,10 +612,24 @@ export function FoodMealEditor({
     ? rows.some(hasPackageInput) || hasWholeMealFacts
     : !foodStart && (rows.length > 0 || whole);
   const MealOptions = mode === "legacy" ? "details" : "div";
+  const templateDialog = pendingTemplate && (
+    <ConfirmDialog
+      title="替换当前记餐草稿？"
+      description={`当前填写的食物、份量和标注将替换为“${pendingTemplate.name}”，日期设为今天。替换后仍需核对并确认记录。`}
+      confirm="替换为这份常吃"
+      cancel="保留当前草稿"
+      busy={busy}
+      error={error}
+      onConfirm={() => adoptTemplate(pendingTemplate)}
+      onCancel={() => setPendingTemplate(null)}
+    />
+  );
   if (recordingStep === "choose") {
     return (
       <>
-        <RecordingModePicker busy={busy} onSelect={selectMode} onCancel={onCancel} />
+        <RecordingModePicker busy={busy} onSelect={selectMode} onCancel={onCancel} favorites={personalFoodPicker} />
+        {error && !pendingTemplate && <p className="error-message" role="alert">{error}</p>}
+        {templateDialog}
         {pendingMode && (
           <ConfirmDialog
             title="切换记录方式？"
@@ -711,7 +731,16 @@ export function FoodMealEditor({
         }} />}
       <form onSubmit={submit} noValidate>
         <fieldset disabled={busy}>
-          {focusedRow ? (
+          {foodStage === "template" ? (
+            <section className="food-result panel">
+              {mealControls}
+              <div className="food-result-summary">
+                <h2>{name || mealLabels[mealType]}</h2>
+                <button type="button" ref={resultEditButton} className="text-button" onClick={() => setFoodStage("review")}>修改整餐</button>
+              </div>
+              <NutritionAmounts title="本次整餐" nutrients={preview} needsReview={previewNeedsReview} energyTestId="meal-preview" />
+            </section>
+          ) : focusedRow ? (
             <FoodResultView nutritionResultRef={nutritionResult} editButtonRef={resultEditButton}
               row={focusedRow} item={singleItem} preview={preview} breakdown={breakdown}
               wholeMealEvidence={wholeMealEvidence}
@@ -1014,7 +1043,6 @@ export function FoodMealEditor({
             {error}
           </div>
         )}
-        {editorial && mode === "food" && foodStage === "input" && !rows.length && !whole && <p className="helper">先整理食物，再核对并保存；缺少营养资料也可以直接保存。</p>}
         {!cookbookComposer && !review && <div className={reviewingDish ? "form-actions dish-review-actions" : "form-actions"}>
           <button
             type="button"
@@ -1030,18 +1058,7 @@ export function FoodMealEditor({
           </button>
         </div>}
       </form>
-      {pendingTemplate && (
-        <ConfirmDialog
-          title="替换当前记餐草稿？"
-          description={`当前填写的食物、份量和标注将替换为“${pendingTemplate.name}”，日期设为今天。替换后仍需核对并确认记录。`}
-          confirm="替换为这份常吃"
-          cancel="保留当前草稿"
-          busy={false}
-          error=""
-          onConfirm={() => adoptTemplate(pendingTemplate)}
-          onCancel={() => setPendingTemplate(null)}
-        />
-      )}
+      {templateDialog}
       {stale && (
         <ConfirmDialog
           title="原文已修改，食物明细尚未更新"
