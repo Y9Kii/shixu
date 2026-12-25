@@ -88,7 +88,7 @@ docker compose pull
 docker compose up -d --no-build --wait
 ```
 
-打开 [本机食序](http://127.0.0.1:5173/)。已有记录的实例请先阅读[升级与回退](docs/releases/1.3.0.md)，保留原 Compose 项目名和数据卷。旧镜像仍含旧版营养目录。
+打开 [本机食序](http://127.0.0.1:5173/)。已有记录的实例请先阅读[升级与回退](docs/local-data-backup.md)，保留原 Compose 项目名和数据卷。v1.2.0 等早期镜像仍含当时的营养目录。
 
 ## Docker 本机构建（当前源码）
 
