@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { lookupNutrition, personalTerm } from "../data/apiRepository";
 import { usingPersonalNutrition } from "../domain/nutritionMode";
-import type { Candidate, NutritionResult, Selection, Snapshot } from "../domain/privateNutrition";
+import type { Candidate, NutritionResult, Option, Selection, Snapshot } from "../domain/privateNutrition";
 import { parseOptionalNumber } from "../domain/validation";
 import { SelectField } from "../../../shared/SelectField";
 import { factsDraft, unitNames, type ItemDraft } from "./foodEditorDraft";
@@ -12,14 +12,29 @@ const stateName = { raw: "生", cooked: "熟" };
 const skinName: Record<string,string> = { withSkin:"带皮", skinless:"去皮", unknown:"皮未说明", notApplicable:"" };
 const basisName: Record<string,string> = { per100g:"每 100 克可食部", per100ml:"每 100 毫升", perServing:"每份" };
 
-function Receipt({snapshot:p}:{snapshot:Snapshot}) {
+function Receipt({snapshot:p,preview=false}:{snapshot:Snapshot;preview?:boolean}) {
   const show = (v:number|null|"trace",unit:string) =>
     v===null ? "未知" : v==="trace" ? "微量" : numberText(v)+unit;
-  const v=p.values, q=p.referenceQuantity;
+  const v=p.values, q=p.referenceQuantity, choice=p.productChoice;
+  const digits=(n:number)=>Number(n.toFixed(3));
+  const range=choice?.kind==="estimate"?choice.ranges:undefined;
+  const names={energy:"能量",protein:"蛋白质",fat:"脂肪",carbs:"碳水",fiber:"纤维",sodium:"钠"};
   return <div className="helper" role="status">
+    {range && <>
+      <p><strong>同类商品估算 · {range.energy.count} 款</strong> · 本次 {digits(range.energy.min!*4.184)}–{digits(range.energy.max!*4.184)} kJ</p>
+      <p>按样本中较高热量估算 · {preview?"拟记入":"记入"} {digits(Number(v.energy)*4.184)} kJ（{digits(Number(v.energy))} kcal）</p>
+      <details><summary>查看各项范围与有效样本数</summary>
+        {(Object.keys(names) as (keyof typeof names)[]).map(k=>{
+          const r=range[k];
+          return <p key={k}>{names[k]} · {r.count} 款 · {r.count<2?"样本不足":
+            digits(r.min!)+"–"+digits(r.max!)+(k==="energy"?" kcal":k==="sodium"?" mg":" g")}</p>;
+        })}
+      </details>
+    </>}
+    {choice && <p>{range?"计算参考，未确认商品":preview?"待确认商品":"已确认商品"} · {choice.product.title} · {choice.product.pack}</p>}
     <p>{p.mode==="synthetic"?"虚构测试 · ":""}{p.name} · 核算量 {numberText(q.amount!)} {unitNames[q.unit]}</p>
     <p>能量 {show(v.energy," kcal")} · 蛋白质 {show(v.protein," g")} · 脂肪 {show(v.fat," g")} · 碳水 {show(v.carbs," g")} · 纤维 {show(v.fiber," g")} · 钠 {show(v.sodium," mg")}</p>
-    <p>致敏信息 {p.notices.map(n=>(n.status==="contains"?"含有":"可能含有")+n.category+"（"+n.source+"）").join("、")||"未知"}</p>
+    <p>致敏信息 {p.notices.map(n=>(n.status==="contains"?"含有":"可能含有")+n.category+"（"+n.source+"）").join("、")||"未知，请核对实际包装"}</p>
     <p style={{overflowWrap:"anywhere"}}>{p.source} · {p.version} · {p.code} · {p.conditions} · {p.credit}</p>
   </div>;
 }
@@ -31,6 +46,7 @@ export function PersonalReference({row,change}: Props) {
   const p=row.item.label?.personal;
   if(p) return <>
     <Receipt snapshot={p}/>
+    {(p.productChoice || p.hasProducts) && <Lookup key={JSON.stringify([row.item.id,p.request])} row={row} change={change} replacing/>}
     <button className="text-button" type="button" onClick={()=>change({
       item:{...row.item,label:null},facts:factsDraft({},"label"),basis:"consumed",
     })}>取消本次参考</button>
@@ -40,7 +56,7 @@ export function PersonalReference({row,change}: Props) {
   return <Lookup key={JSON.stringify([row.item.id,row.name,row.amount,row.unit])} row={row} change={change}/>;
 }
 
-function Lookup({row,change}:Props) {
+function Lookup({row,change,replacing=false}:Props & {replacing?:boolean}) {
   const [result,setResult]=useState<NutritionResult>();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -49,31 +65,82 @@ function Lookup({row,change}:Props) {
   async function search(){
     setBusy(true);setError("");setResult(undefined);setSelected("");
     try {
-      const query=personalTerm(row.name,window.localStorage);
+      const query=replacing?row.name:personalTerm(row.name,window.localStorage);
       setTerm(query);
       const r=await lookupNutrition(query);
       if(!r.candidates.length)setError("没有适用样品，可手填或保留待补。");
-      else setResult(r);
+      else {
+        setResult(r);
+        const only=r.candidates[0];
+        if(r.candidates.length===1 && only.options)setSelected(only.ref??only.food);
+      }
     } catch {setError("个人库未响应，请核对服务和使用权限。")}
     finally {setBusy(false)}
   }
-  const candidate=result?.candidates.find(c=>c.ref===selected);
+  const candidate=result?.candidates.find(c=>(c.ref??c.food)===selected);
   return <div>
-    <button type="button" className="text-button" disabled={busy||!row.name.trim()} onClick={search}>查询个人库</button>
+    <button type="button" className="text-button" disabled={busy||!row.name.trim()} onClick={search}>
+      {replacing?"改选具体商品":"查询个人库"}</button>
+    {result && <button type="button" className="text-button" onClick={()=>setResult(undefined)}>取消选择</button>}
     {error && <p className="helper" role="status">{error}</p>}
     {result && <>
       {result.mode==="synthetic" && <p className="helper">虚构测试样例，仅供验证。</p>}
-      <SelectField label="选择个人库样品" value={selected} onChange={setSelected} options={[
+      {!(result.candidates.length===1 && candidate?.options) && <SelectField label="选择个人库样品" value={selected} onChange={setSelected} options={[
         {value:"",label:"请选择样品和状态"},
         ...result.candidates.map(c=>({
-          value:c.ref??c.food,disabled:!c.ref,
+          value:c.ref??c.food,disabled:!c.ref&&!c.options,
           label:[c.name,c.state&&stateName[c.state],skinName[c.skin??""],c.method!=="raw"&&c.method].filter(Boolean).join(" · "),
           description:c.ref?[c.conditions,basisName[c.unit??""],c.ref].join(" · "):"请选择具体部位",
         })),
-      ]}/>
-      {candidate && <Weigh key={selected} row={row} change={change} term={term} candidate={candidate} result={result}/>}
+      ]}/>}
+      {candidate?.options && <ProductPicker key={selected} row={row} change={change}
+        term={term} candidate={candidate} replacing={replacing}/>}
+      {candidate?.ref && !replacing && <Weigh key={selected} row={row} change={change} term={term} candidate={candidate} result={result}/>}
+      {replacing && candidate && !candidate.options && <p className="helper">当前没有可选的商品标签。</p>}
     </>}
   </div>;
+}
+
+function ProductPicker({row,change,term,candidate,replacing}:Props & {term:string;candidate:Candidate;replacing:boolean}){
+  const [picked,setPicked]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [draft,setDraft]=useState<NutritionResult["preview"]>();
+  const [error,setError]=useState("");
+  const unit=row.unit;
+  const options=candidate.options!.filter(o=>o.unit===(unit==="g"?"per100g":unit==="ml"?"per100ml":""));
+  const products=options.filter(o=>o.product);
+  const ranges=options.filter(o=>o.count);
+  async function preview(o:Option){
+    setDraft(undefined);setError("");setPicked(o.ref);
+    setBusy(true);
+    try {
+      const amount=parseOptionalNumber(row.amount);
+      if(!amount||amount<=0||(unit!=="g"&&unit!=="ml")){setError("请先确认用量和单位。");return}
+      const {preview}=await lookupNutrition(term,{ref:o.ref,revision:o.revision,state:o.state,
+        method:o.method,skin:o.skin,quantity:{amount,unit}});
+      if(preview?.status!=="ready"||preview.label.personal?.food!==candidate.food)throw Error();
+      setDraft(preview);
+    }catch{setError("商品或份量已变化，请重新查询并核对。")}
+    finally{setBusy(false)}
+  }
+  return <fieldset disabled={busy}>
+    <legend>{candidate.name} · 商品标签</legend>
+    {!products.length && <p className="helper">仅有{[...new Set(candidate.options!.map(o=>basisName[o.unit]))].join("、")}的标签，请核实实际用量与单位。</p>}
+    {!replacing && ranges.map(o=><button type="button" key={o.ref} className="text-button" onClick={()=>preview(o)}>
+      查看同类商品估算 · {o.count} 款 · {o.method==="raw"?"原品":o.method}</button>)}
+    {products.length>0 && <SelectField label="选择具体商品" value={products.some(o=>o.ref===picked)?picked:""}
+      onChange={v=>{const o=products.find(x=>x.ref===v);if(o)void preview(o);else{setPicked("");setDraft(undefined)}}}
+      options={[{value:"",label:"按实际包装选择"},...products.map(o=>({value:o.ref,
+        label:o.product!.title,description:[o.product!.brand,o.product!.pack,o.version,basisName[o.unit]].join(" · ")}))]}/>}
+    {error && <p role="alert" className="helper">{error}</p>}
+    {draft?.status==="ready" && <>
+      <Receipt snapshot={draft.label.personal!} preview/>
+      <button type="button" className="text-button" onClick={()=>change({
+        name:draft.name,basis:"consumed",facts:factsDraft(draft.label.nutrients,"label"),
+        item:{...row.item,name:draft.name,quantity:draft.quantity,label:draft.label,reference:null},
+      })}>{draft.label.personal!.productChoice?.kind==="estimate"?"确认按估算记入":"确认使用此商品"}</button>
+    </>}
+  </fieldset>;
 }
 
 function Weigh({row,change,term,candidate:c,result}:Props & {term:string;candidate:Candidate;result:NutritionResult}){

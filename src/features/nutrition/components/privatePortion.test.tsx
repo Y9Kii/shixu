@@ -39,6 +39,64 @@ function Row(){
 }
 
 afterEach(()=>{setPersonalNutrition(false);vi.unstubAllGlobals()});
+it("previews the complete high-energy label and replaces only on confirmation",async()=>{
+  setPersonalNutrition(true);
+  const samples=[200,280,320].map((energy,index)=>({
+    id:"cn:test-p"+index,state:"raw" as const,skin:"notApplicable",method:"raw",notices:[],
+    product:{brand:"虚构",title:"模拟商品"+index,pack:"试验装",formula:"cn:test-f"+index},
+    sample:{source:"虚构",version:"test",conditions:"合成核对",code:"D"+index,
+      basis:"per100ml" as const,energyUnit:"kJ" as const,
+      values:{energy,protein:3-index,carbs:0,fat:1,sodium:null,fiber:null}},
+  }));
+  const common={state:"raw" as const,method:"raw",skin:"notApplicable",unit:"per100ml" as const,revision:"test"};
+  const group={food:"cn:test-0",name:"模拟酱汁",basis:"edible",parent:null,options:[
+    ...samples.map(r=>({...common,product:r.product,ref:r.id})),
+    {...common,ref:"cn:range-test",count:3},
+  ]};
+  vi.stubGlobal("fetch",async (_url:string, init:RequestInit)=>{
+    const request=JSON.parse(String(init.body));
+    const selected=samples.find(r=>r.id===request.selection?.ref);
+    const preview=request.selection ? privatePreview({mode:"synthetic",info:group,credit:"测试",request,
+      ref:selected??samples[0],samples:selected?undefined:samples}):undefined;
+    return new Response(JSON.stringify({mode:"synthetic",candidates:[group],preview}),
+      {headers:{"Content-Type":"application/json"}});
+  });
+  function TestRow(){
+    const [row,setRow]=useState(()=>itemDraft({...newFoodItem(group.name),quantity:{amount:10,unit:"ml"}}));
+    return <>
+      <PersonalReference row={row} change={patch=>setRow(patchItemDraft(row,patch))}/>
+      <output data-testid="item">{JSON.stringify(buildItem(row,0))}</output>
+    </>;
+  }
+  render(<TestRow/>);
+  const saved=()=>JSON.parse(screen.getByTestId("item").textContent!);
+  const click=async (name:string|RegExp)=>fireEvent.click(await screen.findByRole("button",{name}));
+  await click("查询个人库");
+  await click(/查看同类商品估算/);
+  expect(await screen.findByText(/20–32 kJ/)).toBeInTheDocument();
+  expect(screen.getByText(/拟记入 32 kJ/)).toBeInTheDocument();
+  expect(saved().label).toBeNull();
+  await click("确认按估算记入");
+  const old=saved();
+  expect(old.label.personal.values.protein).toBeCloseTo(.1);
+  const pick=async()=>{
+    await click("改选具体商品");
+    fireEvent.click(await screen.findByRole("combobox",{name:"选择具体商品"}));
+    fireEvent.click(await screen.findByRole("option",{name:/模拟商品1/}));
+    await screen.findByText(/待确认商品/);
+  };
+  await pick();
+  await click("取消选择");
+  expect(saved()).toEqual(old);
+  await pick();
+  await click("确认使用此商品");
+  const current=saved();
+  expect(current.id).toBe(old.id);
+  expect(current.quantity).toEqual(old.quantity);
+  expect(current.label.personal.productChoice.kind).toBe("confirmed");
+  expect(current.label.personal.values.energy*4.184).toBeCloseTo(28);
+  expect(current.label.personal.values.protein).toBeCloseTo(.2);
+});
 it("keeps the normal empty-catalog editor unchanged",()=>{
   const mock=mockLookup();
   render(<Row/>);
