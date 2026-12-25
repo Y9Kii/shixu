@@ -70,8 +70,9 @@ export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0,
   const [loading, setLoading] = useState(false), [error, setError] = useState(""), [loadVersion, setLoadVersion] = useState(0);
   const [pending, setPending] = useState<PersonalFoodTemplate | null>(null), [busy, setBusy] = useState(false), [deleteError, setDeleteError] = useState("");
   useEffect(() => { setOpen(false); setPending(null); }, [selectionVersion]);
+  const shouldLoad = shortcut || open;
   useEffect(() => {
-    if (!open && !shortcut) return;
+    if (!shouldLoad) return;
     let live = true;
     setLoading(true);
     setError("");
@@ -79,7 +80,7 @@ export function PersonalFoodPicker({ repository, onSelect, selectionVersion = 0,
       .catch(error => { if (live) setError(errorText(error)); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [open, shortcut, repository, loadVersion]);
+  }, [shouldLoad, repository, loadVersion]);
   async function remove() {
     if (!pending || busy) return;
     setBusy(true);

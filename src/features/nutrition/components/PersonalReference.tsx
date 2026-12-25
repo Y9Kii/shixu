@@ -1,3 +1,4 @@
+import { nutritionUnit } from "./NutritionPresentation";
 import { BottomSheet } from "./BottomSheet";
 import { useState } from "react";
 import { ingredientTerm, lookupNutrition, personalTerm } from "../data/apiRepository";
@@ -27,9 +28,13 @@ export function PersonalEvidence({snapshot:p}:{snapshot:Snapshot}) {
 
 export function PortionNote({snapshot:p}:{snapshot:Snapshot}) {
   const s=p.request.selection, q=p.referenceQuantity;
+  const unit=nutritionUnit(unitNames[q.unit],true);
+  const gross=s.leftovers || s.basis==="gross";
   return <p>{s.batch && s.state==="cooked"
     ? `熟重 ${numberText(s.quantity.amount)} 克 · 同批折算生重 ${numberText(q.amount!)} 克`
-    : `${stateName[s.state]}重 · 核算量 ${numberText(q.amount!)} ${unitNames[q.unit]}`}</p>;
+    : gross
+      ? `${stateName[s.state]}重 ${numberText(s.quantity.amount)} 克 · 可食核算量 ${numberText(q.amount!)} 克`
+      : `${q.unit==="g"?stateName[s.state]+"重 · ":""}核算量 ${numberText(q.amount!)} ${unit}`}</p>;
 }
 
 export function AllergenNote({snapshot:p}:{snapshot:Snapshot}) {
@@ -47,8 +52,8 @@ function Receipt({snapshot:p,preview=false}:{snapshot:Snapshot;preview?:boolean}
   const names={energy:"能量",protein:"蛋白质",fat:"脂肪",carbs:"碳水",fiber:"纤维",sodium:"钠"};
   return <div className="helper personal-receipt" role="status">
     {range ? <>
-      <p><strong>{preview?"待确认":"含估算"} · 同类商品 {range.energy.count} 款</strong> · {digits(range.energy.min!*4.184)}–{digits(range.energy.max!*4.184)} kJ</p>
-      <p>按较高热量{preview?"拟记入":"记入"} {digits(Number(v.energy)*4.184)} kJ（{digits(Number(v.energy))} kcal）</p>
+      <p><strong>{preview?"待确认":"含估算"} · 同类商品 {range.energy.count} 款</strong> · {digits(range.energy.min!)}–{digits(range.energy.max!)} 千卡</p>
+      <p>按较高热量{preview?"拟记入":"记入"} {digits(Number(v.energy))} 千卡</p>
     </> : <>
       {choice && <p>{preview?"待确认商品":"已确认商品"} · {choice.product.title} · {choice.product.pack}</p>}
       <p><strong>本次 {show(v.energy," 千卡")}</strong>{!choice && typeof v.energy==="number" && " · 含估算"}</p>
@@ -57,6 +62,7 @@ function Receipt({snapshot:p,preview=false}:{snapshot:Snapshot;preview?:boolean}
     <AllergenNote snapshot={p}/>
     <details><summary>营养明细与食物依据</summary>
       <p>蛋白质 {show(v.protein," g")} · 脂肪 {show(v.fat," g")} · 碳水 {show(v.carbs," g")} · 纤维 {show(v.fiber," g")} · 钠 {show(v.sodium," mg")}</p>
+      {range && <p>折合能量范围 {digits(range.energy.min!*4.184)}–{digits(range.energy.max!*4.184)} kJ · {preview?"拟记入":"记入"} {digits(Number(v.energy)*4.184)} kJ</p>}
       {range && (Object.keys(names) as (keyof typeof names)[]).map(k=>{
         const r=range[k];
         return <p key={k}>{names[k]} · {r.count} 款 · {r.count<2?"样本不足":
@@ -86,13 +92,13 @@ export function PersonalReference({row,change,direct=false}: Props & {direct?:bo
 
 function Lookup({row,change:apply,replacing=false,direct}:Props & {replacing?:boolean;direct:boolean}) {
   const [open,setOpen]=useState(false);
-  function close(){setOpen(false);setResult(undefined);setError("")}
-  function change(patch:Partial<ItemDraft>){close();apply(patch)}
   const [result,setResult]=useState<NutritionResult>();
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [selected,setSelected]=useState("");
   const [term,setTerm]=useState("");
+  function close(){setOpen(false);setResult(undefined);setError("")}
+  function change(patch:Partial<ItemDraft>){close();apply(patch)}
   async function search(){
     setOpen(true);setBusy(true);setError("");setResult(undefined);setSelected("");
     try {
@@ -133,12 +139,12 @@ function Lookup({row,change:apply,replacing=false,direct}:Props & {replacing?:bo
     </>}
   </div>;
   return <>
-    <button type="button" className="text-button" disabled={busy||!row.name.trim()}
+    <button type="button" className={direct?"text-button personal-action":"text-button"} disabled={busy||!row.name.trim()}
       aria-haspopup={direct?"dialog":undefined} onClick={search}>
       {direct?action:replacing?"改选具体商品":"查询个人库"}
     </button>
     {direct ? <BottomSheet title={action} open={open} closeLabel="取消选择" onClose={close}>
-      <p>{row.name} · {row.amount} {unitNames[row.unit]}</p>
+      <p>{row.name} · {row.amount ? row.amount+" "+nutritionUnit(unitNames[row.unit],true) : "份量待补"}</p>
       {content}
     </BottomSheet> : content}
   </>;

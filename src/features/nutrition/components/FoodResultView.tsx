@@ -36,7 +36,7 @@ export function FoodResultView({
 }: FoodResultViewProps) {
   const snapshot = item?.label?.personal;
   const choice = snapshot?.productChoice;
-  const compact = snapshot && !wholeMealEvidence;
+  const compact = item && snapshot && !wholeMealEvidence;
   const names = new Set(candidateNames ?? presentation?.candidateNames ?? []);
   const reference = item?.reference && catalogEntryById(item.reference.catalogId);
   if (reference) names.add(reference.name);
@@ -73,7 +73,7 @@ export function FoodResultView({
     <PersonalReference direct row={row} change={onChange}/>
     {compact ? <details className="lightweight-reference">
       <summary>营养明细{snapshot.values.fiber==="trace" && " · 纤维微量"}</summary>
-      <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={{items:[item!]}} />
+      <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={{items:[item]}} />
       <p className="helper">钠 {snapshot.values.sodium==="trace"?"微量":snapshot.values.sodium==null?"—":numberText(snapshot.values.sodium)+" 毫克"}</p>
       {breakdownDetails}
     </details> : presentation ? <LightweightNutritionCard ref={nutritionResultRef} presentation={presentation} />

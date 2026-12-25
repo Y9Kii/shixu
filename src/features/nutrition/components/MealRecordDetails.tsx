@@ -60,6 +60,8 @@ export function MealRecordDetails({ record }: { record: MealRecord }): JSX.Eleme
                   ? "独立营养项"
                   : reference && item.reference?.preparationConfirmed
                     ? `${reference.preparation} · ${portionBasis}`
+                    : item.label?.personal
+                      ? item.label.personal.productChoice?.kind==="confirmed" ? "已确认商品" : "含估算"
                     : item.label
                       ? "营养标注"
                       : result.nutrients.energy.value === null
