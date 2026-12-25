@@ -222,7 +222,27 @@
 }
 .personal-summary p, .personal-receipt p { margin: 0 0 8px; }
 .personal-summary { font-size: .875rem; line-height: 1.55; }
-.personal-summary .personal-energy { font-size: 1rem; margin-block: 12px 8px; }
+.food-result .personal-summary:empty { display: none; }
+.food-result .meal-meta-details { border-bottom: 1px solid var(--c-line); }
+.food-editor-journal .food-result .food-result-summary h2 { font: 400 1.65rem/1.5 var(--sx-font-display); }
+.food-result .intake-review > .nutrition-amounts-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5em), 1fr));
+  margin: 0 0 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+.intake-review .nutrition-amount-energy { grid-column: 1 / -1; }
+.intake-review .nutrition-amounts-list dt { font-size: .9375rem; }
+.intake-review .nutrition-amounts-list dd { font-size: 1.0625rem; }
+.intake-review .nutrition-amount-energy strong { font-weight: 400; color: inherit; }
+.intake-review .nutrition-amount-energy .nutrition-point-value {
+  font: 400 clamp(2.5rem, 12vw, 3.75rem)/1.12 Georgia, serif;
+  letter-spacing: -.03em;
+}
+.intake-review > p { font-size: .9375rem; margin: 8px 0; }
+.intake-review > details { margin-top: 6px; }
+.intake-review .nutrition-amounts-list small { font-size: .8125rem; }
+
 .personal-notices { font-weight: 600; }
 .personal-receipt summary, .personal-lookup button, .food-result .lightweight-reference > summary {
   min-height: 44px;

@@ -64,19 +64,23 @@ export function FoodResultView({
     {snapshot && <div className="personal-summary">
       {choice?.kind==="confirmed" && <p>{choice.product.title} · {choice.product.pack} · 已确认商品</p>}
       {choice?.kind==="estimate" && <p>同类商品估算 · {choice.ranges.energy.count} 款 · {numberText(choice.ranges.energy.min!)}–{numberText(choice.ranges.energy.max!)} 千卡</p>}
-      {compact && <p className="personal-energy">本次 <strong data-testid="meal-preview">{preview?.energy.value == null
-        ? snapshot.values.energy==="trace" ? "微量" : "—"
-        : numberText(preview.energy.value)+" 千卡"}</strong>{preview?.energy.source==="estimate" && " · 含估算"}</p>}
-      <PortionNote snapshot={snapshot}/>
-      <AllergenNote snapshot={snapshot}/>
+      {!compact && <><PortionNote snapshot={snapshot}/><AllergenNote snapshot={snapshot}/></>}
     </div>}
-    <PersonalReference direct row={row} change={onChange}/>
-    {compact ? <details className="lightweight-reference">
-      <summary>营养明细{snapshot.values.fiber==="trace" && " · 纤维微量"}</summary>
-      <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={{items:[item]}} />
-      <p className="helper">钠 {snapshot.values.sodium==="trace"?"微量":snapshot.values.sodium==null?"—":numberText(snapshot.values.sodium)+" 毫克"}</p>
-      {breakdownDetails}
-    </details> : presentation ? <LightweightNutritionCard ref={nutritionResultRef} presentation={presentation} />
+    {!compact && <PersonalReference direct row={row} change={onChange}/>}
+    {compact ? <NutritionAmounts title="本次热量" nutrients={preview} portions={{items:[item]}} energyTestId="meal-preview"
+      review={{
+        context: <>
+          <PortionNote snapshot={snapshot}/>
+          <AllergenNote snapshot={snapshot}/>
+          <PersonalReference direct row={row} change={onChange}/>
+        </>,
+        detailNote: snapshot.values.fiber==="trace" ? " · 纤维微量" : undefined,
+        details: <>
+          <p className="helper">钠 {snapshot.values.sodium==="trace"?"微量":snapshot.values.sodium==null?"—":numberText(snapshot.values.sodium)+" 毫克"}</p>
+          {breakdownDetails}
+        </>,
+      }} />
+      : presentation ? <LightweightNutritionCard ref={nutritionResultRef} presentation={presentation} />
       : <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={item && !wholeMealEvidence ? {items:[item]} : undefined} energyTestId="meal-preview" />}
     {presentation?.clarification && <FoodClarificationTrigger onClick={onRequestClarification} />}
     {!compact && breakdownDetails}

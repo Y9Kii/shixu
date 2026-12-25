@@ -672,7 +672,7 @@ export function FoodMealEditor({
   const [, month, day] = mealDate.split("-");
   const mealControls = (
           <details className="meal-meta-details" ref={mealMetadata}>
-          <summary aria-label={cookbookComposer || review ? "修改日期与餐次" : undefined}>{(cookbookComposer || review) && month && day ? `${Number(month)}月${Number(day)}日` : mealDate} · {mealLabels[mealType]}{cookbookComposer || review ? <span aria-hidden="true">⌄</span> : <span>修改</span>}</summary>
+          <summary aria-label={cookbookComposer || review ? "修改日期与餐次" : undefined}>{(cookbookComposer || review) && month && day ? `${Number(month)}月${Number(day)}日` : mealDate} · {mealLabels[mealType]}{cookbookComposer || review ? <span aria-hidden="true">⌄</span> : <span>{foodStage === "template" ? "修改日期与餐次" : "修改"}</span>}</summary>
           <div className="form-grid meal-meta">
             <div className="field">
               <span>用餐日期</span>
@@ -709,7 +709,7 @@ export function FoodMealEditor({
   );
   return (
     <ChineseNutritionPresentation value={editorial && !cookbookComposer && !review}><MealRecordingShell
-      title={recordingTitles[mode]}
+      title={foodStage === "template" ? "核对这餐" : recordingTitles[mode]}
       editorial={editorial && mode === "food"}
       compact={editorial && !cookbookComposer && !review}
       cookbook={cookbookComposer || !!review}
@@ -737,9 +737,9 @@ export function FoodMealEditor({
               {mealControls}
               <div className="food-result-summary">
                 <h2>{name || mealLabels[mealType]}</h2>
-                <button type="button" ref={resultEditButton} className="text-button" onClick={() => setFoodStage("review")}>修改整餐</button>
+                <button type="button" ref={resultEditButton} className="text-button" onClick={() => setFoodStage("review")}>修改</button>
               </div>
-              <NutritionAmounts title="本次整餐" nutrients={preview} needsReview={previewNeedsReview} energyTestId="meal-preview" />
+              <NutritionAmounts title="本次整餐" review={{}} nutrients={preview} needsReview={previewNeedsReview} energyTestId="meal-preview" />
             </section>
           ) : focusedRow ? (
             <FoodResultView nutritionResultRef={nutritionResult} editButtonRef={resultEditButton}

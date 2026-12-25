@@ -12,8 +12,8 @@ export interface RecordingModePickerProps {
 }
 
 const choices = [
-  { mode: "food", title: "食物与份量", description: "", icon: Apple },
-  { mode: "dish", title: "整道菜", description: "按菜名拆分或逐项称重", icon: CookingPot },
+  { mode: "food", title: "食物与份量", description: "鸡蛋、米饭", icon: Apple },
+  { mode: "dish", title: "整道菜", description: "番茄炒蛋", icon: CookingPot },
   { mode: "package", title: "包装食品", description: "照包装营养表填写", icon: Package },
 ] as const;
 
