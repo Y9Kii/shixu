@@ -473,29 +473,6 @@ test('an unselected package basis can be saved as pending and resolved after reo
   expect(records[0].id).toBe(original.id);
   expect(records[0].consumed.energy.value).toBe(40);
 });
-test('invalid reference grams stay reachable before switching to package and can be corrected', async () => {
-  const { repository, user } = await start();
-  await chooseRecordingMode(user, '食物与份量');
-  fireEvent.change(screen.getByLabelText('食物与数量'), { target: { value: '1个鸡蛋' } });
-  await user.click(screen.getByRole('button', { name: '整理食物' }));
-  openFoodDetails();
-  chooseElementOption(screen.getByRole('combobox', { name: '营养参考来源' }), 'usda:173424');
-  fireEvent.change(screen.getByLabelText('每单位可食部克重'), { target: { value: '8x' } });
-  await user.click(screen.getByRole('button', { name: '返回记录方式' }));
-  await chooseRecordingMode(user, '包装食品');
-  expect(screen.queryByRole('group', { name: '包装食品 1' })).not.toBeInTheDocument();
-  expect(screen.getByRole('alert')).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByLabelText('每单位可食部克重')).toHaveFocus());
-  fireEvent.change(screen.getByLabelText('每单位可食部克重'), { target: { value: '50' } });
-  await user.click(screen.getByRole('button', { name: '返回记录方式' }));
-  await chooseRecordingMode(user, '包装食品');
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '替换草稿' }));
-  fireEvent.change(screen.getByLabelText('包装食品名称'), { target: { value: '测试酸奶' } });
-  expect(screen.getByRole('group', { name: '包装食品 1' })).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: '确认记录' }));
-  await screen.findByTestId('energy-total');
-  expect((await repository.load()).records).toHaveLength(1);
-});
 test('cancel keeps an unsaved annotation and confirm replaces only the current draft', async () => {
   const { repository, user } = await start();
   await chooseRecordingMode(user, '食物与份量');

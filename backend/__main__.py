@@ -27,6 +27,9 @@ def main():
     host = ipaddress.IPv4Address(args.host)
     lan = not host.is_loopback
     password = os.environ.get("SHIXU_PASSWORD", "")
+    nutrition = os.environ.get("SHIXU_NUTRITION_DB") or None
+    if lan and nutrition is not None:
+        parser.error("个人营养库仅供本机回环服务使用")
     if lan and (not args.web or not args.cert or not args.key or len(password) < 16
                 or not host.is_private or host.is_unspecified or host.is_link_local):
         parser.error("局域网仅允许在指定内网地址启用 HTTPS、独立口令和已构建网页")
@@ -37,7 +40,7 @@ def main():
         allowed = [origin, *args.origin]
         if not lan:
             allowed += [s.strip() for s in os.getenv("AI_ALLOWED_ORIGINS", "").split(",") if s.strip()]
-        app = create_app(os.getenv("SHIXU_DB", ".shixu/data.sqlite"), allowed=allowed,
+        app = create_app(os.getenv("SHIXU_DB", ".shixu/data.sqlite"), allowed=allowed, nutrition=nutrition,
                          key=os.getenv("BIGMODEL_API_KEY", ""),
                          profile=os.getenv("DISH_PROMPT_PROFILE", "baseline"))
         if args.web:

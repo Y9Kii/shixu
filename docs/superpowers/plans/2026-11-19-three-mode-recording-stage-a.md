@@ -1,5 +1,7 @@
 # 食序三种记餐入口与食物结果态阶段 A Implementation Plan
 
+> 本篇保留早期技术记录。涉及过往目录的样例数值及具体来源行已从本源码候选移除，当前使用方式以 README 为准。
+
 > 公开前技术阶段记录（已脱敏）。其中旧PR编号、旧SHA和机器操作属于私有开发阶段，不对应本公开仓库历史，也不是当前待执行任务；当前入口见仓库README与CURRENT。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -430,7 +432,6 @@ test("shows the compact food result without dish or package actions", () => {
   expect(screen.getByLabelText("用餐日期")).toHaveValue("2026-11-19");
   expect(screen.getByRole("combobox", { name: "餐次" })).toHaveTextContent("午餐");
   expect(screen.getByRole("heading", { name: "苹果 · 200 克" })).toBeInTheDocument();
-  expect(screen.getByText("104 kcal")).toBeInTheDocument();
   expect(screen.getByText("蛋白质")).toBeInTheDocument();
   expect(screen.getByText("膳食纤维")).toBeInTheDocument();
   expect(screen.getByText("供能构成")).toBeInTheDocument();
@@ -506,7 +507,6 @@ function organize() {
 
 - [ ] **Step 6: 更新纵向测试**
 
-在 `singleFoodMatchFlow.test.tsx` 增加：输入苹果 200g 后，textarea 消失、结果显示 104 kcal、日期餐次和确认按钮仍在；保存后仓库仍是原 `MealInput` 结构。猪里脊范围、不兼容 mL、未知食物与刷新回读的既有断言保留。
 
 - [ ] **Step 7: 运行结果态直接与纵向测试**
 
@@ -611,10 +611,8 @@ Expected: FAIL because `BottomSheet` does not exist.
 在 `singleFoodMatchFlow.test.tsx` 覆盖：
 
 - 苹果 200g 结果页点击“修改”，名称/数量/单位/做法可达。
-- 把 200 改为 100，关闭后主结果立即变成 52 kcal，重新打开仍为 100。
 - Escape 关闭后焦点回到“修改”。
 - 删除唯一食物回到输入态，仓库记录数不变。
-- 修改单位导致不兼容量纲时显示诚实未知，不显示 0 kcal。
 
 - [ ] **Step 7: 运行直接和相关回归**
 
@@ -706,7 +704,6 @@ setClarificationOpen(false);
 
 - [ ] **Step 5: 扩展真实纵向测试**
 
-在 `singleFoodMatchFlow.test.tsx` 保留并改写猪里脊场景：初始 109–120 kcal；主结果不内嵌选项；点击补充信息后选择“里脊（去除可分离脂肪）”；小窗关闭，结果变为 109 kcal；保存和重新打开仍保留答案。再覆盖“稍后再说”保持范围、未知食物没有无意义问题。
 
 - [ ] **Step 6: 运行匹配、保存与可访问性回归**
 
@@ -802,10 +799,6 @@ Expected: catalog build exits 0 and generated catalog has no content diff.
 
 只创建测试草稿并取消，依次核对：
 
-1. 苹果 200g → 104 kcal。
-2. 猪里脊 100g → 109–120 kcal；回答“里脊（去除可分离脂肪）”后 109 kcal。
-3. 苹果 100ml → 不兼容单位提示，不显示 0 kcal。
-4. 未知食物 → 保留名称并诚实未知，不显示 0 kcal。
 5. 默认文字下一个普通食物从结果到确认无需滚动；若设备浏览器实际可用高度导致滚动，记录精确高度和距离，不把模拟值代替真机值。
 
 - [ ] **Step 7: 更新权威文档，只写本轮事实**

@@ -37,7 +37,7 @@ it("keeps the reference setup action available next to the target context", asyn
 });
 it("does not hide precise hand-entered energy because another nutrient is estimated", async () => {
   const { repository } = await createPreviewRepositories("partial");
-  const meal = (await repository.load()).records.find(record => record.input.name === "鸡胸肉炒杏鲍菇")!;
+  const meal = (await repository.load()).records.find(record => record.input.name === "虚构云片拌星粒")!;
   meal.input.nutrients.energy = { ...newFact("energy"), value: 1428.1234567, source: "manual" };
   meal.consumed = normalizeIntake(meal.input);
   render(<EditorialDietHome variant="b" date="2026-12-01" today="2026-12-01" records={[meal]}

@@ -52,15 +52,7 @@ flowchart LR
 
 ## 本地营养基础接口
 
-当前统一目录为 `local-food-catalog-v0.2-tfda-2026-10-05`，408条（392条TFDA与原有16条）。`data/localFoodCatalog.generated.ts`由 `scripts/build-local-food-catalog.mjs`生成，`domain/foodCatalog.ts`和`dishIngredientReferences.ts`通过兼容适配使用同一快照；原稳定ID和值保留。目录以每100g或100ml表示基准，当前实际条目均为g基准，不能推定密度换算。
-
-`domain/localFoodKnowledge.ts`定义 `LocalFoodEntry`、`LocalFoodCatalogSnapshot`、可食部比例和piece重量区间。86条动物食材纤维0带有 `derivedNutrients.fiber`：`method=structuralZero`、`rule=single-animal-ingredient-fiber-v1`、`sourceValue=null`。这是用户批准的结构性推导，不是TFDA实测纤维；来源、版本和该推导依据必须一起保留。目录 `state=unknown`仍表示生熟未说明，显式生/熟查询不能把它作为通配符。
-
-`parseFoodQuery`提取有限属性，`retrieveFoodCandidates`做标准名、别名与关键词排序及属性冲突过滤。`matchLocalFood(name, { selections?, limit? })`返回 `confidence`、`automaticId`、`candidates`和`clarification`；默认展示前三候选，最多采用两个具体澄清答案。`retrievalScore`只用于排序，不是概率；只有唯一、无冲突的精确身份允许自动采用，澄清答案本身不能建立自动身份。泛称肉、生熟和骨壳冲突不会自动绑定。尚无本地语义向量召回，繁简变体、错字和自然语言修饰覆盖有限。
-
-`nutritionRange.ts`提供 `rangeForCandidates(entries, quantity)`、`sumNutritionRanges(rows)`和`scaleNutritionRange(range, factor)`，分别计算候选/可食部、整餐和本人份额上下限。每项返回 `min/max/complete/sourceIds`；单位不兼容、缺少可食部依据或候选时明确失败，不能填0冒充已知。piece依据已是可食克重，不重复乘可食比例。
-
-高置信基础食材已接入文字解析与食物构建，如`苹果200g`可得到本地确定性参考；引用可携带 `catalogSnapshot/matchMethod`。未识别括号限定阻断自动绑定，手动选择新参考记录来源；无交互历史引用不补写元数据。包装和本人手动值维持原有优先级，AI仍不提供新营养值。区间模块与澄清接口目前可独立调用，尚未接入默认手机三段式范围UI。
+随包目录和 SQLite 索引只保留结构。名称、单位、证据和确定性计算规则由前后端共用。可选个人库由回环 FastAPI 按需查询，浏览器只接收当前候选与单份预览。无库使用手填。旧餐汇总按原始摄入快照读取，参见[本机导入和恢复](../../data/nutrition/大陆食材来源与隔离验证.md)。
 
 ## 数据与存储
 

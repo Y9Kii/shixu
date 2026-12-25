@@ -1,6 +1,7 @@
+import {archivedId} from "./archived";
 import type { FoodItem, FoodQuantity } from "./food";
 import { catalogEntryById, localFoodCatalogSnapshot } from "./foodCatalog";
-import { foodForReference, identifyFood, refuse, preparationOf } from "./foodIdentity";
+import { foodForReference, identifyFood, preparationOf } from "./foodIdentity";
 import type { FoodAttributes } from "./localFoodKnowledge";
 
 import { canonical } from "./canonical";
@@ -80,6 +81,12 @@ export interface WeightSnapshot {
 
 const positive = (n: number) => Number.isFinite(n) && n > 0;
 const text = (s: string) => typeof s === "string" && !!s.trim();
+export function measuredNet(amount:number,state:State,leftovers:NonNullable<Weighing["leftovers"]>){
+  const {bone,other}=leftovers;
+  if(leftovers.state!==state || ![bone,other].every(v=>Number.isFinite(v) && v>=0))return null;
+  const net=amount-bone-other;
+  return positive(net)?net:null;
+}
 export function needsEdibleWeight(name: string, id: string) {
   const q = identifyFood(name);
   if (q.gross) return true;
@@ -141,14 +148,11 @@ function resolve(name: string, original: FoodQuantity, id: string, input: Weighi
   }
   if (basis === "edible") return result(amount,"net");
   if (input.leftovers !== undefined) {
-    const {state,bone,other} = input.leftovers;
-    if (state !== input.state || ![bone,other].every(v=>Number.isFinite(v) && v>=0)) return null;
-    return result(amount-bone-other,"difference");
+    const net=measuredNet(amount,input.state,input.leftovers);
+    return net===null?null:result(net,"difference");
   }
   if (ratio) return result(amount*ratio.value,"ratio",ratio);
-  if (id !== refuse.id || input.state !== "raw" || input.skin !== "withSkin" || input.method !== "raw") return null;
-  return result(amount*refuse.ratio,"ratio",{catalogId:id,state:"raw",skin:"withSkin",method:"raw",
-    value:refuse.ratio,source:refuse.evidence,version:refuse.version});
+  return null;
 }
 
 // Materialize edible reference grams in the existing v1 fields. Older readers
@@ -174,7 +178,35 @@ export function validWeight(item: FoodItem): boolean {
   if (!w || w.version !== 1 || !w.input || !w.original || w.name !== item.name ||
       item.quantity.unit !== "g" || item.quantity.amount !== w.referenceGrams ||
       item.recipe || item.kind !== "food" || !ref.preparationConfirmed || !ref.portionConfirmed ||
-      ref.gramsPerUnit !== null || ref.catalogSnapshot !== localFoodCatalogSnapshot.version) return false;
+      ref.gramsPerUnit !== null) return false;
+  if (archivedId(ref.catalogId)) {
+    const n=w.original.amount, m=w.input;
+    if(!ref.catalogSnapshot || n===null || !positive(n) || !positive(w.edibleGrams) ||
+       !positive(w.referenceGrams) || !["raw","cooked"].includes(m.state) ||
+       !["g","piece"].includes(w.original.unit) || !text(m.method))return false;
+    let net:number|null;
+    switch(w.method) {
+      case "net": net=n;break;
+      case "difference": net=m.leftovers?measuredNet(n,m.state,m.leftovers):null;break;
+      case "measured": net=m.edibleGrams??null;break;
+      case "ratio":
+        if(!w.ratio || w.ratio.catalogId!==ref.catalogId || w.ratio.value>1 ||
+           w.ratio.method!==m.method || w.ratio.state!==m.state || w.ratio.skin!==m.skin ||
+           !text(w.ratio.source)||!text(w.ratio.version))return false;
+        net=n*w.ratio.value;break;
+      case "piece":
+        if(w.original.unit!=="piece")return false;
+        net=m.ediblePerPiece===undefined?w.edibleGrams:m.ediblePerPiece*n;break;
+      default:return false;
+    }
+    if(net===null || Math.abs(net-w.edibleGrams)>1e-10 || (w.original.unit==="g" && net>n))return false;
+    net=w.edibleGrams;
+    if(w.yieldRatio===undefined)return net===w.referenceGrams;
+    const b=m.batch;
+    return !!b && b.catalogId===ref.catalogId && b.cookedNet/b.rawNet===w.yieldRatio &&
+      convertNet(net,m.state,m.state==="raw"?"cooked":"raw",b)===w.referenceGrams;
+  }
+  if(ref.catalogSnapshot!==localFoodCatalogSnapshot.version)return false;
   const actual = resolve(item.name,w.original,ref.catalogId,w.input);
   return !!actual && canonical(actual) === canonical(w);
 }

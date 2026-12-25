@@ -10,10 +10,16 @@ export function copyMealForDate(input: MealInput, date: string): MealInput {
   function renew(items: FoodItem[], live: boolean) {
     for (const item of items) {
       item.id = createId();
+      if(live && item.label?.personal) item.label=null;
+      if(live){
+        if(item.reference?.weight)item.quantity={...item.reference.weight.original};
+        item.reference=null;
+        delete item.localFoodMatch;
+      }
       if (live && item.label) {
         const nutrients = Object.fromEntries(
           Object.entries(item.label.nutrients).filter(([, fact]) =>
-            !fact?.note.includes("AI候选") || !["estimate", "unknown"].includes(fact.source),
+            (!fact?.note.includes("AI候选") && !fact?.note.startsWith("通用营养参考：")) || !["estimate", "unknown"].includes(fact.source),
           ),
         );
         item.label = item.label.entryMode === "package" || Object.keys(nutrients).length

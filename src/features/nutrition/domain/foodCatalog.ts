@@ -17,8 +17,6 @@ export interface FoodCatalogEntry extends LocalFoodEntry {
   portionNote: string;
 }
 
-// Preserve the legacy display order independently of the snapshot's stable ID order.
-const legacyOrder = ["usda:173424","usda:168484","usda:168483","usda:168249","usda:168312","usda:170427","usda:170497","usda:170457","usda:171287","usda:171413","usda:171411","usda:174205","srlegacy:05100","srlegacy:11216","srlegacy:16123"];
 // Compatibility hints are optional additions to the shared catalog contract.
 const compatibilityEntries: readonly (LocalFoodEntry & {
   legacy?: Partial<Pick<FoodCatalogEntry, "preparation" | "defaultGramsPerUnit" | "portionNote">>;
@@ -31,12 +29,7 @@ export const foodCatalog: readonly FoodCatalogEntry[] = compatibilityEntries
     defaultGramsPerUnit: entry.legacy?.defaultGramsPerUnit ?? null,
     portionNote: entry.legacy?.portionNote ?? "按实际可食部克重计算。",
     per100g: entry.nutrients,
-  }))
-  .sort((a, b) => {
-    const aIndex = legacyOrder.indexOf(a.id);
-    const bIndex = legacyOrder.indexOf(b.id);
-    return (aIndex < 0 ? legacyOrder.length : aIndex) - (bIndex < 0 ? legacyOrder.length : bIndex);
-  });
+  }));
 
 export function findFoodCandidates(name: string): readonly FoodCatalogEntry[] {
   const plain = name.replace(

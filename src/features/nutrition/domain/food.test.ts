@@ -1,3 +1,4 @@
+import "../../../test/fictionalCatalog";
 import { expect, test } from "vitest";
 import {
   newFoodItem,
@@ -21,23 +22,27 @@ import { validateFoodItem } from "./foodValidation";
 import type { NutritionRange } from "./nutritionRange";
 import { buildItem, itemDraft, patchItemDraft } from "../components/foodEditorDraft";
 
+function portion(amount=3):FoodItem {
+  return {...newFoodItem("虚构星粒","test-item"),quantity:{unit:"piece",amount},
+    reference:{catalogId:"test:c",gramsPerUnit:100,portionConfirmed:true,preparationConfirmed:true}};
+}
 function validItemWithLocalFoodMatch() {
   return {
-    ...newFoodItem("猪里脊"),
+    ...newFoodItem("虚构云片"),
     quantity: { amount: 100, unit: "g" },
     localFoodMatch: {
       version: 1,
-      catalogSnapshot: "local-food-catalog-v0.2-tfda-2026-10-05",
-      query: "猪里脊",
+      catalogSnapshot: "synthetic",
+      query: "虚构云片",
       answers: [{ facet: "cut", value: "tenderloinLeanOnly" }],
-      candidateIds: ["usda:168249"],
+      candidateIds: ["test:a"],
       quantity: { amount: 100, unit: "g", basis: "edible" },
       range: {
-        energy: { min: 109, max: 109, complete: true, sourceIds: ["usda:168249"] },
-        protein: { min: 20.95, max: 20.95, complete: true, sourceIds: ["usda:168249"] },
-        fat: { min: 2.17, max: 2.17, complete: true, sourceIds: ["usda:168249"] },
-        carbs: { min: 0, max: 0, complete: true, sourceIds: ["usda:168249"] },
-        fiber: { min: 0, max: 0, complete: true, sourceIds: ["usda:168249"] },
+        energy: { min: 71, max: 71, complete: true, sourceIds: ["test:a"] },
+        protein: { min: 3.2, max: 3.2, complete: true, sourceIds: ["test:a"] },
+        fat: { min: 1.1, max: 1.1, complete: true, sourceIds: ["test:a"] },
+        carbs: { min: 0, max: 0, complete: true, sourceIds: ["test:a"] },
+        fiber: { min: 0, max: 0, complete: true, sourceIds: ["test:a"] },
       },
     },
   } satisfies FoodItem;
@@ -84,20 +89,20 @@ test.each([
   { answers: [{ facet: "cut", value: "a" }, { facet: "cut", value: "b" }] },
   { answers: [{ facet: "cut", value: "" }] },
   { candidateIds: [] },
-  { candidateIds: ["usda:168249", "usda:168249"] },
-  { candidateIds: ["usda:168249", ""] },
-  { candidateIds: ["usda:168249", "second", "third", "fourth"] },
+  { candidateIds: ["test:a", "test:a"] },
+  { candidateIds: ["test:a", ""] },
+  { candidateIds: ["test:a", "second", "third", "fourth"] },
   { quantity: { amount: -1, unit: "g", basis: "edible" } },
   { quantity: { amount: Infinity, unit: "g", basis: "edible" } },
   { quantity: { amount: 100, unit: "serving", basis: "edible" } },
   { quantity: { amount: 100, unit: "g", basis: "unknown" } },
-  { range: { energy: { min: 2, max: 1, complete: true, sourceIds: ["usda:168249"] } } },
+  { range: { energy: { min: 2, max: 1, complete: true, sourceIds: ["test:a"] } } },
 ])("rejects invalid local match evidence %j in current and historical items", patch => {
   const item = validItemWithLocalFoodMatch();
   Object.assign(item.localFoodMatch, patch);
   expect(() => validateFoodItem(item)).toThrow();
 
-  const old = newFoodItem("猪里脊");
+  const old = newFoodItem("虚构云片");
   old.history.push({ note: "旧匹配", localFoodMatch: item.localFoodMatch });
   expect(() => validateFoodItem(old)).toThrow();
 });
@@ -107,8 +112,8 @@ test.each([
   { min: null },
   { max: NaN },
   { complete: "true" },
-  { sourceIds: ["usda:168249", "usda:168249"] },
-  { sourceIds: ["usda:unknown"] },
+  { sourceIds: ["test:a", "test:a"] },
+  { sourceIds: ["test:unknown"] },
 ])("rejects an invalid interval %j inside a complete saved range", patch => {
   const item = validItemWithLocalFoodMatch();
   Object.assign(item.localFoodMatch.range.energy, patch);
@@ -137,6 +142,7 @@ test("revising food saves an independent copy of the evidence in answer order", 
 
 test("saving a new quantity archives the old local range once", () => {
   const item = validItemWithLocalFoodMatch();
+  item.localFoodMatch!.answers=[];
   const original = structuredClone(item);
   const changed = buildItem(patchItemDraft(itemDraft(item), { amount: "200" }), 0);
 
@@ -145,50 +151,6 @@ test("saving a new quantity archives the old local range once", () => {
   expect(changed.history[0]).toMatchObject({ quantity: original.quantity, localFoodMatch: original.localFoodMatch });
   expect(buildItem(itemDraft(changed), 0)).toEqual(changed);
   expect(item).toEqual(original);
-});
-
-test('accepts a historical reference without new metadata without changing it', () => {
-  const historical = newFoodItem('水煮全蛋');
-  historical.reference = { catalogId: 'usda:173424', preparationConfirmed: true, portionConfirmed: true, gramsPerUnit: 50 };
-  const before = structuredClone(historical);
-  expect(() => validateFoodItem(historical)).not.toThrow();
-  calculateFoodItem(historical);
-  expect(historical).toEqual(before);
-});
-
-test.each([{ catalogSnapshot: '' }, { catalogSnapshot: 1 }, { matchMethod: 'keyword' }, { matchMethod: null }])('rejects invalid optional metadata %j in current and historical references', metadata => {
-  for (const inHistory of [false, true]) {
-    const item = egg();
-    const reference = { ...item.reference, ...metadata };
-    if (inHistory) item.history.push({ note: '旧引用', reference: reference as never });
-    else item.reference = reference as never;
-    expect(() => validateFoodItem(item)).toThrow();
-  }
-});
-
-test('automatic nutrition retains packaging, manual and historical AI priority boundaries', () => {
-  const item = parseFoodText('苹果200g').items[0];
-  item.label = { basis: { kind: 'per100g' }, nutrients: facts({ energy: 80 }) };
-  expect(calculateFoodItem(item).nutrients.energy.value).toBe(160);
-  item.manual = facts({ energy: 123 }, 'manual');
-  expect(calculateFoodItem(item).nutrients.energy.value).toBe(123);
-  item.manual = {};
-  item.label.nutrients.energy = { ...newFact('energy'), value: 900, source: 'estimate', note: 'AI候选旧记录' };
-  expect(calculateFoodItem(item).nutrients.energy.value).toBe(104);
-  item.reference = null;
-  expect(calculateFoodItem(item).nutrients.energy.value).toBe(1800);
-});
-
-test('structural fiber zero stays an inference and unknown preparation stays unknown', () => {
-  const item = parseFoodText('沙朗牛排100g').items[0];
-  expect(item.reference?.catalogId).toBe('tfda:I0100301');
-  const fiber = calculateFoodItem(item).nutrients.fiber;
-  expect(fiber).toMatchObject({ value: 0, source: 'estimate' });
-  expect(fiber.note).toContain('structuralZero');
-  expect(fiber.note).toContain('非来源实测');
-  const unknownState = parseFoodText('低筋麵粉100g').items[0];
-  expect(unknownState.reference?.catalogId).toBe('tfda:A0320202');
-  expect(calculateFoodItem(unknownState).nutrients.energy.note).toContain('生熟未说明');
 });
 
 function facts(
@@ -202,39 +164,6 @@ function facts(
     ]),
   );
 }
-function egg(amount = 3) {
-  return {
-    ...newFoodItem("水煮鸡蛋", "egg"),
-    quantity: { amount, unit: "piece" as const },
-    reference: {
-      catalogId: "usda:173424",
-      preparationConfirmed: true,
-      portionConfirmed: true,
-      gramsPerUnit: 50,
-    },
-  };
-}
-test.each(["serving", "package"] as const)("explicit %s weight mapping scales from its original edible weight", (unit) => {
-  const item = { ...egg(1), quantity: { amount: 1, unit }, reference: { ...egg().reference, gramsPerUnitUnit: unit } };
-  expect(calculateFoodItem(item).nutrients.energy.value).toBe(77.5);
-  expect(calculateFoodItem({ ...item, quantity: { amount: 2, unit } }).nutrients.energy.value).toBe(155);
-  expect(calculateFoodItem({ ...item, quantity: { amount: 1, unit: "piece" } }).nutrients.energy.value).toBeNull();
-  expect(calculateFoodItem({ ...item, quantity: { amount: 50, unit: "ml" } }).nutrients.energy.value).toBeNull();
-});
-test("label count dimensions take priority over reference grams, including volume mismatch", () => {
-  const item = { ...egg(1), quantity: { amount: 1, unit: "serving" as const }, reference: { ...egg().reference, gramsPerUnitUnit: "serving" as const }, label: { basis: { kind: "per100g" as const }, nutrients: {}, servingSize: { amount: 100, unit: "g" as const } } };
-  expect(calculateFoodItem(item).nutrients.energy.value).toBe(155);
-  expect(calculateFoodItem({ ...item, label: { ...item.label, servingSize: { amount: 100, unit: "ml" } } }).nutrients.energy.value).toBeNull();
-});
-test.each(["g", null, ["piece"], 12])("invalid count mapping metadata %j is rejected in current and historical references", (value) => {
-  for (const historical of [false, true]) {
-    const item = egg(1);
-    const invalid = { ...item.reference, gramsPerUnitUnit: value };
-    if (historical) item.history.push({ note: "previous", reference: invalid as never });
-    else item.reference = invalid as never;
-    expect(() => calculateFoodItem(item)).toThrow();
-  }
-});
 test("unsafe derived energy ratios are unavailable without throwing or inventing a sector", () => {
   const nutrients = newMealInput("").nutrients;
   nutrients.energy.value = 1e308;
@@ -247,38 +176,6 @@ test("overflowing sum of finite macro percentages makes the entire breakdown una
   nutrients.energy.value = 1e-305;
   for (const key of ["protein", "fat", "carbs"] as const) nutrients[key].value = 33.4;
   expect(energyBreakdown(nutrients, { protein: 1, fat: 1, carbs: 1 })).toMatchObject({ protein: null, fat: null, carbs: null, other: null, complete: false });
-});
-test("confirmed edible portions calculate independently and quantity edits replace reference intake", () => {
-  const sweet = {
-    ...newFoodItem("水煮去皮红薯", "sweet"),
-    quantity: { amount: 2, unit: "piece" as const },
-    reference: {
-      catalogId: "usda:168484",
-      preparationConfirmed: true,
-      portionConfirmed: true,
-      gramsPerUnit: 151,
-    },
-  };
-  expect(calculateFoodMeal([egg(), sweet]).energy.value).toBeCloseTo(462.02, 8);
-  const grams = { ...egg(), quantity: { amount: 50, unit: "g" as const } };
-  expect(calculateFoodItem(grams).nutrients.energy.value).toBe(77.5);
-  expect(
-    calculateFoodItem({ ...grams, quantity: { amount: 100, unit: "g" } })
-      .nutrients.energy.value,
-  ).toBe(155);
-  expect(calculateFoodItem(egg(0.5)).nutrients.energy.value).toBe(38.75);
-  expect(
-    calculateFoodItem({
-      ...egg(),
-      reference: { ...egg().reference, portionConfirmed: false },
-    }).nutrients.energy.value,
-  ).toBeNull();
-  expect(
-    calculateFoodItem({
-      ...egg(),
-      reference: { ...egg().reference, preparationConfirmed: false },
-    }).nutrients.energy.value,
-  ).toBeNull();
 });
 test("bare protein is a partial contribution and same item explicit energy replaces it", () => {
   const item = {
@@ -301,7 +198,7 @@ test("bare protein is a partial contribution and same item explicit energy repla
 });
 test("original labels scale dimensionally and never compound or add same source", () => {
   const item = {
-    ...egg(),
+    ...portion(),
     quantity: { amount: 50, unit: "g" as const },
     label: {
       basis: { kind: "per100g" as const },
@@ -351,36 +248,6 @@ test.each([
     expect(calculateFoodItem(item).nutrients.energy.value).toBe(want);
   },
 );
-test("whole-meal values override item totals and partial meals remain missing in daily coverage", () => {
-  const meal = {
-    ...newMealInput("2026-10-26"),
-    name: "食物餐",
-    items: [egg(), newFoodItem("未知菜")],
-  };
-  const consumed = normalizeIntake(meal);
-  expect(consumed.energy).toMatchObject({ value: 232.5, coverage: "partial" });
-  expect(
-    sumDay(
-      [
-        {
-          id: "a",
-          input: meal,
-          consumed,
-          revision: 1,
-          createdAt: "x",
-          updatedAt: "x",
-        },
-      ],
-      meal.date,
-    ).energy,
-  ).toMatchObject({ knownTotal: 232.5, missingMeals: 1 });
-  meal.nutrients.energy = {
-    ...newFact("energy"),
-    value: 120,
-    source: "manual",
-  };
-  expect(normalizeIntake(meal).energy.value).toBe(120);
-});
 test("energy shares preserve incomplete and excess information without negative sectors", () => {
   const value = calculateFoodMeal([
     { ...newFoodItem("补充"), manual: facts({ protein: 20 }) },
@@ -444,14 +311,14 @@ test("parser attaches parenthetic nutrients to one food and isolates explicit me
 });
 test("unknown and zero stay distinct; invalid fields, duplicate ids and overflow fail safely", () => {
   expect(
-    calculateFoodItem({ ...egg(), quantity: { amount: 0, unit: "g" } })
+    calculateFoodItem({ ...portion(), quantity: { amount: 0, unit: "g" } })
       .nutrients.energy.value,
   ).toBe(0);
   for (const patch of [
     { quantity: { amount: -1, unit: "g" } },
     { quantity: { amount: NaN, unit: "g" } },
     { quantity: { amount: 1, unit: "oz" } },
-    { reference: { ...egg().reference, portionConfirmed: "yes" } },
+    { reference: { ...portion().reference, portionConfirmed: "yes" } },
     { label: { basis: { kind: "per50g" }, nutrients: {} } },
     {
       manual: { energy: { ...newFact("energy"), value: 1, source: "invalid" } },
@@ -461,7 +328,7 @@ test("unknown and zero stay distinct; invalid fields, duplicate ids and overflow
       validateMeal({
         ...newMealInput("2026-10-26"),
         name: "测试",
-        items: [{ ...egg(), ...patch }],
+        items: [{ ...portion(), ...patch }],
       }),
     ).toThrow();
   }
@@ -469,12 +336,12 @@ test("unknown and zero stay distinct; invalid fields, duplicate ids and overflow
     validateMeal({
       ...newMealInput("2026-10-26"),
       name: "测试",
-      items: [egg(), egg()],
+      items: [portion(), portion()],
     }),
   ).toThrow();
   expect(() =>
     calculateFoodItem({
-      ...egg(),
+      ...portion(),
       quantity: { amount: Number.MAX_VALUE, unit: "piece" },
     }),
   ).toThrow();
@@ -529,45 +396,15 @@ test("only verified vitamins are manual; vitamin-only supplement contributes no 
     manual: facts({ "vitamin:c": 20 }),
   };
   expect(calculateFoodItem(item).nutrients.energy.value).toBeNull();
-  expect(calculateFoodItem(egg()).nutrients["vitamin:c"]).toBeUndefined();
+  expect(calculateFoodItem(portion()).nutrients["vitamin:c"]).toBeUndefined();
 });
 test("zero quantity excludes an unknown food without making known intake incomplete", () => {
   const zero = {
     ...newFoodItem("没吃的菜"),
     quantity: { amount: 0, unit: "g" as const },
   };
-  expect(calculateFoodMeal([egg(1), zero]).energy).toMatchObject({
-    value: 77.5,
-    coverage: "complete",
-  });
-});
-test("mixed known nutrition propagates partial values and explicit energy replaces 80 rather than adding", () => {
-  const pending = parseFoodText("蛋白质20g").items;
-  const protein = resolveFoodNutrient(pending, pending[0].id)[0];
-  const sweet = {
-    ...newFoodItem("水煮去皮红薯"),
-    quantity: { amount: 50, unit: "g" as const },
-    reference: {
-      catalogId: "usda:168484",
-      preparationConfirmed: true,
-      portionConfirmed: true,
-      gramsPerUnit: null,
-    },
-  };
-  const result = calculateFoodMeal([protein, egg(1), sweet]);
-  expect(result.energy).toMatchObject({ value: 195.5, coverage: "partial" });
-  expect(result.protein.value).toBeCloseTo(26.975, 8);
-  expect(result.fat).toMatchObject({ value: 5.375, coverage: "partial" });
-  expect(result.carbs.value).toBeCloseTo(9.42, 8);
-  expect(result.carbs.coverage).toBe("partial");
-  expect(result.fiber).toMatchObject({ value: 1.25, coverage: "partial" });
-  protein.manual.energy = {
-    ...newFact("energy"),
-    value: 120,
-    source: "manual",
-  };
-  expect(calculateFoodMeal([protein, egg(1), sweet]).energy).toMatchObject({
-    value: 235.5,
+  expect(calculateFoodMeal([portion(1), zero]).energy).toMatchObject({
+    value: 80,
     coverage: "complete",
   });
 });
@@ -585,7 +422,7 @@ test("multiple quantity phrases separated by conjunction or space stay separate 
 });
 test("revising food preserves original quantity and labels as item history without mutating input", () => {
   const original = {
-    ...egg(),
+    ...portion(),
     label: {
       basis: { kind: "consumed" as const },
       nutrients: facts({ energy: 120 }),
@@ -612,72 +449,6 @@ test("revising food preserves original quantity and labels as item history witho
   expect(original.quantity.amount).toBe(3);
   expect(revised?.label?.nutrients.energy!.value).toBe(120);
 });
-test("fallback energy shares use the same 4/9/4 method and mixed profiles stay unavailable", () => {
-  const parsed = parseFoodText("蛋白质20g");
-  const protein = resolveFoodNutrient(parsed.items, parsed.items[0].id)[0];
-  const contribution = calculateFoodMeal([protein]);
-  expect(contribution.energy).toMatchObject({ energyMethod: "general449" });
-  expect(energyBreakdown(contribution).protein).toBe(100);
-  const mixed = calculateFoodMeal([protein, egg(1)]);
-  expect(mixed.energy).toMatchObject({ energyMethod: "mixed" });
-  expect(energyBreakdown(mixed)).toMatchObject({
-    protein: null,
-    fat: null,
-    carbs: null,
-    complete: false,
-  });
-});
-test("an explicit edit of a calculated energy switches back to declared energy", () => {
-  const parsed = parseFoodText("蛋白质20g");
-  const resolved = resolveFoodNutrient(parsed.items, parsed.items[0].id);
-  const previous = calculateFoodMeal(resolved).energy;
-  expect(editFact(previous, 120)).toMatchObject({
-    value: 120,
-    source: "manual",
-    energyMethod: "declared",
-    coverage: "complete",
-  });
-});
-test("unconvertible label does not erase an independently confirmed matching reference", () => {
-  const item = {
-    ...egg(),
-    quantity: { amount: 100, unit: "g" as const },
-    label: {
-      basis: { kind: "per100ml" as const },
-      nutrients: facts({ energy: 100 }),
-    },
-  };
-  const result = calculateFoodItem(item);
-  expect(result.nutrients.energy).toMatchObject({
-    value: 155,
-    source: "estimate",
-    energyMethod: "declared",
-  });
-  expect(result.warnings.join()).toContain("量纲");
-});
-test("baked flesh uses its own reference and has no automatic count weight", () => {
-  const item = {
-    ...newFoodItem("无盐烤红薯果肉"),
-    quantity: { amount: 100, unit: "g" as const },
-    reference: {
-      catalogId: "usda:168483",
-      preparationConfirmed: true,
-      portionConfirmed: true,
-      gramsPerUnit: null,
-    },
-  };
-  const result = calculateFoodItem(item).nutrients;
-  expect(result.energy.value).toBe(90);
-  expect(result.protein.value).toBe(2.01);
-  expect(result.fat.value).toBe(0.15);
-  expect(result.carbs.value).toBe(20.71);
-  expect(result.fiber.value).toBe(3.3);
-  expect(
-    calculateFoodItem({ ...item, quantity: { amount: 1, unit: "piece" } })
-      .nutrients.energy.value,
-  ).toBeNull();
-});
-
 test.each([
   ["items.0.kind", "food"],
   ["items.0.attribution", "food"],

@@ -85,8 +85,7 @@ export function selectedPreparationEntry(item: FoodItem, name: string) {
   const selection = item.preparation?.referenceSelection;
   if (selection === "none") return undefined;
   const explicit = item.reference && foodCatalog.find(e =>
-    e.id === item.reference?.catalogId &&
-    (selection === "explicit" || !["usda:173424", "usda:168484", "usda:168483"].includes(e.id)));
+    e.id === item.reference?.catalogId);
   if (selection === "explicit") return explicit || undefined;
   return explicit || (item.preparation
     ? preparationCandidates(name, item.preparation.method)[0]

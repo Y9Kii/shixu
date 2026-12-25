@@ -1,5 +1,6 @@
 // Isolated bidirectional compatibility test. Only synthetic records and temporary SQLite.
 import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
 import {registerHooks} from "node:module";
 import {once} from "node:events";
 import {existsSync, mkdtempSync} from "node:fs";
@@ -46,8 +47,8 @@ async function compare(a,b) {
 }
 const python=process.platform==="win32"?".venv/Scripts/python.exe":".venv/bin/python";
 const dir=mkdtempSync(join(tmpdir(),"shixu-check-")),db=join(dir,"test.sqlite");
-function start(db) { return spawn(python,["-m","backend","--port","0"],{windowsHide:true,stdio:["ignore","pipe","inherit"],
-  env:{...process.env,SHIXU_DB:db,BIGMODEL_API_KEY:"",PYTHON_DOTENV_DISABLED:"1"}}); }
+function start(db,nutrition='') { return spawn(python,["-m","backend","--port","0"],{windowsHide:true,stdio:["ignore","pipe","inherit"],
+  env:{...process.env,SHIXU_DB:db,SHIXU_NUTRITION_DB:nutrition,BIGMODEL_API_KEY:"",PYTHON_DOTENV_DISABLED:"1"}}); }
 let server=start(db);
 const fetchReal=globalThis.fetch;
 try {
@@ -63,7 +64,7 @@ try {
   const pkg=newFoodItem("测试包装","package");
   pkg.quantity={amount:35.123456789,unit:"g"};
   const facts=newMealInput(date).nutrients;
-  facts.energy={...facts.energy,unit:"kJ",value:1000.123456789,source:"label"};
+  facts.energy={...facts.energy,unit:"kJ",value:1000.123456789,source:"label",note:"模拟识别后人工核对"};
   facts.protein={...facts.protein,value:0,source:"label"};
   facts["vitamin:d"]={...newFact("vitamin:d"),value:3.123456789,source:"label"};
   pkg.label={entryMode:"package",basis:{kind:"per100g"},nutrients:facts,packageSize:{amount:125.123456789,unit:"g"}};
@@ -105,18 +106,99 @@ try {
   assert.equal(restored.records[2].id,next.id);
   assert.ok(!restored.records.some(r=>r.id===removed.id));
   console.log("v1 → SQLite → clean v1: snapshots, source, portion, precision, zero, null, daily sums and mutation history OK");
-  async function restart(name) {
+  async function restart(name,nutrition) {
     if(server.exitCode===null){server.kill();await once(server,"exit")}
-    server=start(join(dir,name));
+    server=start(join(dir,name),nutrition);
     const lines=createInterface({input:server.stdout});
     origin=(await lines[Symbol.asyncIterator]().next()).value;
     assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
   }
-  await restart("history.sqlite");
-  const {checkHistory}=await import("./check-meal-history.mjs");
-  await checkHistory({live,restart,writes:()=>writes,legacy,recover,compare,
-    freeze:name=>execFileSync(python,["-m","backend.maintenance",join(dir,name),"freeze",join(dir,"history-copy.sqlite")],
-      {windowsHide:true})});
+  // Exercise an actual reopen of the paused, consistent snapshot, not an old v1 overwrite.
+  async function verifyFrozenCopy(source,copy,end) {
+    const read=file=>{
+      const db=new DatabaseSync(join(dir,file),{readOnly:true});
+      try{
+        assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
+        return Object.fromEntries(["state","meals","personalFoods","requests","template_requests"]
+          .map(table=>[table,db.prepare("SELECT * FROM "+table+" ORDER BY rowid").all()]));
+      }finally{db.close()}
+    };
+    const tables=read(source);
+    assert.equal(tables.state[0].paused,1);
+    assert.deepEqual(read(copy),tables);
+    const summaries=()=>Promise.all([7,30].map(days=>live.repository.summary(end,days)));
+    const windows=await summaries();
+    await restart(copy);
+    await assert.rejects(live.repository.create(input,"paused-test"),/暂停写入/);
+    execFileSync(python,["-m","backend.maintenance",join(dir,copy),"resume"],{windowsHide:true});
+    assert.deepEqual(await summaries(),windows);
+    tables.state[0].paused=0;
+    assert.deepEqual(read(copy),tables);
+    console.log("Snapshot reopened:",source,"meals/templates/requests/template requests",
+      tables.meals.length,tables.personalFoods.length,tables.requests.length,tables.template_requests.length,
+      "7/30 days unchanged");
+    return tables;
+  }
+  await verifyFrozenCopy("test.sqlite","copy.sqlite","2026-12-25");
+  await compare(clean,live);
+  await restart("roundtrip.sqlite");
+  await recover(live,await clean.backup.exportFile());
+  await compare(clean,live);
+  assert.equal((await live.lookupNutrition("虚构星粒")).mode,"builtin");
+  // A v1 reader must preserve the latest data, including a confirmed private portion.
+  const isolated=join(dir,"nutrition.sqlite");
+  execFileSync(python,["-c",[
+    "from pathlib import Path",
+    "import json,sys",
+    "from backend.test_private_food import synthetic,pf",
+    "p=Path(sys.argv[1])",
+    "raw=p.with_suffix('.json')",
+    "raw.write_text(json.dumps(synthetic('synthetic')),encoding='utf8')",
+    "pf.import_file(raw,p,p.parent/'roundtrip.sqlite',synthetic=True)",
+  ].join("\n"),isolated],{windowsHide:true});
+  const end="2027-01-03", repo=live.repository;
+  const beforeSwitch=(await repo.load()).records;
+  const archived=await live.personalRepository.list();
+  const summaries=()=>Promise.all([7,30].map(days=>repo.summary(end,days)));
+  const prior=await summaries();
+  await restart("roundtrip.sqlite",isolated);
+  assert.equal((await repo.load()).privateNutrition,true);
+  assert.deepEqual(await summaries(),prior);
+  assert.deepEqual((await repo.load()).records,beforeSwitch);
+  assert.deepEqual(await live.personalRepository.list(),archived);
+  assert.ok((await repo.frequent(end)).every(item=>!item.catalogId));
+  const ingredients=[];
+  for(const [term,extra] of [
+    ["虚构云翼尖",{leftovers:{state:"raw",bone:52,other:8}}],
+    ["虚构星粒",{state:"cooked",method:"steamed",batch:{rawNet:100,cookedNet:250,waterOnly:true,source:"test",version:"1"}}],
+  ]){
+    const [{ref,skin,method,state}]=(await live.lookupNutrition(term)).candidates;
+    const quantity={unit:"g",amount:200};
+    const {preview}=await live.lookupNutrition(term,{ref,state,method,skin,quantity,...extra});
+    assert.equal(preview.status,"ready");
+    ingredients.push({...newFoodItem(preview.name),quantity,label:preview.label});
+  }
+  assert.deepEqual(ingredients.map(i=>i.label.personal.referenceQuantity.amount),[140,80]);
+  const fresh={...newMealInput(end),name:"合成试验",items:ingredients};
+  const added=await repo.create(fresh,"trial");
+  const changed=await repo.update(added.id,{...fresh,name:"合成修改"},added.revision);
+  const discarded=await repo.create(fresh,"discard");
+  await repo.remove(discarded.id,discarded.revision);
+  const latest=[...beforeSwitch,changed];
+  await restart("roundtrip.sqlite",isolated);
+  assert.deepEqual((await repo.load()).records,latest);
+  const oldReader=legacy();
+  await recover(oldReader,await live.backup.exportFile());
+  await compare(oldReader,live);
+  execFileSync(python,["-m","backend.maintenance",join(dir,"roundtrip.sqlite"),"freeze",join(dir,"latest.sqlite")],
+    {windowsHide:true});
+  await verifyFrozenCopy("roundtrip.sqlite","latest.sqlite",end);
+  assert.ok(!(await repo.load()).privateNutrition);
+  await compare(oldReader,live);
+  await restart("fresh.sqlite");
+  await recover(live,await oldReader.backup.exportFile());
+  await compare(oldReader,live);
+  console.log("Synthetic private switch: latest edit and deletion, v1 reader, rollback and import OK");
 }finally{
   globalThis.fetch=fetchReal;
   if(server.exitCode===null){server.kill();await once(server,"exit")}

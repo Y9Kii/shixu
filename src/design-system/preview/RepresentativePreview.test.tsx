@@ -9,22 +9,22 @@ import { parseFoodText } from "../../features/nutrition/domain/foodParser";
 it("edits the same record through the editorial home and recomputes its real summary", async () => {
   window.history.replaceState(null, "", "#today");
   const repositories = await createPreviewRepositories("regular");
-  const before = (await repositories.repository.load()).records.find(record => record.input.name === "鸡胸肉炒杏鲍菇")!;
+  const before = (await repositories.repository.load()).records.find(record => record.input.name === "虚构云片拌星粒")!;
   render(<RepresentativePreview repositories={repositories} variant="b" page="diet" scene="regular" dark={false} showControls={false} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "鸡胸肉炒杏鲍菇的更多操作" }));
+  await user.click(await screen.findByRole("button", { name: "虚构云片拌星粒的更多操作" }));
   await user.click(screen.getByRole("button", { name: "编辑记录" }));
   const chicken = screen.getByRole("group", { name: "食物 1" });
   const amount = within(chicken).getByRole("textbox", { name: "食用数量" });
   await user.clear(amount);
   await user.type(amount, "100");
   await user.click(screen.getByRole("button", { name: "确认记录" }));
-  await waitFor(() => expect(screen.getByRole("region", { name: "今日摄入" })).toHaveTextContent("379.7"));
+  await waitFor(() => expect(screen.getByRole("region", { name: "今日摄入" })).toHaveTextContent("182.4"));
   const after = (await repositories.repository.load()).records;
   expect(after).toHaveLength(2);
   const changed = after.find(record => record.id === before.id)!;
   expect(changed.revision).toBe(before.revision + 1);
-  expect(changed.consumed.energy.value).toBeCloseTo(217.32, 2);
+  expect(changed.consumed.energy.value).toBeCloseTo(150.4, 2);
 });
 
 it("distinguishes recorded-but-unknown nutrition from a day without meals", async () => {

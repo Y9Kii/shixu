@@ -265,8 +265,8 @@ export function RecipeEditor({
           {needsWingChoice && <div className="field"><span>鸡翅规格</span><SelectField label="鸡翅规格" value={wingKind} onChange={value => setWingKind(value as typeof wingKind)} options={[
             { value: 'unknown', label: '待核对' }, { value: 'mid', label: '翅中', disabled:namedWhole }, { value: 'whole', label: '完整鸡翅', disabled:namedMid },
           ]} /></div>}
-          {needsWingChoice && wingKind === 'mid' && <p className="helper">翅中按25g可食部/个的产品估算情景，非统计来源或本人称重；采用后可在原料中修改。</p>}
-          {needsWingChoice && wingKind === 'whole' && <p className="helper">完整鸡翅按CNF参考49g可食部/个，不适用于翅中；采用后可修改。</p>}
+          {needsWingChoice && wingKind === 'mid' && <p className="helper">翅中可食部重量待核对。</p>}
+          {needsWingChoice && wingKind === 'whole' && <p className="helper">完整鸡翅可食部重量待核对。</p>}
           {needsColaChoice && <div className="field"><span>可乐参考类型</span><SelectField label="可乐参考类型" value={colaType} onChange={value => setColaType(value as typeof colaType)} options={[
             { value: 'unknown', label: '待核对' }, { value: 'regular', label: '普通含糖参考' }, { value: 'zero', label: '无糖参考' },
           ]} /></div>}

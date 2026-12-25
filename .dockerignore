@@ -46,3 +46,6 @@ backend/test_*.py
 **/.qa
 **/*.local
 **/shixu-backup-*.json
+**/*.sqlite*
+**/*.db*
+**/*.shixu-nutrition.json

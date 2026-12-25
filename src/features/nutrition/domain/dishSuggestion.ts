@@ -19,9 +19,8 @@ function weighingReference(ingredient: AiDishIngredient, weighing: Weighing) {
   const quantity = { amount: ingredient.amount, unit: ingredient.unit };
   const cooked = weighing === 'cooked';
   if (!cooked && /熟|炒|煎|炸|烤|炖|蒸|煮/.test(name)) return undefined;
-  const rawWholeEgg = !cooked && /^(鸡蛋|全蛋|蛋)$/.test(name) ? catalogEntryById('usda:171287')?.name : undefined;
   // Try the complete name first: words such as 生抽 use 生 as part of their identity.
-  for (const query of new Set([ingredient.name.trim(), name, cooked ? `${name}熟` : `${name}生原料`, rawWholeEgg])) {
+  for (const query of new Set([ingredient.name.trim(), name, cooked ? `${name}熟` : `${name}生原料`])) {
     if (!query) continue;
     const reference = automaticFoodReference(query, quantity);
     if (reference && catalogEntryById(reference.catalogId)?.attributes.state === (cooked ? 'cooked' : 'raw')) return reference;

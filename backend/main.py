@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from . import store
+from . import store, private_food
 from .api import Problem, body, install_guards
 from .dish import install_dish
 from .rules import rule, source
@@ -62,16 +62,16 @@ class Restore(Command):
 commands = TypeAdapter(Annotated[Create | Remove | Update | Settings | Restore, Field(discriminator="action")])
 
 
-def execute(path, raw):
+def execute(path, raw, nutrition=None):
     cmd = commands.validate_python(raw)
     domain = cmd.domain
     with store.session(path, write=True) as db:
         state = db.execute("SELECT * FROM state").fetchone()
         result = None
         if isinstance(cmd, Create):
-            result = store.create(db, domain, cmd)
+            result = store.create(db, domain, cmd, nutrition)
         elif isinstance(cmd, (Update, Remove)):
-            result = store.change(db, domain, cmd)
+            result = store.change(db, domain, cmd, nutrition)
         elif isinstance(cmd, Settings):
             if state["settings_version"] != cmd.version:
                 store.conflict()
@@ -99,8 +99,16 @@ def check_dates(request, day, start, end):
         raise Problem(400, "invalid_date", "请指定单日或完整起止日期，格式为 YYYY-MM-DD。") from None
 
 
-def create_app(path, *, allowed=(), **dish):
+def create_app(path, *, allowed=(), nutrition=None, **dish):
     source()  # Fail before touching storage if the deployment is incomplete.
+    if nutrition is not None:
+        from contextlib import closing
+        try:
+            nutrition = private_food.external(nutrition, path)
+            with closing(private_food.connect(nutrition)):
+                pass
+        except (ValueError, sqlite3.Error, OSError, TypeError):
+            raise RuntimeError("个人营养库不可用，请检查配置、许可和文件。") from None
     store.init(path)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_guards(app, allowed)
@@ -110,6 +118,13 @@ def create_app(path, *, allowed=(), **dish):
     async def unavailable(_, error):
         from .api import response
         return response(Problem(503, "database", "无法访问记录库，请保留输入并检查存储。"))
+
+    @app.post("/api/nutrition")
+    async def nutrition_lookup(request: Request):
+        try:
+            return await run_in_threadpool(private_food.query, nutrition, await body(request))
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            raise Problem(400, "nutrition", "请检查个人食材、称重或样品条件。") from None
 
     @app.get("/api/meals")
     def meals(request: Request, day: str | None = None, start: str | None = None, end: str | None = None,
@@ -121,9 +136,10 @@ def create_app(path, *, allowed=(), **dish):
             check_dates(request, frequentOn, None, None)
         with store.session(path) as db:
             if frequentOn is not None:
-                return store.frequent(db, frequentOn)
+                return store.frequent(db, frequentOn, personal=nutrition is not None)
             state = db.execute("SELECT settings, settings_version FROM state").fetchone()
             return dict(settings=json.loads(state[0]), settingsVersion=state[1],
+                        **({"privateNutrition": True} if nutrition is not None else {}),
                         records=store.records(db, "meals", day, start=start, end=end))
 
     @app.get("/api/personal-foods")
@@ -140,7 +156,7 @@ def create_app(path, *, allowed=(), **dish):
     @app.post("/api/write")
     async def write(request: Request):
         try:
-            return await run_in_threadpool(execute, path, await body(request, store.LIMIT + 2048))
+            return await run_in_threadpool(execute, path, await body(request, store.LIMIT + 2048), nutrition)
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
             raise Problem(400, "invalid_data", "记录、目标或营养快照无效，未保存。请检查输入。") from None
 

@@ -111,7 +111,8 @@ export function parseFoodQuery(rawName: string): FoodQuery {
     modifiers = "";
   }
   if (attributes.category === "egg") explicitFacets.push("category");
-  applySpecies(modifiers, attributes, explicitFacets);
+  // These identity words must remain atomic even when no samples are installed.
+  applySpecies(modifiers.replace(/牛奶|牛乳|牛油果|羊角豆|[鸡雞]豆|墨[鱼魚]|八爪[鱼魚]|[鸡雞]蛋/g,""), attributes, explicitFacets);
   applyCut(modifiers, attributes, explicitFacets);
   applyState(normalizedName, rawName, attributes, explicitFacets);
   applySkin(normalizedName, attributes, explicitFacets);

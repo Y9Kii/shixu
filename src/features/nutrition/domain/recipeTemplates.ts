@@ -5,10 +5,7 @@ import { isNoAddedOil } from "../../../../shared/dishPreparation.ts";
 export function recipeTemplate(name: string, description = ""): { name: string; ingredients: FoodItem[] } | null {
   const trimmed = name.trim();
   if (!/^(番茄|西红柿)炒(鸡蛋|蛋)$/.test(trimmed)) return null;
-  const ingredients = [
-    ["番茄(生)", "usda:170457"],
-    ["鸡蛋(生)", "usda:171287"],
-  ].map(([ingredient, catalogId]) => {
+  const ingredients = ["番茄(生)", "鸡蛋(生)"].map(ingredient => {
     const facts = dishIngredientFacts(ingredient, description);
     const cooked = facts.weighing === "cooked";
     const item = newFoodItem(cooked ? ingredient.replace("(生)", "(熟)") : ingredient);
@@ -21,10 +18,9 @@ export function recipeTemplate(name: string, description = ""): { name: string; 
       return item;
     }
     item.preparation = {
-      method: "生食", referenceSelection: "explicit",
+      method: "生食", referenceSelection: "none",
       note: (facts.quantity?.approximate ? "原文为近似量，按所写数值计算。" : "") + "原料按生的可食部基准；烹饪损耗未调整。",
     };
-    item.reference = { catalogId, preparationConfirmed: true, portionConfirmed: true, gramsPerUnit: null };
     return item;
   });
   const clauses = description.split(/[，、,；;。\n]/).map(value => value.trim());

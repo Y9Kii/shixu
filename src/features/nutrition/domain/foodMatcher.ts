@@ -5,6 +5,7 @@ import { parseFoodQuery, type FoodQuery } from "./foodQuery";
 import { searchAliases } from "./foodNames";
 import { identifyFood, foodForReference } from "./foodIdentity";
 const snapshot: LocalFoodCatalogSnapshot = bundledSnapshot;
+import {usingPersonalNutrition} from "./nutritionMode";
 export type MatchMethod = "canonical" | "alias" | "keyword";
 export interface RankedFoodCandidate {
   entry: LocalFoodEntry;
@@ -79,6 +80,7 @@ function candidateLimit(limit: number): number {
 }
 
 export function retrieveFoodCandidates(query: FoodQuery, limit = 3): RankedFoodCandidate[] {
+  if(usingPersonalNutrition())return [];
   const identity = identifyFood(query.normalizedName).identity;
   return snapshot.entries.map(entry => rankEntry(query, entry))
     .filter(candidate => !identity || !candidate || identity.weighing !== "gross" ||
@@ -113,6 +115,7 @@ function promptFor(facet: FoodFacet, entries: readonly LocalFoodEntry[], values?
 }
 
 export function matchLocalFood(rawName: string, options: FoodMatchOptions = {}): FoodMatchResult {
+  if(usingPersonalNutrition())return {confidence:"low",automaticId:null,candidates:[],clarification:null};
   const query = parseFoodQuery(rawName);
   // Every answer consumes a turn, including "unsure". Extra answers cannot reopen the flow.
   const answers = Object.entries(options.selections ?? {}).filter(([facet, value]) =>
