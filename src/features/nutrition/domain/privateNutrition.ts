@@ -85,6 +85,15 @@ export function checkSample(ref:Ref){
   return true;
 }
 
+// A product changes the label, not how the portion was weighed. Only a
+// measured water-only batch can link cooked grams to the raw product.
+export function productFitsPortion(s:Selection, ref:Attributes){
+  if(s.skin!==ref.skin || s.leftovers || s.edibleGrams!==undefined || s.basis==="gross")return false;
+  if(!s.batch)return s.state===ref.state && s.method===ref.method;
+  return s.batch.waterOnly && s.quantity.unit==="g" && s.state==="cooked" &&
+    s.method==="boiledSteamed" && ref.state==="raw" && ref.method==="raw";
+}
+
 // The public bundle has the rules only. Receipts capture the confirmed portion, never the source table.
 export function privatePreview({mode,credit,info,ref,request,samples}:{
   mode:Snapshot["mode"];credit:string;info:Candidate;ref:Ref;request:Request;samples?:Ref[];
@@ -94,7 +103,7 @@ export function privatePreview({mode,credit,info,ref,request,samples}:{
   const {amount,unit}=s.quantity;
   let productChoice:Snapshot["productChoice"];
   if(samples || ref.product){
-    if(!s.revision || s.batch || s.leftovers || s.edibleGrams!==undefined || s.basis==="gross")return pending;
+    if(!s.revision || (samples && s.batch) || !productFitsPortion(s,ref))return pending;
     if(samples){
       if(samples.length<2 || !s.ref.startsWith("cn:range-"))return pending;
       const portions=samples.map(r=>({r,values:previewSample(r.sample,s.quantity)?.values}));
@@ -110,7 +119,6 @@ export function privatePreview({mode,credit,info,ref,request,samples}:{
       }
       productChoice={kind:"estimate",used:ref.id,product:ref.product!,ranges};
     }else productChoice={kind:"confirmed",used:ref.id,product:ref.product!};
-    if(s.state!==ref.state)return pending;
   }
   if(s.skin!==ref.skin || (!samples && ref.id!==s.ref) || (ref.state===s.state && ref.method!==s.method))return pending;
   if(unit!=="g" && (s.edibleGrams!==undefined||s.leftovers||s.batch||s.basis==="gross"))return pending;

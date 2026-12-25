@@ -31,11 +31,12 @@ function valueNote(partial: boolean, traces: number, estimated: boolean) {
   ].filter(Boolean).join(" · ");
 }
 
-export function factNote(fact: NutrientFact, traces = 0) {
-  return fact.value == null ? "" : valueNote(fact.coverage === "partial", traces, fact.source === "estimate");
+export function factNote(fact: NutrientFact, traces = 0, hasMissing = false) {
+  if (fact.value == null) return traces && hasMissing ? "另有缺项" : "";
+  return valueNote(fact.coverage === "partial", traces, fact.source === "estimate");
 }
 
 export function dailyNote(total?: NutrientTotal, sharedCoverage = false) {
-  if (total?.knownTotal == null) return "";
+  if (total?.knownTotal == null) return total?.traces && total.hasUnknown ? "另有缺项" : "";
   return valueNote(!sharedCoverage && total.missingMeals > 0, total.traces ?? 0, total.hasEstimate);
 }

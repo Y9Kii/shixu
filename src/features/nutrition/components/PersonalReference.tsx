@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ingredientTerm, lookupNutrition, personalTerm } from "../data/apiRepository";
 import { usingPersonalNutrition } from "../domain/nutritionMode";
-import type { Candidate, NutritionResult, Option, Selection, Snapshot } from "../domain/privateNutrition";
+import { productFitsPortion, type Candidate, type NutritionResult, type Option, type Selection, type Snapshot } from "../domain/privateNutrition";
+import { canonical } from "../domain/canonical";
 import { parseOptionalNumber } from "../domain/validation";
 import { SelectField } from "../../../shared/SelectField";
 import { factsDraft, unitNames, type ItemDraft } from "./foodEditorDraft";
@@ -15,7 +16,7 @@ const basisName: Record<string,string> = { per100g:"每 100 克可食部", per10
 function Receipt({snapshot:p,preview=false}:{snapshot:Snapshot;preview?:boolean}) {
   const show = (v:number|null|"trace",unit:string) =>
     v===null ? "未知" : v==="trace" ? "微量" : numberText(v)+unit;
-  const v=p.values, q=p.referenceQuantity, choice=p.productChoice;
+  const v=p.values, q=p.referenceQuantity, choice=p.productChoice, s=p.request.selection;
   const digits=(n:number)=>Number(n.toFixed(3));
   const range=choice?.kind==="estimate"?choice.ranges:undefined;
   const names={energy:"能量",protein:"蛋白质",fat:"脂肪",carbs:"碳水",fiber:"纤维",sodium:"钠"};
@@ -32,7 +33,9 @@ function Receipt({snapshot:p,preview=false}:{snapshot:Snapshot;preview?:boolean}
       </details>
     </>}
     {choice && <p>{range?"计算参考，未确认商品":preview?"待确认商品":"已确认商品"} · {choice.product.title} · {choice.product.pack}</p>}
-    <p>{p.mode==="synthetic"?"虚构测试 · ":""}{p.name} · 核算量 {numberText(q.amount!)} {unitNames[q.unit]}</p>
+    <p>{p.mode==="synthetic"?"虚构测试 · ":""}{p.name} · {s.batch && s.state==="cooked"
+      ? `熟重 ${numberText(s.quantity.amount)} 克 · 同批折算生重 ${numberText(q.amount!)} 克`
+      : `核算量 ${numberText(q.amount!)} ${unitNames[q.unit]}`}</p>
     <p>能量 {show(v.energy," kcal")} · 蛋白质 {show(v.protein," g")} · 脂肪 {show(v.fat," g")} · 碳水 {show(v.carbs," g")} · 纤维 {show(v.fiber," g")} · 钠 {show(v.sodium," mg")}</p>
     <p>致敏信息 {p.notices.map(n=>(n.status==="contains"?"含有":"可能含有")+n.category+"（"+n.source+"）").join("、")||"未知，请核对实际包装"}</p>
     <p style={{overflowWrap:"anywhere"}}>{p.source} · {p.version} · {p.code} · {p.conditions} · {p.credit}</p>
@@ -94,9 +97,10 @@ function Lookup({row,change,replacing=false}:Props & {replacing?:boolean}) {
           description:c.ref?[c.conditions,basisName[c.unit??""],c.ref].join(" · "):"请选择具体部位",
         })),
       ]}/>}
-      {candidate?.options && <ProductPicker key={selected} row={row} change={change}
-        term={term} candidate={candidate} replacing={replacing}/>}
-      {candidate?.ref && !replacing && <Weigh key={selected} row={row} change={change} term={term} candidate={candidate} result={result}/>}
+      {candidate?.ref && !replacing
+        ? <Weigh key={selected} row={row} change={change} term={term} candidate={candidate} result={result}/>
+        : candidate?.options && <ProductPicker key={selected} row={row} change={change}
+            term={term} candidate={candidate} replacing={replacing}/>}
       {replacing && candidate && !candidate.options && <p className="helper">当前没有可选的商品标签。</p>}
     </>}
   </div>;
@@ -108,8 +112,11 @@ function ProductPicker({row,change,term,candidate,replacing}:Props & {term:strin
   const [draft,setDraft]=useState<NutritionResult["preview"]>();
   const [error,setError]=useState("");
   const unit=row.unit;
+  const previous=row.item.label?.personal;
+  const portion=previous?.request.selection;
   const options=candidate.options!.filter(o=>o.unit===(unit==="g"?"per100g":unit==="ml"?"per100ml":""));
-  const products=options.filter(o=>o.product);
+  const products=options.filter(o=>o.product && (!previous ||
+    (previous.food===candidate.food && productFitsPortion(previous.request.selection,o))));
   const ranges=options.filter(o=>o.count);
   async function preview(o:Option){
     setDraft(undefined);setError("");setPicked(o.ref);
@@ -117,22 +124,28 @@ function ProductPicker({row,change,term,candidate,replacing}:Props & {term:strin
     try {
       const amount=parseOptionalNumber(row.amount);
       if(!amount||amount<=0||(unit!=="g"&&unit!=="ml")){setError("请先确认用量和单位。");return}
-      const {preview}=await lookupNutrition(term,{ref:o.ref,revision:o.revision,state:o.state,
-        method:o.method,skin:o.skin,quantity:{amount,unit}});
-      if(preview?.status!=="ready"||preview.label.personal?.food!==candidate.food)throw Error();
+      if(portion && (portion.quantity.amount!==amount || portion.quantity.unit!==unit))throw Error();
+      const selection:Selection=portion ? {...portion,ref:o.ref,revision:o.revision} :
+        {ref:o.ref,revision:o.revision,state:o.state,method:o.method,skin:o.skin,quantity:{amount,unit}};
+      const {preview}=await lookupNutrition(term,selection);
+      if(preview?.status!=="ready" || preview.label.personal?.food!==candidate.food ||
+          canonical(preview.label.personal.request.selection)!==canonical(selection) ||
+          (previous && canonical(preview.label.personal.referenceQuantity)!==canonical(previous.referenceQuantity)))throw Error();
       setDraft(preview);
     }catch{setError("商品或份量已变化，请重新查询并核对。")}
     finally{setBusy(false)}
   }
   return <fieldset disabled={busy}>
     <legend>{candidate.name} · 商品标签</legend>
-    {!products.length && <p className="helper">仅有{[...new Set(candidate.options!.map(o=>basisName[o.unit]))].join("、")}的标签，请核实实际用量与单位。</p>}
+    {!products.length && <p className="helper">{replacing
+      ? "没有与本次称重和做法匹配的商品，已保留原参考。请核对食材、状态和单位。"
+      : `仅有${[...new Set(candidate.options!.map(o=>basisName[o.unit]))].join("、")}的标签，请核实实际用量与单位。`}</p>}
     {!replacing && ranges.map(o=><button type="button" key={o.ref} className="text-button" onClick={()=>preview(o)}>
       查看同类商品估算 · {o.count} 款 · {o.method==="raw"?"原品":o.method}</button>)}
     {products.length>0 && <SelectField label="选择具体商品" value={products.some(o=>o.ref===picked)?picked:""}
       onChange={v=>{const o=products.find(x=>x.ref===v);if(o)void preview(o);else{setPicked("");setDraft(undefined)}}}
       options={[{value:"",label:"按实际包装选择"},...products.map(o=>({value:o.ref,
-        label:o.product!.title,description:[o.product!.brand,o.product!.pack,o.version,basisName[o.unit]].join(" · ")}))]}/>}
+        label:o.product!.title,description:[o.product!.brand,o.product!.pack,o.version,o.state==="raw"?"原品":"熟制",basisName[o.unit]].join(" · ")}))]}/>}
     {error && <p role="alert" className="helper">{error}</p>}
     {draft?.status==="ready" && <>
       <Receipt snapshot={draft.label.personal!} preview/>
@@ -152,6 +165,10 @@ function Weigh({row,change,term,candidate:c,result}:Props & {term:string;candida
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const gross=c.basis!=="edible";
+  // A single candidate opens automatically. With multiple candidates the user
+  // explicitly selected a sample, so respect its preparation for labels too.
+  const options=result.candidates.length===1 ? c.options : c.options?.filter(o=>
+    o.state===c.state && o.method===c.method && o.skin===c.skin);
   const canConvert=row.unit==="g" && c.state==="raw" && !result.candidates.some(other=>
     other.food===c.food && other.state==="cooked" && other.skin===c.skin && other.unit==="per100g");
   function reset(){setPreview(undefined);setError("")}
@@ -191,7 +208,9 @@ function Weigh({row,change,term,candidate:c,result}:Props & {term:string;candida
     } catch(e){setError(e instanceof Error?e.message:"请重新核对。")}
     finally {setBusy(false)}
   }
-  return <fieldset disabled={busy}>
+  return <>
+  {!!options?.length && !batch && <ProductPicker row={row} change={change} term={term} candidate={{...c,options}} replacing={false}/>}
+  <fieldset disabled={busy}>
     <legend>{batch?"熟重":stateName[c.state!]+"重"} · {basisName[c.unit??""]}</legend>
     {gross && <>
       <SelectField label="称重方式" value={basis} options={[
@@ -206,6 +225,8 @@ function Weigh({row,change,term,candidate:c,result}:Props & {term:string;candida
     {canConvert && <label className="helper"><input type="checkbox" checked={batch}
       onChange={e=>{reset();setBatch(e.target.checked)}}/> 本次称熟重，确认同批只加水蒸煮</label>}
     {batch && <>{input("raw","同批生净重（克）")}{input("cooked","同批熟净重（克）")}</>}
+    {batch && options?.some(o=>o.product && o.state==="raw" && o.unit==="per100g" && o.skin===c.skin) &&
+      <p className="helper">先采用本次份量，再改选具体商品。</p>}
     <button type="button" className="text-button" onClick={calculate}>核对本次份量</button>
     {error && <p role="alert" className="helper">{error}</p>}
     {preview?.status==="ready" && <>
@@ -215,5 +236,6 @@ function Weigh({row,change,term,candidate:c,result}:Props & {term:string;candida
         item:{...row.item,name:preview.name,quantity:preview.quantity,label:preview.label,reference:null},
       })}>采用本次份量</button>
     </>}
-  </fieldset>;
+  </fieldset>
+  </>;
 }
