@@ -2,7 +2,7 @@
 
 本版默认使用空营养目录。可以直接手填、按包装标注计算、保存和回查。可选个人库只供本机读取。
 
-**版本边界**　自[程序与营养库分离的首个提交](https://github.com/Y9Kii/shixu/commit/0ba4a7e68acd5733728fc2a8a57e5ed1f0f4f53f)起，食序将程序与营养数据库分开。当前源码快照及由此构建的新安装包不附带真实营养数据库。[v1.2.0](https://github.com/Y9Kii/shixu/tree/v1.2.0) 等历史版本仍保留当时使用的第三方营养参考，适用各版本的来源与许可说明。完整 Git 历史仍可访问这些文件。只需要本版源码时，请下载对应提交的源码归档。
+**版本边界**　自 [v1.3.0](docs/releases/1.3.0.md) 起，食序将程序与营养数据库分开。当前源码快照及由此构建的新安装包不附带真实营养数据库。[v1.2.0](https://github.com/Y9Kii/shixu/tree/v1.2.0) 等历史版本仍保留当时使用的第三方营养参考，适用各版本的来源与许可说明。完整 Git 历史仍可访问这些文件。只需要本版源码时，请下载对应提交的源码归档。
 
 > **数据使用声明**
 >
@@ -72,6 +72,18 @@ if ($LASTEXITCODE -eq 0) { npm run dev:manual }
 **包装食品识别** 随 `npm run dev` 启用。首次启动需联网安装锁定的 OCR 依赖、下载并校验两份官方模型。后续启动复用本地缓存。进入「记一餐 → 包装食品」，选图后本机预填，核对并保存后进入原有历史。手机和电脑可使用同一[局域网地址](docs/standards/build-and-ci.md#包装食品本地识别)，通过受保护的服务共享同一记录库。识别质量结论见[评测硬门槛](docs/ocr/评测硬门槛.md)。
 
 项目定位、当前实现和版本条件分别见[文档导航](docs/index.md)、[当前交接](docs/handoff/CURRENT.md)、[产品愿景](docs/product/vision.md)和[产品路线图](docs/product/roadmap.md)。特定日期的测试数字与实际操作保留在验收证据中，不在README中冒充永久当前状态。
+
+## Docker 即用版
+
+首次安装可使用 Linux/amd64 镜像 `ghcr.io/y9kii/shixu:v1.3.0`。在全新的目录放入本版 [compose.yaml](compose.yaml)，用 PowerShell 执行以下命令。
+
+```powershell
+$env:SHIXU_IMAGE = "ghcr.io/y9kii/shixu:v1.3.0"
+docker compose pull
+docker compose up -d --no-build --wait
+```
+
+打开 [本机食序](http://127.0.0.1:5173/)。已有记录的实例请先阅读[升级与回退](docs/releases/1.3.0.md)，保留原 Compose 项目名和数据卷。旧镜像仍含旧版营养目录。
 
 ## Docker 本机构建
 
