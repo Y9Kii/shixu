@@ -1,6 +1,8 @@
 # 产品版本登记
 
-更新于 2026-12-25。产品版本与界面、备份格式和模型版本分别维护。当前应用包为 1.3.0，版本与镜像状态以 [GitHub Releases](https://github.com/Y9Kii/shixu/releases) 和 [GHCR](https://github.com/Y9Kii/shixu/pkgs/container/shixu) 为准。
+更新于 2026-12-25。产品版本与界面、备份格式和模型版本分别维护。当前源码包为 1.4.0-rc.1，最新正式版为 1.3.0。版本与镜像状态以 [GitHub Releases](https://github.com/Y9Kii/shixu/releases) 和 [GHCR](https://github.com/Y9Kii/shixu/pkgs/container/shixu) 为准。
+
+**[v1.4.0 候选版](1.4.0.md)** 尚未发布。范围见 [Unreleased](../../CHANGELOG.md#unreleased)。应用候选版本和记录库结构分别管理，候选提交不创建正式标签。
 
 | 版本 | 日期（北京时间） | 变化与数据边界 |
 | --- | --- | --- |

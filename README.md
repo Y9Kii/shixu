@@ -1,6 +1,17 @@
 # 食序 · 轻盈日常
 
-本版默认使用空营养目录。可以直接手填、按包装标注计算、保存和回查。个人库留在电脑上，默认只供本机查询。许可允许时可[显式开启本人手机核对](data/nutrition/大陆食材来源与隔离验证.md#本人手机核对)。
+食序是一款本地优先的饮食记录应用。用户记录吃了什么、吃了多少，应用根据可核对的资料计算营养。某种食材缺少蛋白质数据时，其他食材的蛋白质仍计入已知小计，整餐可以直接保存。
+
+**当前源码为 [v1.4.0 候选版](docs/releases/1.4.0.md)（1.4.0-rc.1），尚未发布。** 最新正式版为 [v1.3.0](https://github.com/Y9Kii/shixu/releases/tag/v1.3.0)。体验候选功能请使用本分支源码。下方即用镜像对应正式版。
+
+| 使用场景 | 应用如何处理 | 代码入口 |
+| --- | --- | --- |
+| 记下一餐 | React 草稿保留原话、用量和份额。包装照片由浏览器本地识别，用户确认后保存 | [记餐编辑器](src/features/nutrition/components/FoodMealEditor.tsx) |
+| 拆分一道菜 | 用户主动请求 AI 候选，按原文核对用量，再按食材查询可选个人库 | [拆菜](src/features/nutrition/components/DishSuggestion.tsx) |
+| 暂时不知道品牌 | 同类样品足够且口径一致时显示区间。确认估算后可改选具体商品，只替换这一项 | [查询与分组](backend/private_food.py) · [份量与选品](src/features/nutrition/domain/privateNutrition.ts) |
+| 回查历史 | FastAPI 校验保存请求，SQLite 留存本次依据。7 天和 30 天统计分别展示已知累计与完整记录日均 | [记录与事务](backend/store.py) · [区间统计](src/features/nutrition/domain/mealWindow.ts) |
+
+默认使用空营养目录，可直接手填、按包装标注计算、保存和回查。自动查库与商品区间需要自行配置有权使用的资料。个人库保存在电脑上，默认仅限本机。满足资料许可等条件时可[显式开启本人手机核对](data/nutrition/大陆食材来源与隔离验证.md#本人手机核对)。
 
 **版本边界**　自 [v1.3.0](docs/releases/1.3.0.md) 起，食序将程序与营养数据库分开。当前源码快照及由此构建的新安装包不附带真实营养数据库。[v1.2.0](https://github.com/Y9Kii/shixu/tree/v1.2.0) 等历史版本仍保留当时使用的第三方营养参考，适用各版本的来源与许可说明。完整 Git 历史仍可访问这些文件。只需要本版源码时，请下载对应提交的源码归档。
 
@@ -27,7 +38,7 @@ Remove-Item Env:SHIXU_NUTRITION_DB -ErrorAction SilentlyContinue
 npm run dev:manual -- --port 5173 --strictPort
 ```
 
-打开 [本机食序](http://127.0.0.1:5173/)。输入食物和克重，缺少营养依据时保留待补，确认后保存。Ctrl+C 停止服务。正常使用时请配置自己的持久记录路径并做好备份。
+打开 [本机食序](http://127.0.0.1:5173/)。输入食物和克重，缺少营养依据时显示未知，仍可保存。Ctrl+C 停止服务。正常使用时请配置自己的持久记录路径并做好备份。
 
 ### 显式运行虚构示例
 
@@ -35,7 +46,7 @@ npm run dev:manual -- --port 5173 --strictPort
 
 ```powershell
 npm run rules:build
-.venv/Scripts/python -m unittest -v backend.test_private_food
+.venv/Scripts/python -m unittest -v backend.test_private_food backend.test_product_ranges backend.test_window
 node scripts/check-migration.mjs
 ```
 
@@ -51,10 +62,6 @@ npm run rules:build
 if ($LASTEXITCODE -eq 0) { npm run dev:manual }
 ```
 
-先记吃了什么，再核对份量和营养。手机优先，兼顾电脑回看。
-
-一个以真实饮食记录为场景的 React / TypeScript 项目：AI只提出可编辑候选，营养来自可追溯参考与确定性计算；未知值、部分覆盖和本人食用比例在数据与界面中分别表达。
-
 ## 项目阅读入口
 
 | 可以核查的能力 | 对应实现与说明 |
@@ -67,13 +74,11 @@ if ($LASTEXITCODE -eq 0) { npm run dev:manual }
 本项目使用AI协助需求整理、代码实现、测试和审查；实现行为与限制以代码、可复现测试和决策记录为准。当前没有公网账户或云同步。本地试用与镜像分发均不代表已部署线上服务。
 
 
-当前为 **本地/局域网试用的轻量记餐原型**。支持随手记餐、包装数值换算、个人营养参考、食材配方、再记一次、个人常吃、用户触发的 AI 拆菜候选，以及可选本机食材库和确定性计算。普通食物已有输入、结果与核对流程。公网账户、云同步及餐食照片尚未实现。
-
 **包装食品识别** 随 `npm run dev` 启用。首次启动需联网安装锁定的 OCR 依赖、下载并校验两份官方模型。后续启动复用本地缓存。进入「记一餐 → 包装食品」，选图后本机预填，核对并保存后进入原有历史。手机和电脑可使用同一[局域网地址](docs/standards/build-and-ci.md#包装食品本地识别)，通过受保护的服务共享同一记录库。识别质量结论见[评测硬门槛](docs/ocr/评测硬门槛.md)。
 
 项目定位、当前实现和版本条件分别见[文档导航](docs/index.md)、[当前交接](docs/handoff/CURRENT.md)、[产品愿景](docs/product/vision.md)和[产品路线图](docs/product/roadmap.md)。特定日期的测试数字与实际操作保留在验收证据中，不在README中冒充永久当前状态。
 
-## Docker 即用版
+## Docker 即用版（已发布的 v1.3.0）
 
 首次安装可使用 Linux/amd64 镜像 `ghcr.io/y9kii/shixu:v1.3.0`。在全新的目录放入本版 [compose.yaml](compose.yaml)，用 PowerShell 执行以下命令。
 
@@ -85,7 +90,7 @@ docker compose up -d --no-build --wait
 
 打开 [本机食序](http://127.0.0.1:5173/)。已有记录的实例请先阅读[升级与回退](docs/releases/1.3.0.md)，保留原 Compose 项目名和数据卷。旧镜像仍含旧版营养目录。
 
-## Docker 本机构建
+## Docker 本机构建（当前源码）
 
 在全新的本机环境执行 `docker compose up -d --build --wait`。首次构建需要联网安装依赖和 OCR 模型，不下载营养数据。记录保存在独立卷，升级前先核对卷名与[备份和回退](docs/architecture/fastapi-sqlite.md)。历史镜像和安装归档仍按原版本提供。检查本版请从对应提交构建，构建与发布条件见[构建与 CI](docs/standards/build-and-ci.md)。
 
@@ -145,9 +150,13 @@ npm.cmd run preview -- --host 127.0.0.1
 
 有包装数据时，填原始基准，再填实际吃了多少；改变份量从原标注重算。mL不直接当作g。整餐数值只覆盖填写的项目，食物行仍会保留。
 
-不知道的值留空，明确的零填写 `0`。部分餐食缺失某项营养时，只显示已知部分并提示待补餐数；不会生成笼统的“维生素总量”。
+不知道的值留空，明确的零填写 `0`。部分食材缺少数据时，按指标显示已知小计，微量和估算单独标明；不会生成笼统的“维生素总量”。
 
 餐食记录是保存的事实，汇总是按日期从记录重新计算的结果。修改同一条记录会替换原值，不把修改前后的热量重复加总。保存失败时保留输入，不提前报告成功。
+
+## 升级与恢复
+
+从已有版本升级，请先保存本机备份并验证能恢复，保留原程序、外部营养库和记录卷。候选版沿用记录库结构与 v1 备份格式。回退前先停写并保存**最新记录**，按[备份与回退步骤](docs/local-data-backup.md)在隔离副本核对新旧餐、模板和统计。不要删除原卷或用升级前的旧副本覆盖新餐。
 
 ## 当前数据边界
 

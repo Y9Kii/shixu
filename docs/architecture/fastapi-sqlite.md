@@ -24,7 +24,15 @@ npm run dev
 
 ## 写入与验证
 
-开发分支新增[食材索引、称重与历史查询](食材称重与历史查询.md)，沿用个人库 schema 1 和同源接口。
+[食材索引、称重与历史查询](食材称重与历史查询.md)沿用记录库 schema 1 和同源接口。候选版不要求重写旧餐。
+
+| 数据位置 | 访问方式 | 保存内容 |
+| --- | --- | --- |
+| SHIXU_DB | 服务端事务读写 | state 保存设置与版本，meals 保存日期、修订与快照，personalFoods 保存个人模板，requests 和 template_requests 区分两类防重请求 |
+| SHIXU_NUTRITION_DB | 单独导入，运行时只读 | metadata 记录用途和有效期，foods 组织食材与父类，lookup 建立检索关联，food_nutrition 保存来源、样品及可选商品信息 |
+| 随包目录与索引 | 构建时生成 | 空结构和名称规则，不附带真实参考 |
+
+POST /api/nutrition 按名称查询，指定样品与份量后按本次条件预览。商品选择带版本摘要。保存时对变化的选择重新查验，旧快照和重复请求不依赖当前样品。外部库整批替换先在临时文件中完成校验，已有编号缺失或归属冲突时拒绝切换。关闭外部库后仍能回读旧餐。
 
 FastAPI 统一处理 AI、读取、写入和备份。GET /api/meals 可加 day=YYYY-MM-DD，GET /api/personal-foods 读取模板，GET /api/backup 获取当前 v1 及两域版本。POST /api/write 接收限定的创建、修改、删除、设置与分域恢复命令。Python 负责请求边界、SQLite 事务、防重、并发修订、备份停写、模型调用和取消。Pydantic 约束命令。构建阶段用 Vite 打包既有 TypeScript 营养算法、v1 校验与拆菜纯函数。Python 通过 quickjs-ng 在无文件和网络接口的上下文中执行这些规则，输入只作为 JSON 参数传递。运行镜像不带 Node、评估入口或测试数据。
 
