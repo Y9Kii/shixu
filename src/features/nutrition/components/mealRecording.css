@@ -47,8 +47,8 @@
 
 .recording-mode-icon {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: max(32px, 1.25rem);
+  height: max(32px, 1.25rem);
   place-items: center;
   border-radius: 8px;
   background: var(--c-soft);
@@ -214,3 +214,92 @@
 
   .meal-recording-shell .food-result-meta { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 单项结果和选择弹层沿用紧凑录入的间距，不给来源单独加卡片。 */
+.personal-summary, .personal-receipt, .personal-evidence, .personal-lookup {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.personal-summary p, .personal-receipt p { margin: 0 0 8px; }
+.personal-summary { font-size: .875rem; line-height: 1.55; }
+.food-result .personal-summary:empty { display: none; }
+.food-result .meal-meta-details { border-bottom: 1px solid var(--c-line); }
+.food-editor-journal .food-result .food-result-summary h2 { font: 400 1.65rem/1.5 var(--sx-font-display); }
+.food-result .intake-review > .nutrition-amounts-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5em), 1fr));
+  margin: 0 0 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--c-line);
+}
+.intake-review .nutrition-amount-energy { grid-column: 1 / -1; }
+.intake-review .nutrition-amounts-list dt { font-size: .9375rem; }
+.intake-review .nutrition-amounts-list dd { font-size: 1.0625rem; }
+.intake-review .nutrition-amount-energy strong { font-weight: 400; color: inherit; }
+.intake-review .nutrition-amount-energy .nutrition-point-value {
+  font: 400 clamp(2.5rem, 12vw, 3.75rem)/1.12 Georgia, serif;
+  letter-spacing: -.03em;
+}
+.intake-review > p { font-size: .9375rem; margin: 8px 0; }
+.intake-review > details { margin-top: 6px; }
+.intake-review .nutrition-amounts-list small { font-size: .8125rem; }
+
+.personal-notices { font-weight: 600; }
+.personal-receipt summary, .personal-lookup button, .food-result .lightweight-reference > summary {
+  min-height: 44px;
+}
+.personal-receipt summary { padding-block: 10px; }
+.personal-lookup fieldset { min-width: 0; }
+.personal-lookup .primary-button { width: 100%; margin-top: 8px; }
+.personal-lookup label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.personal-lookup label input[type="checkbox"] { flex-shrink: 0; }
+.food-editor .food-result .meal-meta-details { margin-block: 4px; }
+.app-frame .nutrition-editor-journal .food-result.panel:has(.personal-summary) { gap: 6px; }
+.food-result:has(.personal-summary) .food-result-summary { margin-top: 0; }
+.food-result:has(.personal-summary) .nutrition-amounts.intake-review { padding: 0; }
+.food-result:has(.personal-summary) .nutrition-amount-energy dd {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.food-result .personal-summary p { margin: 0; }
+.intake-review > dl + .lightweight-reference { border-top: 0; }
+.food-result .food-result-summary h2 { overflow-wrap: anywhere; min-width: 0; }
+
+.food-result .personal-action { justify-self:start; color:var(--c-accent); min-height:44px; padding-inline:0; }
+.meal-recording-shell .form-actions > button { scroll-margin-block:12px calc(5rem + env(safe-area-inset-bottom)); }
+.personal-lookup input { scroll-margin-block:16px; }
+
+.product-compare > p { margin: 0 0 16px; }
+.product-compare .product-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.0625rem;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-line);
+}
+.product-compare .product-kcal { margin-left: auto; max-width: 100%; }
+.product-kcal strong { font: 400 2rem/1.3 Georgia, serif; }
+.product-compare .product-safety { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 18px; font-size: .9375rem; }
+.product-compare .product-safety p { margin: 0; }
+.product-compare .product-select { min-width: 0; max-width: 100%; color: var(--c-accent); }
+.product-compare .product-select .select-trigger {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 0 5px 0 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.product-compare .select-trigger > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.product-compare summary { min-height: 48px; border-top: 1px solid var(--c-line); padding-block: 12px; }
+.product-actions { display: flex; gap: 12px; margin-top: 12px; }
+.product-actions button { min-width: 0; flex: 1; min-height: 48px; padding-inline: 8px; }
+.product-actions .primary-button { flex: 2; margin-top: 0; width: auto; }

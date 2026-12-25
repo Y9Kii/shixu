@@ -1,3 +1,4 @@
+import { PersonalEvidence, PortionNote, AllergenNote } from "./PersonalReference";
 import type { JSX } from "react";
 import { calculateFoodItem } from "../domain/foodCalculation";
 import { foodCatalog } from "../domain/foodCatalog";
@@ -59,6 +60,8 @@ export function MealRecordDetails({ record }: { record: MealRecord }): JSX.Eleme
                   ? "独立营养项"
                   : reference && item.reference?.preparationConfirmed
                     ? `${reference.preparation} · ${portionBasis}`
+                    : item.label?.personal
+                      ? item.label.personal.productChoice?.kind==="confirmed" ? "已确认商品" : "含估算"
                     : item.label
                       ? "营养标注"
                       : result.nutrients.energy.value === null
@@ -116,7 +119,12 @@ export function MealRecordDetails({ record }: { record: MealRecord }): JSX.Eleme
                   : ""}
               </p>
               {chinese && !item.recipe && entry && <p className="helper">{entry.preparation} · {entry.portionNote}<br /><a href={entry.source.url} target="_blank" rel="noreferrer">{entry.source.name} · {entry.source.version}</a> <code>{entry.id}</code></p>}
-              {chinese && item.label && <p className="helper">原始标注：{Object.values(item.label.nutrients).filter(f=>f?.value!=null).map(f=>`${f!.label} ${String(f!.value)} ${displayUnit(f!.unit)}`).join("；")}</p>}
+              {item.label?.personal && <>
+                <PortionNote snapshot={item.label.personal} />
+                <AllergenNote snapshot={item.label.personal} />
+                <PersonalEvidence snapshot={item.label.personal} />
+              </>}
+              {chinese && item.label && <p className="helper">原始标注：{Object.values(item.label.nutrients).filter(f=>f?.value!=null).map(f=>`${f!.label} ${item.label?.personal ? numberText(f!.value!) : String(f!.value)} ${displayUnit(f!.unit)}`).join("；")}</p>}
               {chinese && Object.values(item.manual).some(f=>f?.value!=null) && <p className="helper">手动标注：{Object.values(item.manual).filter(f=>f?.value!=null).map(f=>`${f!.label} ${String(f!.value)} ${displayUnit(f!.unit)}`).join("；")}</p>}
             </div>;
           })}

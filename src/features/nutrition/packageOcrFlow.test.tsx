@@ -138,3 +138,16 @@ test('异步识别完成不会回滚另一项包装食品的编辑',async()=>{
   await waitFor(()=>expect(group(1).getByLabelText('包装能量')).toHaveValue('418.4'));
   expect(group(2).getByLabelText('包装食品名称')).toHaveValue('第二件');
 });
+
+test('未读到且没有候选时，疑点旁可直接聚焦该项，保留其他预填值', async () => {
+  vi.spyOn(reader,'readPackage').mockResolvedValue({
+    image,columns:[{...column,fields:{...column.fields,energy:cell()}}]
+  });
+  const {choose,user}=await open();
+  choose();
+  const fix=await screen.findByRole('button',{name:'自行输入能量'});
+  expect(screen.getByRole('button',{name:/能量 · 未读到/})).toHaveAttribute('aria-expanded','false');
+  await user.click(fix);
+  expect(screen.getByLabelText('包装能量')).toHaveFocus();
+  expect(screen.getByLabelText('包装碳水')).toHaveValue('25');
+});

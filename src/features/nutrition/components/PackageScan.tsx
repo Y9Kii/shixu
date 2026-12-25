@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Camera, Check, ChevronDown, ImagePlus, ScanLine } from 'lucide-react';
 import { ConfirmDialog } from '../../../app/ConfirmDialog';
 import { nutrientSpecs, coreKeys, displayUnit } from '../domain/nutrientSpecs';
@@ -123,20 +123,23 @@ export function PackageScan({row,update}:Props) {
       </div>
     </div>)}
     {column && scan && <div className="scan-notes">
-      {unresolved.map(k=><button key={k} type="button" aria-expanded={focus===k} onClick={()=>{
+      {unresolved.map(k=><Fragment key={k}><button type="button" aria-expanded={focus===k} onClick={()=>{
         setPick(null);setFocus(focus===k?null:k);
-      }}>{label(k)} · {column.fields[k].choices.length?'待核对':'未读到'}<ChevronDown size={15} aria-hidden="true"/></button>)}
+      }}>{label(k)} · {column.fields[k].choices.length?'待核对':'未读到'}<ChevronDown size={15} aria-hidden="true"/></button>
+        {!column.fields[k].choices.length && <button className="scan-fix" type="button"
+          aria-label={`自行输入${label(k)}`} onClick={()=>openInput(k)}>自行输入</button>}
+      </Fragment>)}
       {focus && review && unresolved.includes(focus) && <div className="scan-note">
         <img className="scan-source" alt={review.crop?label(focus)+'行局部':'营养成分表原图'} src={review.crop||result?.image}/>
         <p>{review.raw && <>原文「{review.raw}」 </>}{review.reason}</p>
         {review.choices.map(ch=><label key={ch.value}>
           <input type="radio" name={prefix+'candidate'} checked={ch===pick} onChange={()=>setPick(ch)}/>
           可能为 {ch.value} {displayUnit(ch.unit)}</label>)}
-        <div className="scan-actions">
-          {!!review.choices.length && <button type="button" className="secondary-button" disabled={!pick}
-            onClick={()=>{if(pick){update(applyReading(row,focus,pick.value,pick.unit,'候选'));closeCell();}}}>确认采用</button>}
+        {!!review.choices.length && <div className="scan-actions">
+          <button type="button" className="secondary-button" disabled={!pick}
+            onClick={()=>{if(pick){update(applyReading(row,focus,pick.value,pick.unit,'候选'));closeCell();}}}>确认采用</button>
           <button type="button" className="text-button" onClick={()=>openInput(focus)}>自行输入</button>
-        </div>
+        </div>}
       </div>}
     </div>}
     {discard && <ConfirmDialog title="重新手填包装信息？" description="保留食品名称，清除这项食品的照片、营养值、基准和食用量。其他食品不受影响。"

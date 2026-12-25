@@ -1,13 +1,11 @@
-import { useChineseNutrition } from "./NutritionPresentation";
-import type { Ref } from "react";
-import { SelectField } from "../../../shared/SelectField";
-import { DateField } from "../../../shared/DateField";
+import { AllergenNote, PersonalEvidence, PersonalReference, PortionNote } from "./PersonalReference";
+import type { Ref, ReactNode } from "react";
 import type { FoodItem } from "../domain/food";
 import type { energyBreakdown } from "../domain/foodCalculation";
 import { catalogEntryById } from "../domain/foodCatalog";
 import type { LocalFoodMatchPresentation } from "../domain/localFoodMatchPresentation";
-import { mealLabels, nutrientSpecs } from "../domain/nutrientSpecs";
-import type { MealType, Nutrients } from "../domain/types";
+import { nutrientSpecs } from "../domain/nutrientSpecs";
+import type { Nutrients } from "../domain/types";
 import { FoodClarificationTrigger } from "./FoodClarificationSheet";
 import { numberText } from "./DailySummary";
 import { unitNames, type ItemDraft } from "./foodEditorDraft";
@@ -26,23 +24,19 @@ export interface FoodResultViewProps {
   candidateNames?: readonly string[];
   preview: Nutrients | undefined;
   breakdown: ReturnType<typeof energyBreakdown> | null;
-  mealDate: string;
-  today: string;
-  dateInvalid?: boolean;
-  disabled?: boolean;
-  mealType: MealType;
-  onMealDateChange: (date: string) => void;
-  onMealTypeChange: (mealType: MealType) => void;
+  mealControls: ReactNode;
+  onChange: (patch: Partial<ItemDraft>) => void;
   onEditFood: () => void;
   onEditWholeMeal: () => void;
   onRequestClarification: () => void;
 }
 
 export function FoodResultView({
-  nutritionResultRef, editButtonRef, row, item, presentation, wholeMealEvidence, candidateNames, preview, breakdown, mealDate, today, dateInvalid, disabled, mealType,
-  onMealDateChange, onMealTypeChange, onEditFood, onEditWholeMeal, onRequestClarification,
+  nutritionResultRef, editButtonRef, row, item, presentation, wholeMealEvidence, candidateNames, preview, breakdown, mealControls, onChange, onEditFood, onEditWholeMeal, onRequestClarification,
 }: FoodResultViewProps) {
-  const chinese=useChineseNutrition();
+  const snapshot = item?.label?.personal;
+  const choice = snapshot?.productChoice;
+  const compact = item && snapshot && !wholeMealEvidence;
   const names = new Set(candidateNames ?? presentation?.candidateNames ?? []);
   const reference = item?.reference && catalogEntryById(item.reference.catalogId);
   if (reference) names.add(reference.name);
@@ -50,21 +44,7 @@ export function FoodResultView({
   const portion = row.amount ? row.amount + " " + unit : row.item.portionText?.trim() || "份量待补";
   const method = item?.preparation?.method;
   const hasManual = Object.values(item?.manual ?? {}).some(fact => fact?.value != null);
-  return <section className="food-result panel">
-    <div className="food-result-meta">
-      <div className="field"><span>用餐日期</span><DateField closeLabel={chinese?"关闭":undefined} id="meal-date" label="用餐日期" value={mealDate}
-        today={today} invalid={dateInvalid} disabled={disabled} onChange={onMealDateChange} /></div>
-      <div className="field"><span>餐次</span><SelectField label="餐次" value={mealType}
-        options={Object.entries(mealLabels).map(([value, label]) => ({ value, label }))}
-        onChange={value => onMealTypeChange(value as MealType)} /></div>
-    </div>
-    <div className="food-result-summary">
-      <h2>{row.name} · {portion}{method && method !== "未说明" && " · " + method}</h2>
-      <button type="button" className="text-button" ref={editButtonRef} onClick={onEditFood}>修改</button>
-    </div>
-    {presentation ? <LightweightNutritionCard ref={nutritionResultRef} presentation={presentation} />
-      : <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={item && !wholeMealEvidence ? {items:[item]} : undefined} energyTestId="meal-preview" />}
-    {presentation?.clarification && <FoodClarificationTrigger onClick={onRequestClarification} />}
+  const breakdownDetails = (
     <details className="lightweight-reference"><summary>供能构成</summary>
       {breakdown?.complete ? <dl className="lightweight-nutrients">
         {(["protein", "fat", "carbs", "other"] as const).map(key => <div key={key}>
@@ -74,11 +54,41 @@ export function FoodResultView({
       </dl> : <p className="helper">部分营养资料缺失，暂时无法计算完整比例。</p>}
       {breakdown?.warnings.map(warning => <p className="helper" key={warning}>{warning}</p>)}
     </details>
+  );
+  return <section className="food-result panel">
+    {mealControls}
+    <div className="food-result-summary">
+      <h2>{row.name}{!snapshot && " · " + portion}{method && method !== "未说明" && " · " + method}</h2>
+      <button type="button" className="text-button" ref={editButtonRef} onClick={onEditFood}>修改</button>
+    </div>
+    {snapshot && <div className="personal-summary">
+      {choice?.kind==="confirmed" && <p>{choice.product.title} · {choice.product.pack} · 已确认商品</p>}
+      {choice?.kind==="estimate" && <p>同类商品估算 · {choice.ranges.energy.count} 款 · {numberText(choice.ranges.energy.min!)}–{numberText(choice.ranges.energy.max!)} 千卡</p>}
+      {!compact && <><PortionNote snapshot={snapshot}/><AllergenNote snapshot={snapshot}/></>}
+    </div>}
+    {!compact && <PersonalReference direct row={row} change={onChange}/>}
+    {compact ? <NutritionAmounts title="本次热量" nutrients={preview} portions={{items:[item]}} energyTestId="meal-preview"
+      review={{
+        context: <>
+          <PortionNote snapshot={snapshot}/>
+          <AllergenNote snapshot={snapshot}/>
+          <PersonalReference direct row={row} change={onChange}/>
+        </>,
+        detailNote: snapshot.values.fiber==="trace" ? " · 纤维微量" : undefined,
+        details: <>
+          <p className="helper">钠 {snapshot.values.sodium==="trace"?"微量":snapshot.values.sodium==null?"—":numberText(snapshot.values.sodium)+" 毫克"}</p>
+          {breakdownDetails}
+        </>,
+      }} />
+      : presentation ? <LightweightNutritionCard ref={nutritionResultRef} presentation={presentation} />
+      : <NutritionAmounts title="本次摄入预览" nutrients={preview} portions={item && !wholeMealEvidence ? {items:[item]} : undefined} energyTestId="meal-preview" />}
+    {presentation?.clarification && <FoodClarificationTrigger onClick={onRequestClarification} />}
+    {!compact && breakdownDetails}
     <details className="lightweight-reference"><summary>食物依据</summary>
       {wholeMealEvidence === "pending" && <p>已填写整餐标注，补充实际食用量后参与计算。</p>}
       {wholeMealEvidence === "applied" && <p>已采用你填写的整餐标注计算本次摄入。</p>}
       {!!names.size && <><p>本地参考食材</p><ul>{Array.from(names, name => <li key={name}>{name}</li>)}</ul></>}
-      {item?.label && <p>含已填写的食品营养标注。</p>}
+      {snapshot ? <PersonalEvidence snapshot={snapshot}/> : item?.label && <p>含已填写的食品营养标注。</p>}
       {hasManual && <p>含手动填写的营养值。</p>}
       {!names.size && !item?.label && !hasManual && <p>暂无可核对的食材参考。</p>}
       <button type="button" className="text-button" onClick={onEditWholeMeal}>编辑整餐标注</button>

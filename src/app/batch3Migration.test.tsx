@@ -72,7 +72,7 @@ it("closes the migrated personal food picker without adopting or saving anything
 it("separates organizing from saving while still allowing unknown nutrition after review",async()=>{
  const{user,repository}=await setup("empty");await user.click(screen.getByRole("button",{name:"记下第一餐"}));await user.click(screen.getByRole("button",{name:/^食物与份量/}));
  expect(screen.getByRole("button",{name:"保存记录"})).toBeDisabled();
- expect(screen.getByText("先整理食物，再核对并保存；缺少营养资料也可以直接保存。")).toBeVisible();
+ expect(screen.queryByText(/先整理食物，再核对并保存/)).not.toBeInTheDocument();
  await user.type(screen.getByRole("textbox",{name:"食物与数量"}),"妈妈做的那一口");
  expect(screen.getByRole("button",{name:"保存记录"})).toBeDisabled();
  await user.click(screen.getByRole("button",{name:"整理食物"}));expect(screen.getByRole("button",{name:"保存记录"})).toBeEnabled();

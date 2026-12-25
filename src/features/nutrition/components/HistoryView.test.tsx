@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { inputWithFacts, memoryStorage } from "../../../test/fixtures";
 import { createLocalRepository } from "../data/localRepository";
@@ -30,9 +30,17 @@ test("displays separate known totals and complete-day averages for both windows"
   }
   render(<HistoryView records={(await repository.load()).records} date="2026-11-03"
     onEdit={vi.fn()} onDelete={vi.fn()} />);
-  await user.click(screen.getByText("近 7 天与 30 天营养统计"));
-  expect(await screen.findAllByText(/蛋白质 · 已知累计 65 g/)).toHaveLength(2);
-  expect(screen.getAllByText(/完整记录日均 25 g（2 天）/)).toHaveLength(2);
-  expect(screen.queryByText(/完整记录日均 25 g（2 天） · 含估算/)).not.toBeInTheDocument();
-  expect(screen.getByText(/未记录 27 天/)).toBeInTheDocument();
+  await user.click(screen.getByText("营养统计"));
+  for (const days of [7,30]) {
+    if (days===30) await user.click(screen.getByRole("button",{name:"近 30 天"}));
+    const region=await screen.findByRole("region",{name:`近 ${days} 天营养统计`});
+    expect(screen.queryByRole("region",{name:`近 ${days===7?30:7} 天营养统计`})).toBeNull();
+    const row=within(region).getByRole("row",{name:/蛋白质/});
+    const [sum,average]=within(row).getAllByRole("cell");
+    expect(sum).toHaveTextContent("65 克");
+    expect(sum).toHaveTextContent("含估算");
+    expect(average).toHaveTextContent("25 克（2 天）");
+    expect(average).not.toHaveTextContent("含估算");
+    expect(region).toHaveTextContent(`未记录 ${days-3} 天`);
+  }
 });

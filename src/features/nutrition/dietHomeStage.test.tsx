@@ -74,10 +74,11 @@ test("历史统计区分仅微量、另有缺项和未记餐的日子", async ()
   await repository.create({ ...meal, date: "2026-10-15" }, "unknown");
   render(<FitnessApp repository={repository} today={meal.date} homeDesign="converged" />);
   await user.click(await screen.findByRole("button", { name: "查看全部记录" }));
-  await user.click(screen.getByText("近 7 天与 30 天营养统计"));
+  await user.click(screen.getByText("营养统计"));
   const fiber = (days: number) => within(screen.getByRole("region", { name: `近 ${days} 天营养统计` }))
-    .getByText(/膳食纤维 · 已知累计 微量/);
+    .getByRole("row",{name:/膳食纤维.*微量/});
   expect(fiber(7)).not.toHaveTextContent("另有缺项");
+  await user.click(screen.getByRole("button",{name:"近 30 天"}));
   expect(fiber(30)).toHaveTextContent("另有缺项");
 });
 
