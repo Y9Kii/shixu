@@ -52,10 +52,30 @@ test("opens a saved breakfast directly for review and saves only the current cop
   expect(screen.getByText("纤维")).not.toBeVisible();
   await user.click(screen.getByText("营养明细"));
   expect(screen.getByText("纤维")).toBeVisible();
-  expect(screen.queryByLabelText("热量数值")).toBeNull();
+  expect(screen.queryByLabelText(/热量，千卡|热量数值/)).toBeNull();
   expect(save).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button",{name:"保存记录"}));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({date:"2026-12-25",mealType:"breakfast"}),expect.any(String));
+  expect(await repository.list()).toEqual([template]);
+});
+
+test("editing a whole breakfast updates only this meal", async () => {
+  const repository = createLocalPersonalFoodRepository(memoryStorage());
+  const template = await repository.create("燕麦早餐", inputWithFacts({energy:360}));
+  const user = userEvent.setup();
+  const save = vi.fn(async () => {});
+  render(<FoodMealEditor editorial date="2026-12-25" personalRepository={repository}
+    onSave={save} onCancel={vi.fn()} onDirty={vi.fn()} />);
+  await user.click(await screen.findByRole("button",{name:"从常吃选择"}));
+  await user.click(await screen.findByRole("button",{name:"使用常吃燕麦早餐"}));
+  await user.click(screen.getByRole("button",{name:"修改"}));
+  const energy=screen.getByLabelText(/热量，千卡|热量数值/);
+  await user.clear(energy);
+  await user.type(energy,"361");
+  await user.click(screen.getByRole("button",{name:"保存记录"}));
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({
+    nutrients:expect.objectContaining({energy:expect.objectContaining({value:361})}),
+  }),expect.any(String));
   expect(await repository.list()).toEqual([template]);
 });
 
