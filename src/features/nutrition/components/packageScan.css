@@ -39,3 +39,5 @@
   .package-food-editor .label-scan {padding:12px 12px 6px;}
   .label-scan .scan-actions { column-gap:8px; }
 }
+
+.scan-notes > button.scan-fix { color:var(--c-accent); min-height:44px; }

@@ -1,3 +1,4 @@
+import { nutritionUnit } from "./NutritionPresentation";
 import { useState } from "react";
 import { summarizeWindow } from "../domain/mealWindow";
 import { coreKeys, nutrientSpecs } from "../domain/nutrientSpecs";
@@ -83,32 +84,54 @@ export function HistoryDateLabel({date}:{date:string}){
 
 function HistoryTotals({records,date}: {records:MealRecord[]; date:string}) {
   const [open,setOpen] = useState(false);
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>近 7 天与 30 天营养统计</summary>
-    {open && ([7,30] as const).map(days => {
-      let result;
-      try {
-        // Only intake totals are shown here. Targets never enter the calculation.
-        result = summarizeWindow(records,{dailyEnergyTarget:null},date,days);
-      } catch {
-        return <p key={days} role="alert">近 {days} 天无法汇总，请核对日期和数值。</p>;
-      }
-      const { totals, recordedDays, emptyDays } = result;
-      return <section key={days} aria-label={`近 ${days} 天营养统计`}>
-        <p>截至 {date} 的 {days} 天 · 已记录 {recordedDays} 天 · 未记录 {emptyDays} 天</p>
-        {recordedDays > 0 && coreKeys.map(key => {
-          const {label,unit} = nutrientSpecs[key];
-          const row = totals[key];
-          const total = row.knownTotal == null ? row.traces ? "微量" : "—" : numberText(row.knownTotal)+" "+unit;
-          return <p className="helper" key={key}>{label} · 已知累计 {total}
-            {row.knownTotal == null && !!row.traces && result.daily.some(day => day.summary[key]?.hasUnknown) && " · 另有缺项"}
-            {!!row.traces && row.knownTotal != null && " · 另含微量"}
-            {row.hasEstimate && " · 含估算"}
-            {!!row.incompleteDays && ` · ${row.incompleteDays} 天数据不全`}
-            {row.average != null && <><br />完整记录日均 {numberText(row.average)} {unit}（{row.completeDays} 天）{row.averageHasEstimate && " · 含估算"}</>}
-          </p>;
-        })}
-      </section>;
-    })}
+  const [days,setDays] = useState<7|30>(7);
+  return <details className="history-window" onToggle={event => {
+    setOpen(event.currentTarget.open);
+    if (!event.currentTarget.open) setDays(7);
+  }}>
+    <summary>营养统计</summary>
+    {open && <>
+      <div className="history-period" role="group" aria-label="统计时段">
+        {([7,30] as const).map(n => <button key={n} className="text-button" type="button"
+          aria-pressed={days===n} onClick={()=>setDays(n)}>近 {n} 天</button>)}
+      </div>
+      <WindowSummary records={records} date={date} days={days}/>
+    </>}
   </details>;
+}
+
+function WindowSummary({records,date,days}:{records:MealRecord[];date:string;days:7|30}) {
+  let result;
+  try {
+    result = summarizeWindow(records,{dailyEnergyTarget:null},date,days);
+  } catch {
+    return <p role="alert">近 {days} 天无法汇总，请核对日期和数值。</p>;
+  }
+  const { totals, recordedDays, emptyDays } = result;
+  return <section aria-label={`近 ${days} 天营养统计`}>
+    <p>截至 {date} · 已记录 {recordedDays} 天 · 未记录 {emptyDays} 天</p>
+    {recordedDays > 0 && <table>
+      <thead><tr><th scope="col">指标</th><th scope="col">已知累计</th><th scope="col">完整记录日均</th></tr></thead>
+      <tbody>{coreKeys.map(key => {
+        const {label,unit} = nutrientSpecs[key];
+        const row = totals[key];
+        const value = (n:number) => numberText(n)+" "+nutritionUnit(unit,true);
+        const notes = [
+          row.traces && (row.knownTotal != null ? "另含微量" :
+            result.daily.some(day => day.summary[key]?.hasUnknown) && "另有缺项"),
+          row.hasEstimate && "含估算",
+          row.incompleteDays && `${row.incompleteDays} 天缺项`,
+        ].filter(Boolean).join(" · ");
+        return <tr key={key}>
+          <th scope="row">{label}</th>
+          <td data-label="已知累计">{row.knownTotal == null ? row.traces ? "微量" : "—" : value(row.knownTotal)}
+            {notes && <small>{notes}</small>}
+          </td>
+          <td data-label="完整记录日均">{row.average == null ? "—" : value(row.average)}<span>（{row.completeDays} 天）</span>
+            {row.averageHasEstimate && <small>含估算</small>}
+          </td>
+        </tr>;
+      })}</tbody>
+    </table>}
+  </section>;
 }

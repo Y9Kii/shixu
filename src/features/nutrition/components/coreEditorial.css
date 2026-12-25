@@ -125,3 +125,31 @@ main:has(.history-journal) { max-width:1000px; margin-inline:auto; padding-botto
 .app-frame .nutrition-editor-journal .food-result.panel { display:grid; gap:12px; padding:0; }
 
 .app-frame[data-core-design="editorial"] .core-status :is(.content-heading,.training-intro h2) { font-family:var(--sx-font-display); }
+
+.history-window { container-type:inline-size; margin-bottom:16px; }
+.history-window > summary { min-height:44px; padding-block:12px; }
+.history-period { display:flex; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--c-line); }
+.history-period .text-button { min-height:44px; border-radius:0; color:var(--c-muted); border:0; border-bottom:2px solid transparent; padding-inline:8px; }
+.history-period .text-button[aria-pressed=true] { border-bottom-color:currentColor; color:var(--c-accent); font-weight:600; }
+.history-window section > p { margin:12px 0 8px; color:var(--c-muted); font-size:.875rem; }
+.history-window table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:.875rem; font-variant-numeric:tabular-nums; }
+.history-window :is(th,td) { text-align:right; padding-block:10px; font-weight:400; border-bottom:1px solid var(--c-line); vertical-align:top; overflow-wrap:anywhere; }
+.history-window th:first-child { width:24%; text-align:left; }
+.history-window :is(thead,small,td span) { font-size:.8rem; color:var(--c-muted); }
+.history-window small { display:block; margin-top:4px; }
+.history-window td span { display:inline-block; }
+@container (max-width: 20rem) {
+  .history-window th:first-child { width:26%; }
+  .history-window td span { display:block; }
+}
+
+/* 放大字号后按指标排列，表头仍供读屏使用。 */
+@container (max-width: 16rem) {
+  .history-window thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .history-window :is(tbody,tr,td,th[scope="row"]) { display:block; }
+  .history-window tr { border-bottom:1px solid var(--c-line); padding-block:8px; }
+  .history-window tbody :is(td,th) { width:auto; border:0; padding-block:4px; text-align:left; }
+  .history-window tbody th { font-weight:600; }
+  .history-window td::before { content:attr(data-label); display:block; font-size:.8rem; color:var(--c-muted); }
+  .history-window td span { display:inline-block; }
+}
