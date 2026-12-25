@@ -11,13 +11,13 @@ import "./dietHome.css";
 export function DietHome({ header, className = "sx-journal-final", date, today, records, summary, target, dateControl, recordsContent, onRecord, onSetup, onHistory }: DietHomePresentationProps & { header?: ReactNode; className?: string }) {
   const coreKeys = ["energy", ...macroKeys] as const;
   const empty = records.length === 0;
-  const unknown = !empty && coreKeys.every(key => summary?.[key]?.knownTotal == null);
+  const unknown = !empty && coreKeys.every(key => summary?.[key]?.knownTotal == null && !summary?.[key]?.traces);
   const partial = !empty && !unknown && coreKeys.some(key => summary?.[key]?.knownTotal == null || summary[key]!.missingMeals > 0);
   const state = empty ? "empty" : unknown ? "unknown" : partial ? "partial" : "complete";
   const energy = summary?.energy;
   const value = energy?.knownTotal ?? null;
   const shown = value === null ? null : numberText(value);
-  const coverage = sharedMacroCoverage(records);
+  const coverage = macroKeys.some(k => summary?.[k]?.traces) ? null : sharedMacroCoverage(records);
   const numberWindow = useRef<HTMLDivElement>(null);
   const [pan, setPan] = useState(false);
   useLayoutEffect(() => {
@@ -30,7 +30,7 @@ export function DietHome({ header, className = "sx-journal-final", date, today, 
     measure();
     return () => observer?.disconnect();
   }, [shown, state]);
-  const percentage = value !== null && target !== null ? Math.round(value / target * 100) : null;
+  const percentage = value !== null && !energy?.missingMeals && target !== null ? Math.round(value / target * 100) : null;
   const anyEstimate = coreKeys.some(key => summary?.[key]?.hasEstimate);
   return <div className={`sx-journal ${className}`} data-state={state}>
     {header ?? <header className="sx-journal-header">
@@ -51,10 +51,10 @@ export function DietHome({ header, className = "sx-journal-final", date, today, 
           <span>{records.length} 条餐食{anyEstimate ? " · 含估算" : ""}</span>
         </div>
         {summary === undefined ? <p role="alert">当日合计过大，请编辑记录后重试。原记录已保留。</p>
-          : unknown ? <div className="sx-unknown-intake"><h2>餐食已记下，<br />营养还待补。</h2><p>还没有可计入的营养参考。可以从下方记录继续核对。</p></div>
+          : unknown ? <div className="sx-unknown-intake"><h2>餐食已记下，<br />暂无营养数据。</h2><p>热量 —</p></div>
           : <>
-            <p className="sx-energy-label">{energy?.missingMeals ? "已知热量 · 仍有餐食待补" : value === null ? "热量还待补" : energy?.hasEstimate ? "这些餐食的估算热量" : "这些餐食的热量"}</p>
-            {value === null ? <h2 className="sx-unknown-energy">热量待补充</h2> : <div className="sx-energy-result" data-number-width={(shown?.length ?? 0) > 6 ? "long" : "regular"}>
+            <p className="sx-energy-label">{energy?.missingMeals ? "热量 · 已知小计" : value === null ? "暂无热量数据" : energy?.hasEstimate ? "这些餐食的估算热量" : "这些餐食的热量"}</p>
+            {value === null ? <h2 className="sx-unknown-energy">—</h2> : <div className="sx-energy-result" data-number-width={(shown?.length ?? 0) > 6 ? "long" : "regular"}>
               <div className="sx-number-window" ref={numberWindow} tabIndex={pan ? 0 : undefined}
                 role={pan ? "region" : undefined} aria-label={pan ? `完整热量 ${shown} 千卡，可横向滚动` : undefined}>
                 <NumericValue value={shown} unit="" prominent />
@@ -66,19 +66,21 @@ export function DietHome({ header, className = "sx-journal-final", date, today, 
               <div tabIndex={0} role="region" aria-label="完整计算数值，可横向滚动"><span>{String(value)}</span> 千卡</div>
             </details>}
           </>}
-        {!unknown && summary && <section className="sx-journal-macros" aria-label={date === today ? "今日营养" : "当日营养"}>
-          {coverage && <p className="sx-shared-coverage">四项营养均为已知部分 · {coverage.missingMeals} 餐待补</p>}
+        {summary && <section className="sx-journal-macros" aria-label={date === today ? "今日营养" : "当日营养"}>
+          {coverage && <p className="sx-shared-coverage">四项营养均为已知小计 · {coverage.missingMeals} 餐数据不全</p>}
           <dl>{macroKeys.map(key => {
             const fact = summary[key];
             return <div key={key}><dt>{key === "protein" ? "蛋白质" : key === "carbs" ? "碳水" : key === "fat" ? "脂肪" : "膳食纤维"}</dt>
-              <dd><NumericValue value={fact?.knownTotal == null ? null : numberText(fact.knownTotal)} unit="克" />
-                {!coverage && fact?.knownTotal != null && fact.missingMeals > 0 && <small>已知部分 · {fact.missingMeals} 餐待补</small>}
+              <dd>{fact?.knownTotal == null ? fact?.traces ? "微量" : "—" : <NumericValue value={numberText(fact.knownTotal)} unit="克" />}
+                {fact?.knownTotal != null && (fact.hasEstimate || !coverage && fact.missingMeals > 0) && <small>
+                  {[!coverage && fact.missingMeals > 0 && "已知小计", !!fact.traces && "另含微量", fact.hasEstimate && "含估算"].filter(Boolean).join(" · ")}
+                </small>}
               </dd></div>;
           })}</dl>
         </section>}
         <div className="sx-journal-reference">
           <p>{percentage !== null && Number.isFinite(percentage) ? <>
-            {energy?.missingMeals ? "已知热量相当于目标 " : "已记录热量相当于目标 "}{numberText(percentage)}%<br />
+            已记录热量相当于目标 {numberText(percentage)}%<br />
           </> : null}{target !== null ? <>参考目标 {numberText(target)} 千卡</> : "可按需设置营养参考"}</p>
           <button type="button" className="text-button" aria-label="设置营养参考" onClick={onSetup}>营养参考 <ArrowUpRight aria-hidden="true" /></button>
         </div>

@@ -3,7 +3,7 @@ import { SelectField } from "../../../shared/SelectField";
 import { recipeRatio } from "../domain/recipe";
 import { calculateFoodItem } from "../domain/foodCalculation";
 import { dishRequestContext } from "../domain/dishRequestContext";
-import { newMealInput } from "../domain/defaults";
+import { coverageDetails, factNote } from "../domain/nutrientCoverage";
 import type { FoodItem, FoodUnit } from "../domain/food";
 import { numberText } from "./DailySummary";
 import { previewDraftItem } from "./NutritionAmounts";
@@ -28,23 +28,19 @@ export function dishReviewState(row: ItemDraft, index: number) {
       issues.push({ ...identity, reason: needsReview ? "份量或格式待核对" : "份量待填写", action: "amount" });
     } else if (calculateFoodItem(item).nutrients.energy.value != null) {
       included.push(item);
-    } else {
-      issues.push(item.reference
-        ? { ...identity, reason: "生熟状态或用量待核对", action: "basis" }
-        : { ...identity, reason: "缺少对应食物的营养数据", action: "nutrition" });
+    } else if (item.reference) {
+      issues.push({ ...identity, reason: "生熟状态或用量待核对", action: "basis" });
     }
   });
-  const recipe = preview.item.recipe;
-  const item = issues.length && recipe
-    ? { ...preview.item, recipe: { ...recipe, ingredients: included }, label: null, manual: {} }
-    : preview.item;
+  const item = preview.item;
+  const recipe = item.recipe;
   const ratio = recipe ? recipeRatio(recipe) : null;
   const weights = ingredients.map(({ item, needsReview }) =>
     !needsReview && item.quantity.unit === "g" ? item.quantity.amount : null);
   const grams = weights.length && weights.every(amount => amount !== null)
     ? weights.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) : null;
-  const nutrients = issues.length && !included.length ? newMealInput("").nutrients : calculateFoodItem(item).nutrients;
-  return { nutrients, issues, included: included.map(item => item.name), total, ratio, grams };
+  const nutrients = calculateFoodItem(item).nutrients;
+  return { item, nutrients, issues, included: included.map(item => item.name), total, ratio, grams };
 }
 
 export type DishReviewState = ReturnType<typeof dishReviewState>;
@@ -108,21 +104,24 @@ export function CookbookNutrition({ review }: { review: DishReviewState }) {
   const { nutrients, included, total } = review;
   const incomplete = review.issues.length > 0;
   const energy = nutrients.energy.value;
-  const partial = incomplete || nutrients.energy.coverage === "partial";
+  const partial = nutrients.energy.coverage === "partial" || (incomplete && energy == null);
   return <section className={`cookbook-nutrition${partial ? " cookbook-nutrition-partial" : ""}`} aria-label="本菜营养 · 本人份额">
     <div className="cookbook-energy" aria-live="polite" data-testid="meal-preview">
-      {energy == null ? <span>待补全食材后计算</span>
-        : partial ? <span>已计入 {included.length} / {total} 项 · 约 {numberText(Math.round(energy))} 千卡</span>
+      {energy == null ? <span>热量 —</span>
+        : partial ? <span>已计入 {included.length} / {total} 项 · 已知小计 · 约 {numberText(Math.round(energy))} 千卡</span>
         : <><span>这份餐的估算热量</span><div>约 <strong>{numberText(Math.round(energy))}</strong> 千卡</div></>}
     </div>
     {partial && energy != null && included.length > 0 && <p className="cookbook-coverage">含{included.join("、")}</p>}
-    {energy != null && <dl>{macroLabels.map(([key, label]) => (
-      <div key={key}>
+    <dl>{macroLabels.map(([key, label]) => {
+      const fact = nutrients[key];
+      const { traces } = coverageDetails({items:[review.item]}, key);
+      const note = factNote(fact, traces);
+      return <div key={key}>
         <dt>{label}</dt>
-        <dd>{nutrients[key].value == null ? "待补" : <><strong>{numberText(nutrients[key].value)}</strong><span className="cookbook-nutrient-unit">克</span></>}
-          {!partial && nutrients[key].value != null && nutrients[key].coverage === "partial" && <small>已计入部分</small>}
+        <dd>{fact.value == null ? traces ? "微量" : "—" : <><strong>{numberText(fact.value)}</strong><span className="cookbook-nutrient-unit">克</span></>}
+          {note && <small>{note}</small>}
         </dd>
-      </div>
-    ))}</dl>}
+      </div>;
+    })}</dl>
   </section>;
 }

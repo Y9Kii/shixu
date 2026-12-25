@@ -353,7 +353,7 @@ export function MealEditor({
                 {preview === undefined
                   ? "填写后核对"
                   : preview === null
-                    ? "热量待补充"
+                    ? "热量 —"
                     : numberText(preview)}
                 {typeof preview === "number" && <small>{editorial?"千卡":"kcal"}</small>}
               </strong>

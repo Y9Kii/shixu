@@ -69,7 +69,7 @@ function Lookup({row,change,replacing=false}:Props & {replacing?:boolean}) {
       const query=replacing?row.name:personalTerm(name,window.localStorage);
       setTerm(query);
       const r=await lookupNutrition(query);
-      if(!r.candidates.length)setError("没有适用样品，可手填或保留待补。");
+      if(!r.candidates.length)setError("没有适用样品，可直接保存或自愿填写标注。");
       else {
         setResult(r);
         const only=r.candidates[0];

@@ -1,4 +1,5 @@
 import type { MealRecord, DaySummary, NutrientKey } from "./types";
+import { coverageDetails } from "./nutrientCoverage";
 import { coreKeys, nutrientSpecs } from "./nutrientSpecs";
 
 export function sumDay(records: MealRecord[], date: string): DaySummary {
@@ -18,7 +19,11 @@ export function sumDay(records: MealRecord[], date: string): DaySummary {
       : null;
     if (knownTotal !== null && !Number.isFinite(knownTotal))
       throw new Error("当日合计过大，请检查记录数值。");
+    const core = coreKeys.find(k => k === key);
+    const traces = core ? meals.reduce((n, meal) =>
+      n + coverageDetails(meal.input, core).traces, 0) : 0;
     result[key] = {
+      ...(traces ? { traces } : {}),
       ...nutrientSpecs[key],
       knownTotal,
       knownMeals: known.length,

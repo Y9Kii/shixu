@@ -24,11 +24,12 @@ it.each(["b", "plus"] as const)("gives the empty %s page a first-meal action wit
   await userEvent.click(screen.getByRole("button", { name: "记下第一餐" }));
   expect(onRecord).toHaveBeenCalledOnce();
 });
-it("labels partial target progress as based on known energy and shares only proven coverage", async () => {
+it("hides incomplete progress and shares only proven coverage", async () => {
   await setup("partial");
-  expect(screen.getByText(/已知热量.*目标/)).toBeInTheDocument();
-  expect(screen.getAllByText(/四项营养.*1 餐待补/)).toHaveLength(1);
-  expect(within(screen.getByRole("region", { name: "今日营养" })).queryAllByText(/^已知部分.*1 餐待补/)).toHaveLength(0);
+  expect(screen.queryByText(/相当于目标/)).not.toBeInTheDocument();
+  expect(screen.getByText("热量 · 已知小计")).toBeVisible();
+  expect(screen.getAllByText(/四项营养.*1 餐数据不全/)).toHaveLength(1);
+  expect(within(screen.getByRole("region", { name: "今日营养" })).queryAllByText(/^已知小计/)).toHaveLength(0);
 });
 it("keeps the reference setup action available next to the target context", async () => {
   const { onSetup } = await setup("regular");

@@ -173,12 +173,12 @@ export function DishSuggestion({ row, invalidationKey = 0, onApply, onPreparatio
         {error && <p role="alert" className="error-message">{error}。仍可手动记录。</p>}
         {suggestion && <>
           {lookupFailed && <p role="alert" className="error-message">个人库查询未完成，已保留拆菜结果。采用后可逐项查询。</p>}
-          <NutritionAmounts title="本菜候选 · 本人份额" nutrients={nutrients} />
+          <NutritionAmounts title="本菜候选 · 本人份额" nutrients={nutrients} portions={candidate ? {items:[candidate]} : undefined} />
           <ul className="dish-candidate-list">{suggestion.ingredients.map((ingredient, index) => {
             const facts = dishIngredientFacts(ingredient.name, candidateText);
             return <li key={index}>
               <strong>{ingredient.name}</strong><span>{facts.quantity?.approximate ? '约 ' : ''}{ingredient.amount ?? '未知'} {unitNames[ingredient.unit]}{ingredient.amount === null ? ' · 份量待补' : ''} · {weighingLabels[facts.weighing]}</span>
-              <details><summary>查看假设与依据</summary><p className="helper">{candidate?.recipe?.ingredients[index].label?.personal ? '个人库参考，采用后可核对来源' : candidate?.recipe?.ingredients[index].reference ? '数据库食物参考，品种和部位需核对' : '营养依据待补'}</p><CandidateNutrition item={candidate?.recipe?.ingredients[index]} /><p>{ingredient.reason}</p></details>
+              <details><summary>查看假设与依据</summary><p className="helper">{candidate?.recipe?.ingredients[index].label?.personal ? '个人库参考，采用后可核对来源' : candidate?.recipe?.ingredients[index].reference ? '数据库食物参考，品种和部位需核对' : '暂无营养依据'}</p><CandidateNutrition item={candidate?.recipe?.ingredients[index]} /><p>{ingredient.reason}</p></details>
             </li>;
           })}</ul>
           {!!suggestion.questions.length && <div className="dish-questions"><strong>还需核对</strong>{suggestion.questions.map(question => <p key={question}>{question}</p>)}</div>}

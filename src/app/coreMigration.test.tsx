@@ -19,8 +19,8 @@ it.each(["regular","partial","unknown"] as const)("keeps the real dated history 
   expect(screen.getByRole("heading",{name:"饮食记录"})).toBeVisible();
   expect(document.activeElement).toBe(document.getElementById("main-content"));
   const summary=screen.getByRole("region",{name:"当日记录概览"});
-  expect(summary).toHaveTextContent(scene==="regular"?"198.4":scene==="partial"?"102.4":"热量待补充");
-  if(scene==="partial")expect(summary).toHaveTextContent("已知热量");
+  expect(summary).toHaveTextContent(scene==="regular"?"198.4":scene==="partial"?"102.4":"热量 —");
+  if(scene==="partial")expect(summary).toHaveTextContent("热量 · 已知小计");
   expect(summary).not.toHaveTextContent("kcal");
   expect(screen.getByRole("button",{name:/查看日期，2026年12月1日/})).toBeVisible();
 });
@@ -28,7 +28,7 @@ it("exposes partial results, personal share and no unverified sources in the mig
   const {user}=await setup("partial");
   await user.click(screen.getByRole("button",{name:"查看虚构云片拌星粒"}));
   const dialog=screen.getByRole("dialog",{name:"虚构云片拌星粒"});
-  expect(within(dialog).getByRole("region",{name:"这餐营养结果"})).toHaveTextContent("已知热量");
+  expect(within(dialog).getByRole("region",{name:"这餐营养结果"})).toHaveTextContent("热量 · 已知小计");
   expect(within(dialog).getByRole("region",{name:"这餐营养结果"})).toHaveTextContent("含估算");
   expect(dialog).toHaveTextContent("70.4");
   await user.click(within(dialog).getByText("配料与营养依据"));
@@ -74,7 +74,7 @@ it("edits ordinary food quantity through the actual sheet and keeps missing valu
   await user.click(screen.getByRole("button",{name:/食物与份量/}));
   await user.type(screen.getByRole("textbox",{name:"食物与数量"}),"燕麦40g");
   await user.click(screen.getByRole("button",{name:"整理食物"}));
-  expect(screen.getByRole("region",{name:"本餐营养"})).toHaveTextContent("待补");
+  expect(screen.getByRole("region",{name:"本餐营养"})).toHaveTextContent("—");
   await user.click(screen.getByRole("button",{name:"修改"}));
   const sheet=screen.getByRole("dialog",{name:"修改食物"});
   const amount=within(sheet).getByRole("textbox",{name:"食用数量"});
@@ -85,7 +85,7 @@ it("edits ordinary food quantity through the actual sheet and keeps missing valu
   expect(sheet).not.toHaveTextContent("kcal");
   await user.click(within(sheet).getByRole("button",{name:"完成修改"}));
   await user.click(screen.getByRole("button",{name:"保存记录"}));
-  await waitFor(()=>expect(screen.getByRole("region",{name:"今日摄入"})).toHaveTextContent("待补"));
+  await waitFor(()=>expect(screen.getByRole("region",{name:"今日摄入"})).toHaveTextContent("—"));
   const records=(await repository.load()).records;
   expect(records).toHaveLength(1);expect(records[0].consumed.energy.value).toBeNull();expect(records[0].input.items![0].quantity.amount).toBe(60);
   await user.click(screen.getByRole("button",{name:"查看燕麦"}));

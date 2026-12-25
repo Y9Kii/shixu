@@ -133,7 +133,7 @@ test("mixed foods require attribution and portion review, persist details and re
     chooseElementOption(group.getByLabelText("做法"), "煮");
   }
   expect(screen.getByTestId("meal-preview")).toHaveTextContent("80");
-  expect(screen.getByText(/供能明细不完整/)).toBeInTheDocument();
+  expect(screen.getByText(/部分营养资料缺失，暂不显示完整供能比例/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "确认记录" }));
   expect(await screen.findByTestId("energy-total")).toHaveTextContent("80");
   await user.click(screen.getByRole("button", { name: "查看午餐" }));
@@ -190,7 +190,7 @@ test("unknown foods save without macros and reparsing requires explicit draft re
   await user.click(screen.getByRole("button", { name: "确认记录" }));
   expect(screen.getByRole("dialog")).toHaveTextContent("原文");
   await user.click(screen.getByRole("button", { name: "保留现有食物并保存" }));
-  expect(await screen.findByTestId("energy-total")).toHaveTextContent("待补充");
+  expect(await screen.findByTestId("energy-total")).toHaveTextContent("—");
   expect((await repository.load()).records[0].input.rawText).toBe("新的一餐");
 });
 
@@ -347,7 +347,7 @@ test("clearing a consumed food annotation removes its contribution while retaini
   await user.clear(screen.getByLabelText("蛋白质数值"));
   await user.click(screen.getByRole("button", { name: "确认记录" }));
   expect(await screen.findByTestId("protein-total")).toHaveTextContent(
-    /^待补$/,
+    /^—$/,
   );
   const item = (await repository.load()).records[0].input.items![0];
   expect(item.manual.protein?.value).toBeNull();

@@ -94,3 +94,20 @@ class WindowTest(unittest.TestCase):
         self.assertEqual(report(30)["totals"]["energy"]["average"], 30)
         self.send(action="remove", id=last["id"], revision=2)
         self.assertEqual(report(30)["totals"]["energy"]["knownTotal"], 35)
+
+    def test_independent_protein_average(self):
+        for day, grams in enumerate((20, 30, 15), 1):
+            partial = day == 3
+            data = dict(meal(), date=f"2026-12-{day:02}")
+            data["nutrients"]["protein"].update(
+                value=grams, unit="g", coverage="partial" if partial else "complete",
+                source="estimate" if partial else "manual")
+            self.send(action="create", requestId="protein-" + str(day), input=data)
+        snapshot = self.get()
+        for days in (7, 30):
+            result = rule("window", dict(snapshot, end="2026-12-03", days=days))
+            row = result["totals"]["protein"]
+            self.assertEqual(result["emptyDays"], days - 3)
+            self.assertEqual((row["knownTotal"], row["average"], row["completeDays"]), (65, 25, 2))
+            self.assertTrue(row["hasEstimate"])
+            self.assertFalse(row["averageHasEstimate"])

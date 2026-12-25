@@ -84,8 +84,8 @@ export function MealList({
                   <small id={`${metadataId}-${presentation === "journal" ? "status" : "type"}`}>
                     {presentation !== "journal" && <>{mealLabels[record.input.mealType]} ·{" "}</>}
                     {energy.value === null
-                      ? "热量待补充"
-                      : `${sourceLabels[energy.source]}${energy.coverage === "partial" ? " · 已知部分" : ""}`}
+                      ? "热量未知"
+                      : `${sourceLabels[energy.source]}${energy.coverage === "partial" ? " · 已知小计" : ""}`}
                   </small>
                 </span>
                 <span className="meal-energy numeric" id={`${metadataId}-energy`}>

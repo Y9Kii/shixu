@@ -58,7 +58,7 @@ export function LightweightNutritionCard({
                 {presentation.status === "ready" ? (
                   <IntervalAmount interval={presentation.range[key]} unit={nutrientSpecs[key].unit} />
                 ) : (
-                  <span>待补</span>
+                  <span>—</span>
                 )}
               </dd>
             </div>

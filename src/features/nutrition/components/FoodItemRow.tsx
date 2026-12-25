@@ -185,7 +185,7 @@ export function FoodItemRow({
               : aiEstimate ? entry ? "数据库参考优先；AI初始营养推断保留供追溯" : "AI每100g营养推断 · 估算，可修改"
               : Object.values(row.facts.values).some(value => value !== "") || row.manualFacts
               ? "使用已填标注 / 手动数值；其余项目按可用参考"
-              : entry ? `${entry.name} · ${entry.preparation} · 参考估算` : "营养依据待补"}
+              : entry ? `${entry.name} · ${entry.preparation} · 参考估算` : "暂无营养依据"}
             {entry && !["g", "ml"].includes(row.unit) ? row.grams
               ? ` · 每${unitNames[row.unit]}可食部按${row.grams}g估算，可修改`
               : " · 每单位可食部克重待补" : ""}
@@ -278,15 +278,15 @@ export function FoodItemRow({
         <div className="food-result">
           <strong>
             {calculation.nutrients.energy.value === null
-              ? "热量待补充"
-              : `${numberText(calculation.nutrients.energy.value)} ${nutritionUnit("kcal",chinese)}${calculation.nutrients.energy.coverage === "partial" ? " · 已知部分" : ""}`}
+              ? "热量 —"
+              : `${numberText(calculation.nutrients.energy.value)} ${nutritionUnit("kcal",chinese)}${calculation.nutrients.energy.coverage === "partial" ? " · 已知小计" : ""}`}
           </strong>
           {showDetails && <p className="helper">
             {coreKeys
               .filter((k) => k !== "energy")
               .map(
                 (k) =>
-                  `${nutrientSpecs[k].label} ${calculation.nutrients[k]?.value == null ? "待补" : `${numberText(calculation.nutrients[k]!.value!)} ${nutritionUnit(displayUnit(calculation.nutrients[k]!.unit),chinese)}`}`,
+                  `${nutrientSpecs[k].label} ${calculation.nutrients[k]?.value == null ? personal?.values[k] === "trace" ? "微量" : "—" : `${numberText(calculation.nutrients[k]!.value!)} ${nutritionUnit(displayUnit(calculation.nutrients[k]!.unit),chinese)}`}`,
               )
               .join(" · ")}
           </p>}

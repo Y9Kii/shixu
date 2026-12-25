@@ -88,7 +88,7 @@ it("shows partial intake honestly beside a range without a precise deficit", asy
       onTarget={() => {}}
     />,
   );
-  expect(screen.getByText("已知部分 · 1 餐待补")).toBeInTheDocument();
+  expect(screen.getByText("已知小计 · 1 餐数据不全")).toBeInTheDocument();
   expect(screen.getByText(/50–75 g/)).toBeInTheDocument();
   expect(screen.queryByText(/还差|你缺乏/)).not.toBeInTheDocument();
 });

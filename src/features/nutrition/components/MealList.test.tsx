@@ -38,12 +38,12 @@ test("opens details from the row and keeps destructive actions in a separate she
   render(<MealList records={[record]} onEdit={onEdit} onDelete={onDelete} />);
 
   const summary = screen.getByRole("button", { name: "查看苹果" });
-  expect(summary).toHaveAccessibleDescription(/午餐 · 热量待补充/);
+  expect(summary).toHaveAccessibleDescription(/午餐 · 热量未知/);
   expect(screen.queryByText("100 g")).not.toBeInTheDocument();
   await user.click(summary);
   const detail = screen.getByRole("dialog", { name: "苹果" });
   expect(detail).toHaveTextContent("100 g");
-  expect(detail).toHaveTextContent("营养待补充");
+  expect(detail).toHaveTextContent("暂无热量数据");
   expect(within(detail).queryByRole("button", { name: "删除记录" })).not.toBeInTheDocument();
   expect(onEdit).not.toHaveBeenCalled();
   await user.keyboard("{Escape}");
