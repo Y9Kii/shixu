@@ -214,3 +214,23 @@
 
   .meal-recording-shell .food-result-meta { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 单项结果和选择弹层沿用紧凑录入的间距，不给来源单独加卡片。 */
+.personal-summary, .personal-receipt, .personal-evidence, .personal-lookup {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.personal-summary p, .personal-receipt p { margin: 0 0 8px; }
+.personal-summary { font-size: .875rem; line-height: 1.55; }
+.personal-summary .personal-energy { font-size: 1rem; margin-block: 12px 8px; }
+.personal-notices { font-weight: 600; }
+.personal-receipt summary, .personal-lookup button, .food-result .lightweight-reference > summary {
+  min-height: 44px;
+}
+.personal-receipt summary { padding-block: 10px; }
+.personal-lookup fieldset { min-width: 0; }
+.personal-lookup .primary-button { width: 100%; margin-top: 8px; }
+.personal-lookup label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.personal-lookup label input[type="checkbox"] { flex-shrink: 0; }
+.food-result .meal-meta-details { margin-bottom: 8px; }
+.food-result .food-result-summary h2 { overflow-wrap: anywhere; min-width: 0; }

@@ -1,3 +1,5 @@
+import { FoodMealEditor } from "./FoodMealEditor";
+import { newMealInput } from "../domain/defaults";
 import {afterEach, expect, it, vi} from "vitest";
 import {fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
@@ -223,4 +225,47 @@ it("requires a sample, a measurement and confirmation, invalidating stale portio
   fireEvent.click(screen.getByText("改量"));
   expect(saved().label).toBeNull();
   expect(saved().quantity.amount).toBe(100);
+});
+
+function renderSingle() {
+  const seed={...newMealInput("2026-12-25"),items:[{...newFoodItem("虚构星粒"),quantity}]};
+  const save=vi.fn();
+  render(<FoodMealEditor seed={seed} date={seed.date} editorial onCancel={vi.fn()} onDirty={vi.fn()} onSave={save}/>);
+  return save;
+}
+
+it("keeps lookup out of the single result without a library",()=>{
+  setPersonalNutrition(false);
+  renderSingle();
+  expect(screen.queryByRole("button",{name:"查营养"})).toBeNull();
+});
+
+it("prioritizes an adopted generic estimate and switches products from the result without editing weight",async()=>{
+  grainLookup();
+  const save=renderSingle();
+  const click=async (name:string)=>fireEvent.click(await screen.findByRole("button",{name}));
+  await click("查营养");
+  fireEvent.click(await screen.findByLabelText(/本次称熟重/));
+  fireEvent.change(screen.getByLabelText("同批生净重（克）"),{target:{value:"100"}});
+  fireEvent.change(screen.getByLabelText("同批熟净重（克）"),{target:{value:"250"}});
+  await click("核对本次份量");
+  await click("采用本次份量");
+  expect(screen.queryByText("暂时没有可核对的本地食材参考")).toBeNull();
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("80 千卡");
+  expect(screen.getByText(/熟重 200 克 · 同批折算生重 80 克/)).toBeVisible();
+  const choose=async()=>{
+    await click("改选商品");
+    fireEvent.click(await screen.findByRole("combobox",{name:"选择具体商品"}));
+    fireEvent.click(screen.getByRole("option",{name:/虚构星粒原品/}));
+    await screen.findByText(/待确认商品/);
+  };
+  await choose();
+  await click("取消选择");
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("80 千卡");
+  await choose();
+  await click("确认使用此商品");
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("120 千卡");
+  expect(save).not.toHaveBeenCalled();
+  await click("保存记录");
+  expect(save.mock.calls[0][0].items[0].label.personal.referenceQuantity.amount).toBe(80);
 });

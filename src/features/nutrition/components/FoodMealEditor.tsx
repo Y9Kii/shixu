@@ -531,7 +531,8 @@ export function FoodMealEditor({
   );
   const singleItem = previewItems[0];
   const preparation = singleRow?.item.preparation;
-  const singleMatchPresentation = singleRow?.item.kind === "food" &&
+  // An adopted lookup can be an estimate. Do not mask it with an empty public catalog result.
+  const singleMatchPresentation = !singleItem?.label?.personal && singleRow?.item.kind === "food" &&
     !singleRow.recipeDraft && !singleRow.packageEditing && singleItem &&
     preparation?.referenceSelection !== "none"
     ? buildLocalFoodMatchPresentation(singleItem, singleRow.localMatchAnswers)
@@ -747,9 +748,7 @@ export function FoodMealEditor({
               candidateNames={wholeMealEvidence && singleMatchPresentation?.status !== "superseded"
                 ? singleMatchPresentation?.candidateNames : undefined}
               presentation={showLightweightNutrition ? singleMatchPresentation : null}
-              mealDate={mealDate} today={reuseDate} dateInvalid={errorId === "meal-date"} mealType={mealType} disabled={busy}
-              onMealDateChange={value => { setDate(value); mark(); }}
-              onMealTypeChange={value => { setMealType(value); mark(); }}
+              mealControls={mealControls} onChange={patch => changeRow(0, patch)}
               onEditFood={() => setEditSheetOpen(true)} onEditWholeMeal={() => setFoodStage("review")}
               onRequestClarification={() => setClarificationOpen(true)} />
           ) : cookbookComposer && singleRow ? (
