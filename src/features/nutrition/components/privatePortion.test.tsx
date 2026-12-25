@@ -54,16 +54,18 @@ function grainLookup(withCookedSample=false) {
   const product={brand:"虚构",title:"虚构星粒原品",pack:"试验装",formula:"cn:test-f"};
   const label={...base,id:"cn:test-product",product,
     sample:{...sample,code:"P",values:{...sample.values,energy:150}}};
+  const alternate={...label,id:"cn:test-grain-alt",product:{...product,title:"谷物星粒",formula:"cn:test-alt"},
+    sample:{...sample,code:"A",values:{...sample.values,energy:170}}};
   const option={...raw,ref:label.id,unit:sample.basis,revision:"test",product};
   const group={...raw,food:"cn:test-0",name:"虚构星粒",basis:"edible",parent:null,
     ref:base.id,conditions:sample.conditions,unit:sample.basis,options:[
-      option,{...option,state:"cooked" as const,method:"fried",ref:"cn:test-fried",
+      option,{...option,ref:alternate.id,product:alternate.product},{...option,state:"cooked" as const,method:"fried",ref:"cn:test-fried",
         product:{...product,title:"虚构油炸星粒",formula:"cn:test-fried"}},
     ]};
   vi.stubGlobal("fetch",async (_url:string, init:RequestInit)=>{
     const request=JSON.parse(String(init.body));
     const preview=request.selection && privatePreview({mode:"synthetic",credit:"测试",info:group,
-      request,ref:request.selection.ref===base.id?base:label});
+      request,ref:request.selection.ref===base.id?base:request.selection.ref===alternate.id?alternate:label});
     const cooked={...group,state:"cooked",method:"fried",ref:"cn:test-cooked"};
     return Response.json({mode:"synthetic",candidates:withCookedSample?[group,cooked]:[group],preview});
   });
@@ -257,15 +259,41 @@ it("prioritizes an adopted generic estimate and switches products from the resul
     await click("改选商品");
     fireEvent.click(await screen.findByRole("combobox",{name:"选择具体商品"}));
     fireEvent.click(screen.getByRole("option",{name:/虚构星粒原品/}));
-    await screen.findByText(/待确认商品/);
+    await screen.findByText(/待确认 ·/);
+    const dialog=screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("当前 · 通用参考 · 含估算");
+    expect(dialog).toHaveTextContent("120 千卡");
+    expect(dialog.textContent?.match(/同批折算生重/g)).toHaveLength(1);
+    expect(dialog.textContent?.match(/致敏信息未知/g)).toHaveLength(2);
   };
   await choose();
-  await click("取消选择");
+  await click("取消");
   expect(screen.getByTestId("meal-preview")).toHaveTextContent("80 千卡");
   await choose();
-  await click("确认使用此商品");
+  await click("确认使用");
   expect(screen.getByTestId("meal-preview")).toHaveTextContent("120 千卡");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("蛋白质")).toBeVisible();
+  expect(screen.getByText("脂肪")).toBeVisible();
+  expect(screen.getByText("碳水")).toBeVisible();
+  const compare=async()=>{
+    await click("改选商品");
+    fireEvent.click(await screen.findByRole("combobox",{name:"选择具体商品"}));
+    fireEvent.click(screen.getByRole("option",{name:/谷物星粒/}));
+    await screen.findByText(/待确认 ·/);
+    const dialog=screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("当前 · 虚构星粒原品120 千卡");
+    expect(dialog).toHaveTextContent("谷物星粒136 千卡");
+    expect(screen.getByTestId("meal-preview")).toHaveTextContent("120 千卡");
+  };
+  await compare();
+  await click("取消");
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("120 千卡");
+  await compare();
+  await click("确认使用");
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("136 千卡");
   expect(save).not.toHaveBeenCalled();
   await click("保存记录");
+  expect(save).toHaveBeenCalledOnce();
   expect(save.mock.calls[0][0].items[0].label.personal.referenceQuantity.amount).toBe(80);
 });
