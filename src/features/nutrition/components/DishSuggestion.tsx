@@ -17,12 +17,14 @@ import { dishPreparationPolicy, uncertainFishSuggestion, recordingClarification 
 import { dishIngredientFacts, reconcileDishRecordingFacts } from '../../../../shared/dishInputFacts.ts';
 import { calculateFoodItem } from '../domain/foodCalculation';
 import { NutritionAmounts } from './NutritionAmounts';
+import { resolvePersonalItems } from '../data/apiRepository';
+import { usingPersonalNutrition } from '../domain/nutritionMode';
 
 function CandidateNutrition({ item }: { item?: FoodItem }) {
   const entry = foodCatalog.find(entry => entry.id === item?.reference?.catalogId);
   const fields = [['energy', '热量', 'kcal'], ['protein', '蛋白质', 'g'], ['fat', '脂肪', 'g'], ['carbs', '碳水', 'g'], ['fiber', '纤维', 'g']] as const;
   return <>
-    <p className="helper">每100g：{fields.map(([key, name, unit]) => {
+    <p className="helper">{item?.label?.personal ? '个人库 · 本次用量' : '每100g'} · {fields.map(([key, name, unit]) => {
       const value = entry ? entry.per100g[key] : item?.label?.nutrients[key]?.value;
       return `${name} ${value == null ? '—' : `${numberText(value)} ${unit}`}`;
     }).join(' · ')}</p>
@@ -46,9 +48,12 @@ export function DishSuggestion({ row, invalidationKey = 0, onApply, onPreparatio
   const current = useRef(signature); current.current = signature;
   const [open, setOpen] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [response, setResponse] = useState<AiDishResponse | null>(null), [replacement, setReplacement] = useState<FoodItem | null>(null);
+  const [candidate, setCandidate] = useState<FoodItem | null>(null);
+  const [candidateText, setCandidateText] = useState('');
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [clarifying, setClarifying] = useState(false), [other, setOther] = useState(false), [otherText, setOtherText] = useState('');
   const pendingAnswer = useRef(false);
-  function close() { generation.current++; controller.current?.abort(); setOpen(false); setLoading(false); setResponse(null); setReplacement(null); setError(''); setClarifying(false); setOther(false); setOtherText(''); }
+  function close() { generation.current++; controller.current?.abort(); setOpen(false); setLoading(false); setResponse(null); setCandidate(null); setReplacement(null); setError(''); setClarifying(false); setOther(false); setOtherText(''); }
   useEffect(() => {
     close();
     if (pendingAnswer.current) { pendingAnswer.current = false; void start(); }
@@ -67,26 +72,49 @@ export function DishSuggestion({ row, invalidationKey = 0, onApply, onPreparatio
     controller.current?.abort(); const abort = new AbortController(); controller.current = abort;
     const token = ++generation.current, captured = signature;
     const active = () => !abort.signal.aborted && token === generation.current && captured === current.current;
-    setOpen(!cookbook); setLoading(true); setError(''); setResponse(null); setReplacement(null);
+    setOpen(!cookbook); setLoading(true); setError(''); setResponse(null); setCandidate(null); setReplacement(null);
     try {
       const parent = buildItem(row, 0);
       const text = buildDishRequestText(parent);
+      setCandidateText(text);
+      setLookupFailed(false);
       if (text.length > 1000) throw new AiDishClientError('invalid_request');
       if (dishPreparationPolicy(text).needsClarification) { setOpen(true); setClarifying(true); return; }
       setClarifying(false);
       const local = recordingClarification(text) ?? uncertainFishSuggestion(text);
-      if (local) { setOpen(true); setResponse({ suggestion: local, provider: 'local', model: 'local-clarification-v1' }); return; }
-      const status = await getAiStatus({ signal: abort.signal });
-      if (!active()) return;
-      if (!status.configured) throw new AiDishClientError('not_configured');
-      const result = await requestDishSuggestion({ text }, { signal: abort.signal });
-      if (active()) {
-        const next = { ...result, suggestion: reconcileDishRecordingFacts(result.suggestion, text) };
-        if (cookbook && next.suggestion.ingredients.length && !next.suggestion.questions.length) onApply(applyDishSuggestion(parent, next));
-        else {
-          setOpen(true);
-          setResponse(next);
+      let next: AiDishResponse;
+      if (local) next = { suggestion: local, provider: 'local', model: 'local-clarification-v1' };
+      else {
+        const status = await getAiStatus({ signal: abort.signal });
+        if (!active()) return;
+        if (!status.configured) throw new AiDishClientError('not_configured');
+        const result = await requestDishSuggestion({ text }, { signal: abort.signal });
+        if (!active()) return;
+        next = { ...result, suggestion: reconcileDishRecordingFacts(result.suggestion, text) };
+      }
+      // Resolve only the returned ingredients. The model never receives database records.
+      const prepared = next.suggestion.ingredients.length ? applyDishSuggestion(parent, next) : null;
+      if (prepared?.recipe && usingPersonalNutrition()) {
+        const { ingredients } = prepared.recipe;
+        const states = ingredients.map(({name}) => {
+          const {weighing} = dishIngredientFacts(name, text);
+          return weighing === 'default-raw' ? 'raw' : weighing;
+        });
+        try {
+          await resolvePersonalItems(ingredients, window.localStorage, undefined, { states, signal: abort.signal });
+        } catch {
+          if (!active()) return;
+          setLookupFailed(true);
+          setCandidate(prepared);setResponse(next);setOpen(true);
+          return;
         }
+      }
+      if (!active()) return;
+      if (!local && cookbook && prepared && !next.suggestion.questions.length) onApply(prepared);
+      else {
+        setCandidate(prepared);
+        setOpen(true);
+        setResponse(next);
       }
     } catch (problem) {
       if (active()) {
@@ -106,9 +134,8 @@ export function DishSuggestion({ row, invalidationKey = 0, onApply, onPreparatio
     });
   }
   function adopt() {
-    if (!response?.suggestion.ingredients.length) return;
+    if (!candidate) return;
     try {
-      const parent = buildItem(row, 0), candidate = applyDishSuggestion(parent, response);
       const meaningful = row.recipeDraft?.ingredients.some((ingredient, index) => {
         try { const value = buildItem(ingredient, index); return value.name !== '待命名原料' || value.quantity.amount !== null || !!value.label || !!value.reference || !!value.preparation || !!value.history.length || Object.keys(value.manual).length > 0; } catch { return true; }
       });
@@ -117,15 +144,6 @@ export function DishSuggestion({ row, invalidationKey = 0, onApply, onPreparatio
     } catch { setError('当前输入尚未完整，请保留草稿并先核对。'); }
   }
   const suggestion = response?.suggestion;
-  let candidate: FoodItem | null = null;
-  let candidateText = '';
-  try {
-    if (response && suggestion?.ingredients.length) {
-      const parent = buildItem(row, 0);
-      candidateText = buildDishRequestText(parent);
-      candidate = applyDishSuggestion(parent, response);
-    }
-  } catch { /* An edited partial draft invalidates this preview in the effect. */ }
   const nutrients = candidate ? calculateFoodItem(candidate).nutrients : undefined;
   const input = dishRequestContext({ ...row.item, name: row.name });
   const clarification = currentClarification({ ...row.item, name: row.name });
@@ -154,12 +172,13 @@ export function DishSuggestion({ row, invalidationKey = 0, onApply, onPreparatio
         {loading && <p role="status">正在生成候选，可随时取消…</p>}
         {error && <p role="alert" className="error-message">{error}。仍可手动记录。</p>}
         {suggestion && <>
+          {lookupFailed && <p role="alert" className="error-message">个人库查询未完成，已保留拆菜结果。采用后可逐项查询。</p>}
           <NutritionAmounts title="本菜候选 · 本人份额" nutrients={nutrients} />
           <ul className="dish-candidate-list">{suggestion.ingredients.map((ingredient, index) => {
             const facts = dishIngredientFacts(ingredient.name, candidateText);
             return <li key={index}>
               <strong>{ingredient.name}</strong><span>{facts.quantity?.approximate ? '约 ' : ''}{ingredient.amount ?? '未知'} {unitNames[ingredient.unit]}{ingredient.amount === null ? ' · 份量待补' : ''} · {weighingLabels[facts.weighing]}</span>
-              <details><summary>查看假设与依据</summary><p className="helper">{candidate?.recipe?.ingredients[index].reference ? '数据库食物参考，品种和部位需核对' : '营养依据待补'}</p><CandidateNutrition item={candidate?.recipe?.ingredients[index]} /><p>{ingredient.reason}</p></details>
+              <details><summary>查看假设与依据</summary><p className="helper">{candidate?.recipe?.ingredients[index].label?.personal ? '个人库参考，采用后可核对来源' : candidate?.recipe?.ingredients[index].reference ? '数据库食物参考，品种和部位需核对' : '营养依据待补'}</p><CandidateNutrition item={candidate?.recipe?.ingredients[index]} /><p>{ingredient.reason}</p></details>
             </li>;
           })}</ul>
           {!!suggestion.questions.length && <div className="dish-questions"><strong>还需核对</strong>{suggestion.questions.map(question => <p key={question}>{question}</p>)}</div>}

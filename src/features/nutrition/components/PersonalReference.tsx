@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { lookupNutrition, personalTerm } from "../data/apiRepository";
+import { ingredientTerm, lookupNutrition, personalTerm } from "../data/apiRepository";
 import { usingPersonalNutrition } from "../domain/nutritionMode";
 import type { Candidate, NutritionResult, Option, Selection, Snapshot } from "../domain/privateNutrition";
 import { parseOptionalNumber } from "../domain/validation";
@@ -65,7 +65,8 @@ function Lookup({row,change,replacing=false}:Props & {replacing?:boolean}) {
   async function search(){
     setBusy(true);setError("");setResult(undefined);setSelected("");
     try {
-      const query=replacing?row.name:personalTerm(row.name,window.localStorage);
+      const name=row.item.preparation?.note.includes("AI候选")?ingredientTerm(row.name):row.name;
+      const query=replacing?row.name:personalTerm(name,window.localStorage);
       setTerm(query);
       const r=await lookupNutrition(query);
       if(!r.candidates.length)setError("没有适用样品，可手填或保留待补。");
@@ -79,7 +80,7 @@ function Lookup({row,change,replacing=false}:Props & {replacing?:boolean}) {
   }
   const candidate=result?.candidates.find(c=>(c.ref??c.food)===selected);
   return <div>
-    <button type="button" className="text-button" disabled={busy||!row.name.trim()} onClick={search}>
+    <button type="button" data-dish-nutrition className="text-button" disabled={busy||!row.name.trim()} onClick={search}>
       {replacing?"改选具体商品":"查询个人库"}</button>
     {result && <button type="button" className="text-button" onClick={()=>setResult(undefined)}>取消选择</button>}
     {error && <p className="helper" role="status">{error}</p>}

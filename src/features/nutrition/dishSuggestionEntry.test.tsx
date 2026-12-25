@@ -15,10 +15,12 @@ import { MealList } from './components/MealList';
 import { sumDay } from './domain/sumDay';
 import { LoggedRecipeDetails } from './components/LoggedRecipeDetails';
 import { applyDishSuggestion } from './domain/dishSuggestion';
+import { setPersonalNutrition } from './domain/nutritionMode';
+import { privatePreview } from './domain/privateNutrition';
 
 const candidate: AiDishResponse = { provider: 'synthetic', model: 'test-model', suggestion: { version: 1, dishName: '辣椒炒肉', summary: '以本次食用份为情景，假设油10g，份量未知需核对', ingredients: [{ name: '青甜椒', amount: 100, unit: 'g', preparation: '生原料', quantityBasis: 'estimated', reason: '假设本份原料100g' }, { name: '肉', amount: null, unit: 'g', preparation: '生原料', quantityBasis: 'unknown', reason: '部位和重量未说明' }], questions: ['实际油量是多少？'] } };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {setPersonalNutrition(false);vi.unstubAllGlobals()});
 async function startQuickDish() {
   await chooseRecordingMode(userEvent.setup(), '整道菜');
   fireEvent.click(screen.getByRole('button', { name: /按菜名估算/ }));
@@ -66,6 +68,57 @@ it('shows only the dish path choices and flow header before starting the editor'
   expect(screen.getByLabelText(/^(食用数量|这份成品重量)$/)).toBeVisible();
   expect(screen.getByRole('button', { name: '拆分食材' })).toBeDisabled();
   expect(onDirty).toHaveBeenCalledOnce();
+});
+
+it.each([false,true])('resolves weighed AI ingredients against the personal database before adoption (dialog %s)', async dialog=>{
+  setPersonalNutrition(true);
+  const {save}=await setup();
+  const modelCalls:string[]=[], lookups:string[]=[];
+  const names=['西红柿','瘦猪肉','食用油','生抽','青椒'];
+  const ingredients=names.map(name=>({name,amount:80,unit:'g',preparation:'生原料',quantityBasis:'estimated',reason:'待核对'}));
+  vi.stubGlobal('fetch',vi.fn(async (path:string,init?:RequestInit)=>{
+    if(path.endsWith('ai-status'))return json({configured:true});
+    const body=String(init?.body);
+    if(path.endsWith('dish-suggestions')){
+      modelCalls.push(body);
+      return json({...candidate,suggestion:{...candidate.suggestion,questions:dialog?['请核对用量']:[],ingredients}});
+    }
+    expect(path).toBe('/api/nutrition');
+    const request=JSON.parse(body);
+    const {term,selection}=request;
+    const c={food:'cn:example',name:term,ref:'cn:sample',state:'raw' as const,skin:'notApplicable',
+      parent:null,basis:'edible',unit:'per100g',method:'raw'};
+    if(!selection)lookups.push(term);
+    const result={mode:'CN-mainland',candidates:term==='生抽'?[{...c,ref:undefined,options:[]}] :
+      term==='食用油'?[c,{...c,ref:'cn:other'}]:[c],ambiguous:term==='食用油'};
+    if(!selection)return json(result);
+    const preview=privatePreview({mode:'CN-mainland',credit:'测试',info:c,request,
+      ref:{id:c.ref,state:c.state,skin:c.skin,method:c.method,notices:[],
+        sample:{basis:'per100g',source:'测试专用来源',version:'test',code:'fixture',conditions:'虚构',
+          energyUnit:'kcal',values:{energy:70,protein:1,fat:0,carbs:null,fiber:null,sodium:null}}}});
+    return json({...result,preview});
+  }));
+  fireEvent.change(screen.getByLabelText('特殊菜名/做法'),{target:{value:'西红柿120g，瘦猪肉熟重80g，食用油5g，生抽3g'}});
+  fireEvent.click(screen.getByRole('button',{name:'拆分食材'}));
+  if(dialog){
+    const sheet=await screen.findByRole('dialog',{name:'核对整道菜'});
+    expect(within(sheet).getByText(/个人库 · 本次用量/)).toHaveTextContent('84 kcal');
+    fireEvent.click(within(sheet).getByRole('button',{name:'采用食材候选'}));
+  }
+  await screen.findByRole('button',{name:'核对剩余 4 项'});
+  expect(modelCalls).toHaveLength(1);
+  expect(modelCalls[0]).not.toContain('测试专用来源');
+  expect(lookups).toEqual(names.slice(0,4));
+  expect(screen.getAllByRole('button',{name:'查询个人库'}).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button',{name:'存为待补记录'}));
+  await waitFor(()=>expect(save).toHaveBeenCalledOnce());
+  const dish=save.mock.calls[0][0].items![0];
+  const rows=dish.recipe!.ingredients;
+  expect(rows[0].label?.personal?.values.energy).toBe(84);
+  expect(rows[0].preparation?.note).toContain('AI候选');
+  expect(rows.slice(1).every(item=>item.label==null)).toBe(true);
+  expect(rows[4].quantity.amount).toBeNull();
+  expect(dish.quantity.amount).toBe(250);
 });
 
 it('keeps every unmatched dish ingredient pending, including after switching modes', async () => {

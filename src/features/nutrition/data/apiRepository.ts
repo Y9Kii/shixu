@@ -55,11 +55,18 @@ export function personalTerm(name:string,storage:Storage){
   return match.candidates.find(c=>c.id===match.preferred && c.personal.length)?.name??name;
 }
 
+// Keep cuts, skin and bone qualifiers intact. Only discard redundant raw markers.
+export function ingredientTerm(name:string){
+  return name.replace(/\s*[（(]\s*(?:生|生重|生原料)\s*[）)]\s*$/u,"").trim()||name;
+}
+
 // Personal aliases are resolved locally. Never send the user's list to the service.
-export async function resolvePersonalItems(items:FoodItem[],storage:Storage,previous?:FoodItem[]){
+export async function resolvePersonalItems(items:FoodItem[],storage:Storage,previous?:FoodItem[],
+  dish?:{states:("raw"|"cooked"|"conflict")[];signal:AbortSignal}){
   if(!usingPersonalNutrition())return;
   const names=createLocalNames(storage);
   for(const [index,item] of items.entries()){
+    if(dish?.signal.aborted)return;
     const prior=previous?.[index];
     if(item.recipe){await resolvePersonalItems(item.recipe.ingredients,storage,prior?.recipe?.ingredients);continue}
     if(previous && !prior?.reference && !prior?.localFoodMatch && !prior?.label?.personal)continue;
@@ -71,13 +78,17 @@ export async function resolvePersonalItems(items:FoodItem[],storage:Storage,prev
     const {amount,unit}=item.quantity;
     if(item.kind!=="food" || item.label || item.reference || item.attribution!=="food" ||
         Object.keys(item.manual).length || !amount || (unit!=="g"&&unit!=="ml"&&unit!=="serving"))continue;
-    const match=names.lookup(item.name);
+    const name=dish?ingredientTerm(item.name):item.name;
+    const match=names.lookup(name);
     const own=match.candidates.find(c=>c.id===match.preferred && c.personal.length);
-    const term=own?.name??item.name;
+    const term=own?.name??name;
     const result=await lookupNutrition(term);
     if(result.mode==="builtin")throw Error("营养库已切换，请刷新后核对。");
     if(result.mode==="synthetic" || result.ambiguous || result.candidates.length!==1)continue;
     const c=result.candidates[0];
+    if(dish && (dish.signal.aborted || c.state!==dish.states[index] ||
+        (name!==item.name && c.state!=="raw") ||
+        c.unit!==(unit==="g"?"per100g":unit==="ml"?"per100ml":"perServing")))continue;
     if(!c.ref||!c.state||!c.skin||!c.method||c.basis!=="edible"||c.skin!=="notApplicable"||
         (own && c.food!==own.id) || (snapshot && (snapshot.food!==c.food || selection?.state!==c.state ||
           selection.method!==c.method || selection.skin!==c.skin)))continue;

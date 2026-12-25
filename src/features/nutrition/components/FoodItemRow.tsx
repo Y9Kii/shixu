@@ -64,7 +64,8 @@ export function FoodItemRow({
   const quantityMissing = compact && row.name !== "待命名原料" && !row.amount.trim();
   const nutritionMissing = compact && row.item.kind === "food" && !!row.amount.trim() &&
     item?.quantity.amount !== 0 && coreKeys.some(key => calculation?.nutrients[key]?.value == null);
-  const inlineAnnotation = compact && row.item.kind === "food" && (nutritionMissing || row.expanded);
+  const personal = row.item.label?.personal;
+  const inlineAnnotation = compact && !personal && row.item.kind === "food" && (nutritionMissing || row.expanded);
   const referenceNote = row.item.preparation?.note ?? "";
   const weightState = referenceNote.includes("本人注明熟重") || /(?:^熟|熟重|[（(]熟[）)])/.test(row.name) ? "cooked" : "raw";
   const inlineReferences = compact && !showDetails && row.item.kind === "food" && row.unit === "g" &&
@@ -147,7 +148,8 @@ export function FoodItemRow({
           />
         </div>
       </div>
-      {!compact && <PersonalReference row={row} change={patch=>changeRow(index,patch)}/>}
+      {(!compact || showDetails || (!personal && !quantityMissing)) &&
+        <PersonalReference row={row} change={patch=>changeRow(index,patch)}/>}
       {row.item.portionText && <p className="user-portion"><span>{row.item.portionText}</span>{!row.amount.trim() && <small>份量待估</small>}</p>}
       {hint && <p className="helper quantity-hint">{hint}</p>}
       {dishIssue ? <div className="cookbook-issue-line">
@@ -179,7 +181,8 @@ export function FoodItemRow({
         <>
           {showDetails && <p className="helper compact-basis">
             {entry && row.item.preparation?.method === "生食" ? "原料按生的可食部 · " : ""}
-            {aiEstimate ? entry ? "数据库参考优先；AI初始营养推断保留供追溯" : "AI每100g营养推断 · 估算，可修改"
+            {personal ? "个人库 · 已按本次份量核算"
+              : aiEstimate ? entry ? "数据库参考优先；AI初始营养推断保留供追溯" : "AI每100g营养推断 · 估算，可修改"
               : Object.values(row.facts.values).some(value => value !== "") || row.manualFacts
               ? "使用已填标注 / 手动数值；其余项目按可用参考"
               : entry ? `${entry.name} · ${entry.preparation} · 参考估算` : "营养依据待补"}
