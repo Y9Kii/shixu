@@ -101,6 +101,7 @@ function HistoryTotals({records,date}: {records:MealRecord[]; date:string}) {
           const row = totals[key];
           const total = row.knownTotal == null ? row.traces ? "微量" : "—" : numberText(row.knownTotal)+" "+unit;
           return <p className="helper" key={key}>{label} · 已知累计 {total}
+            {row.knownTotal == null && !!row.traces && result.daily.some(day => day.summary[key]?.hasUnknown) && " · 另有缺项"}
             {!!row.traces && row.knownTotal != null && " · 另含微量"}
             {row.hasEstimate && " · 含估算"}
             {!!row.incompleteDays && ` · ${row.incompleteDays} 天数据不全`}

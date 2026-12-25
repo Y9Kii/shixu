@@ -2,6 +2,7 @@ import {afterEach, expect, it, vi} from "vitest";
 import {fireEvent, render, screen} from "@testing-library/react";
 import {useState} from "react";
 import {newFoodItem} from "../domain/food";
+import {calculateFoodMeal} from "../domain/foodCalculation";
 import {setPersonalNutrition} from "../domain/nutritionMode";
 import {privatePreview, type Candidate, type Selection} from "../domain/privateNutrition";
 import {buildItem, itemDraft, patchItemDraft} from "./foodEditorDraft";
@@ -39,6 +40,95 @@ function Row(){
 }
 
 afterEach(()=>{setPersonalNutrition(false);vi.unstubAllGlobals()});
+
+// One generic reference and two labels for the same food. Only the raw label
+// can use a water-only cooked-to-raw measurement.
+function grainLookup(withCookedSample=false) {
+  setPersonalNutrition(true);
+  const raw={state:"raw" as const,method:"raw",skin:"notApplicable"};
+  const sample={basis:"per100g" as const,energyUnit:"kcal" as const,source:"虚构",version:"1",
+    code:"G",conditions:"测试",values:{energy:100,protein:5,fat:0,carbs:10,fiber:null,sodium:0}};
+  const base={...raw,id:"cn:test-grain",sample,notices:[]};
+  const product={brand:"虚构",title:"虚构星粒原品",pack:"试验装",formula:"cn:test-f"};
+  const label={...base,id:"cn:test-product",product,
+    sample:{...sample,code:"P",values:{...sample.values,energy:150}}};
+  const option={...raw,ref:label.id,unit:sample.basis,revision:"test",product};
+  const group={...raw,food:"cn:test-0",name:"虚构星粒",basis:"edible",parent:null,
+    ref:base.id,conditions:sample.conditions,unit:sample.basis,options:[
+      option,{...option,state:"cooked" as const,method:"fried",ref:"cn:test-fried",
+        product:{...product,title:"虚构油炸星粒",formula:"cn:test-fried"}},
+    ]};
+  vi.stubGlobal("fetch",async (_url:string, init:RequestInit)=>{
+    const request=JSON.parse(String(init.body));
+    const preview=request.selection && privatePreview({mode:"synthetic",credit:"测试",info:group,
+      request,ref:request.selection.ref===base.id?base:label});
+    const cooked={...group,state:"cooked",method:"fried",ref:"cn:test-cooked"};
+    return Response.json({mode:"synthetic",candidates:withCookedSample?[group,cooked]:[group],preview});
+  });
+}
+
+it("preserves cooked weight and measured yield through product preview, cancel and confirmation",async()=>{
+  grainLookup();
+  render(<Row/>);
+  const saved=()=>JSON.parse(screen.getByTestId("saved").textContent!);
+  const click=async(name:string)=>fireEvent.click(await screen.findByRole("button",{name}));
+  await click("查询个人库");
+  fireEvent.click(await screen.findByLabelText(/本次称熟重/));
+  fireEvent.change(screen.getByLabelText("同批生净重（克）"),{target:{value:"100"}});
+  fireEvent.change(screen.getByLabelText("同批熟净重（克）"),{target:{value:"250"}});
+  await click("核对本次份量");
+  await click("采用本次份量");
+  const before=saved();
+  expect(calculateFoodMeal([before]).energy.value).toBe(80);
+  async function pick(){
+    await click("改选具体商品");
+    fireEvent.click(await screen.findByRole("combobox",{name:"选择具体商品"}));
+    fireEvent.click(screen.getByRole("option",{name:/虚构星粒原品/}));
+    await screen.findByText(/待确认商品/);
+  }
+  await pick();
+  expect(saved()).toEqual(before);
+  await click("取消选择");
+  expect(saved()).toEqual(before);
+  await pick();
+  await click("确认使用此商品");
+  const after=saved();
+  expect(screen.getByText(/熟重 200 克 · 同批折算生重 80 克/)).toBeInTheDocument();
+  expect(after.quantity).toEqual(quantity);
+  expect(after.label.personal.referenceQuantity).toEqual({amount:80,unit:"g"});
+  expect(after.label.personal.request.selection).toEqual({
+    ...before.label.personal.request.selection,ref:"cn:test-product",revision:"test",
+  });
+  expect(calculateFoodMeal([after]).energy.value).toBe(120);
+});
+
+it("only offers compatible labels when the user explicitly picks a prepared sample", async()=>{
+  grainLookup(true);
+  render(<Row/>);
+  fireEvent.click(screen.getByText("查询个人库"));
+  fireEvent.click(await screen.findByRole("combobox",{name:"选择个人库样品"}));
+  fireEvent.click(screen.getByRole("option",{name:/虚构星粒 · 熟/}));
+  fireEvent.click(screen.getByRole("combobox",{name:"选择具体商品"}));
+  expect(screen.getByRole("option",{name:/虚构油炸星粒/})).toBeInTheDocument();
+  expect(screen.queryByRole("option",{name:/虚构星粒原品/})).toBeNull();
+});
+
+it("does not offer a shortcut around measured weight or reuse a portion for a different preparation",async()=>{
+  grainLookup();
+  render(<Row/>);
+  fireEvent.click(screen.getByText("查询个人库"));
+  const batch=await screen.findByLabelText(/本次称熟重/);
+  fireEvent.click(batch);
+  expect(screen.queryByRole("combobox",{name:"选择具体商品"})).toBeNull();
+  fireEvent.click(batch);
+  fireEvent.click(screen.getByText("核对本次份量"));
+  fireEvent.click(await screen.findByText("采用本次份量"));
+  fireEvent.click(screen.getByText("改选具体商品"));
+  fireEvent.click(await screen.findByRole("combobox",{name:"选择具体商品"}));
+  expect(screen.getByRole("option",{name:/虚构星粒原品/})).toBeInTheDocument();
+  expect(screen.queryByRole("option",{name:/虚构油炸星粒/})).toBeNull();
+});
+
 it("previews the complete high-energy label and replaces only on confirmation",async()=>{
   setPersonalNutrition(true);
   const samples=[200,280,320].map((energy,index)=>({

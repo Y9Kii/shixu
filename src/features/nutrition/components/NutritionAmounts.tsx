@@ -53,8 +53,8 @@ export function NutritionAmounts({ portions, nutrients, title, needsReview = fal
     {missingEnergyItems > 0 && <p className="nutrition-amounts-gap" role="status">{missingEnergyItems} 项未计入热量</p>}
     <dl className="nutrition-amounts-list">{fields.map(([key, label, unit]) => {
       const fact = nutrients?.[key];
-      const traces = portions && coverageDetails(portions, key).traces;
-      const note = fact && factNote(fact, traces);
+      const { traces, missing } = portions ? coverageDetails(portions, key) : {traces: 0, missing: 0};
+      const note = fact && factNote(fact, traces, missing !== 0);
       return <div key={key} className={key === 'energy' ? 'nutrition-amount-energy' : undefined}>
         <dt>{label}</dt><dd data-testid={key === 'energy' ? energyTestId : undefined}>{chinese && fact?.value != null ? <NutritionPoint value={fact.value} unit={unit}/> : <strong>{fact?.value == null ? traces ? '微量' : '—' : `${numberText(fact.value)} ${unit}`}</strong>}{note && <small>{note}</small>}</dd>
       </div>;

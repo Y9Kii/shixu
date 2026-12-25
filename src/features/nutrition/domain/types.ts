@@ -44,6 +44,8 @@ export interface NutrientTotal {
   knownTotal: number | null;
   knownMeals: number;
   traces?: number;
+  /** Distinguish missing information from trace-only inputs when no numeric total exists. */
+  hasUnknown?: boolean;
   missingMeals: number;
   hasEstimate: boolean;
 }

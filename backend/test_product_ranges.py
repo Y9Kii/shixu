@@ -87,6 +87,42 @@ class ProductTest(unittest.TestCase):
         pf.check_input(self.db, old, old)
         pf.check_input(self.db, breakfast(entry(actual, "item")), old)
 
+    def test_switch_to_raw_product_keeps_measured_cooked_portion(self):
+        for ref in self.refs:
+            ref["sample"]["basis"] = "per100g"
+        batch = dict(rawNet=100, cookedNet=250, waterOnly=True, source="measured", version="1")
+
+        def preview(selection):
+            return pf.query(self.db, dict(term=self.food["name"], selection=selection))["preview"]
+
+        group = next(o for o in self.load()["options"] if o.get("count"))
+        measured = pick(group, revision=group["revision"], state="cooked", method="boiledSteamed", batch=batch)
+        self.assertEqual(preview(measured)["status"], "pending")
+
+        self.refs.append(self.original)
+        generic = self.load()
+        selection = pick(generic, state="cooked", method="boiledSteamed", batch=batch)
+        old = breakfast(entry(preview(selection), "item"))
+        option = next(o for o in generic["options"] if o["ref"] == self.refs[0]["id"])
+        switched = dict(selection, ref=option["ref"], revision=option["revision"])
+        for invalid in (dict(batch=dict(batch, waterOnly=False)), dict(quantity=dict(unit="g", amount=251)),
+                        dict(quantity=dict(unit="ml", amount=200)), dict(basis="gross"), dict(method="fried"),
+                        dict(skin="withSkin"), dict(batch=None), dict(state="raw", method="raw")):
+            self.assertEqual(preview(dict(switched, **invalid))["status"], "pending")
+
+        result = preview(switched)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["quantity"], dict(unit="g", amount=200))
+        receipt = result["label"]["personal"]
+        self.assertEqual(receipt["request"]["selection"], switched)
+        self.assertEqual(receipt["referenceQuantity"], dict(unit="g", amount=80))
+        self.assertAlmostEqual(receipt["values"]["energy"] * 4.184, 160)
+        current = breakfast(entry(result, "item"))
+        pf.check_input(self.db, current, old)
+        receipt["request"]["selection"]["batch"]["rawNet"] = 120
+        with self.assertRaises(Problem):
+            pf.check_input(self.db, current, old)
+
     def test_one_product_and_mixed_energy_units(self):
         first, second, _ = self.refs
         self.refs[:] = [first]

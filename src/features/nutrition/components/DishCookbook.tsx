@@ -114,8 +114,8 @@ export function CookbookNutrition({ review }: { review: DishReviewState }) {
     {partial && energy != null && included.length > 0 && <p className="cookbook-coverage">含{included.join("、")}</p>}
     <dl>{macroLabels.map(([key, label]) => {
       const fact = nutrients[key];
-      const { traces } = coverageDetails({items:[review.item]}, key);
-      const note = factNote(fact, traces);
+      const { traces, missing } = coverageDetails({items:[review.item]}, key);
+      const note = factNote(fact, traces, missing !== 0);
       return <div key={key}>
         <dt>{label}</dt>
         <dd>{fact.value == null ? traces ? "微量" : "—" : <><strong>{numberText(fact.value)}</strong><span className="cookbook-nutrient-unit">克</span></>}
