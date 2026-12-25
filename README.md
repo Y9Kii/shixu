@@ -2,7 +2,7 @@
 
 食序是一款本地优先的饮食记录应用。用户记录吃了什么、吃了多少，应用根据可核对的资料计算营养。某种食材缺少蛋白质数据时，其他食材的蛋白质仍计入已知小计，整餐可以直接保存。
 
-**当前源码为 [v1.4.0 候选版](docs/releases/1.4.0.md)（1.4.0-rc.1），尚未发布。** 最新正式版为 [v1.3.0](https://github.com/Y9Kii/shixu/releases/tag/v1.3.0)。体验候选功能请使用本分支源码。下方即用镜像对应正式版。
+**[食序 v1.4.0](docs/releases/1.4.0.md)** · [GitHub Release](https://github.com/Y9Kii/shixu/releases/tag/v1.4.0) · [Docker 即用版](#docker-即用版) · [升级与回退](docs/local-data-backup.md)
 
 | 使用场景 | 应用如何处理 | 代码入口 |
 | --- | --- | --- |
@@ -78,12 +78,12 @@ if ($LASTEXITCODE -eq 0) { npm run dev:manual }
 
 项目定位、当前实现和版本条件分别见[文档导航](docs/index.md)、[当前交接](docs/handoff/CURRENT.md)、[产品愿景](docs/product/vision.md)和[产品路线图](docs/product/roadmap.md)。特定日期的测试数字与实际操作保留在验收证据中，不在README中冒充永久当前状态。
 
-## Docker 即用版（已发布的 v1.3.0）
+## Docker 即用版
 
-首次安装可使用 Linux/amd64 镜像 `ghcr.io/y9kii/shixu:v1.3.0`。在全新的目录放入本版 [compose.yaml](compose.yaml)，用 PowerShell 执行以下命令。
+首次安装可使用 Linux/amd64 镜像 `ghcr.io/y9kii/shixu:v1.4.0`。在全新的目录放入本版 [compose.yaml](compose.yaml)，用 PowerShell 执行以下命令。
 
 ```powershell
-$env:SHIXU_IMAGE = "ghcr.io/y9kii/shixu:v1.3.0"
+$env:SHIXU_IMAGE = "ghcr.io/y9kii/shixu:v1.4.0"
 docker compose pull
 docker compose up -d --no-build --wait
 ```
@@ -156,7 +156,7 @@ npm.cmd run preview -- --host 127.0.0.1
 
 ## 升级与恢复
 
-从已有版本升级，请先保存本机备份并验证能恢复，保留原程序、外部营养库和记录卷。候选版沿用记录库结构与 v1 备份格式。回退前先停写并保存**最新记录**，按[备份与回退步骤](docs/local-data-backup.md)在隔离副本核对新旧餐、模板和统计。不要删除原卷或用升级前的旧副本覆盖新餐。
+从已有版本升级，请先保存本机备份并验证能恢复，保留原程序、外部营养库和记录卷。v1.4.0 沿用记录库结构与 v1 备份格式。回退前先停写并保存**最新记录**，按[备份与回退步骤](docs/local-data-backup.md)在隔离副本核对新旧餐、模板和统计。不要删除原卷或用升级前的旧副本覆盖新餐。
 
 ## 当前数据边界
 
