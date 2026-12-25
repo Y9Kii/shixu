@@ -1,6 +1,6 @@
 import type { FoodItem } from "./food";
 import { labelRatio } from "./foodCalculation";
-import type { CoreKey, MealInput, NutrientFact } from "./types";
+import type { CoreKey, MealInput, NutrientFact, NutrientTotal } from "./types";
 
 export type Portions = Pick<MealInput, "items"> & { nutrients?: Partial<MealInput["nutrients"]> };
 
@@ -23,10 +23,19 @@ export function coverageDetails(input: Portions, key: CoreKey) {
   return { traces, missing: countable ? missing : undefined };
 }
 
-export function factNote(fact: NutrientFact, traces = 0) {
+function valueNote(partial: boolean, traces: number, estimated: boolean) {
   return [
-    fact.value != null && fact.coverage === "partial" && "已知小计",
-    fact.value != null && traces > 0 && "另含微量",
-    fact.value != null && fact.source === "estimate" && "含估算",
+    partial && "已知小计",
+    traces > 0 && "另含微量",
+    estimated && "含估算",
   ].filter(Boolean).join(" · ");
+}
+
+export function factNote(fact: NutrientFact, traces = 0) {
+  return fact.value == null ? "" : valueNote(fact.coverage === "partial", traces, fact.source === "estimate");
+}
+
+export function dailyNote(total?: NutrientTotal, sharedCoverage = false) {
+  if (total?.knownTotal == null) return "";
+  return valueNote(!sharedCoverage && total.missingMeals > 0, total.traces ?? 0, total.hasEstimate);
 }

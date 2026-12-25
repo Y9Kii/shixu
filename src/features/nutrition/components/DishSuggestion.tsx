@@ -25,6 +25,7 @@ function CandidateNutrition({ item }: { item?: FoodItem }) {
   const fields = [['energy', '热量', 'kcal'], ['protein', '蛋白质', 'g'], ['fat', '脂肪', 'g'], ['carbs', '碳水', 'g'], ['fiber', '纤维', 'g']] as const;
   return <>
     <p className="helper">{item?.label?.personal ? '个人库 · 本次用量' : '每100g'} · {fields.map(([key, name, unit]) => {
+      if (item?.label?.personal?.values[key] === "trace") return `${name} 微量`;
       const value = entry ? entry.per100g[key] : item?.label?.nutrients[key]?.value;
       return `${name} ${value == null ? '—' : `${numberText(value)} ${unit}`}`;
     }).join(' · ')}</p>

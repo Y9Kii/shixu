@@ -1,3 +1,4 @@
+import { dailyNote } from "../domain/nutrientCoverage";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUpRight, Plus } from "lucide-react";
 import type { DietHomePresentationProps } from "../../../app/FitnessApp";
@@ -70,11 +71,10 @@ export function DietHome({ header, className = "sx-journal-final", date, today, 
           {coverage && <p className="sx-shared-coverage">四项营养均为已知小计 · {coverage.missingMeals} 餐数据不全</p>}
           <dl>{macroKeys.map(key => {
             const fact = summary[key];
+            const note = dailyNote(fact, !!coverage);
             return <div key={key}><dt>{key === "protein" ? "蛋白质" : key === "carbs" ? "碳水" : key === "fat" ? "脂肪" : "膳食纤维"}</dt>
               <dd>{fact?.knownTotal == null ? fact?.traces ? "微量" : "—" : <NumericValue value={numberText(fact.knownTotal)} unit="克" />}
-                {fact?.knownTotal != null && (fact.hasEstimate || !coverage && fact.missingMeals > 0) && <small>
-                  {[!coverage && fact.missingMeals > 0 && "已知小计", !!fact.traces && "另含微量", fact.hasEstimate && "含估算"].filter(Boolean).join(" · ")}
-                </small>}
+                {note && <small>{note}</small>}
               </dd></div>;
           })}</dl>
         </section>}

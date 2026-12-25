@@ -354,16 +354,14 @@ def query(path, data):
                     chosen = None
             if specific or not generic:
                 candidates.append(info)
-            options_public = []
             for option in options:
                 samples = option.pop("samples", None)
-                options_public.append(option)
                 if q.selection and q.selection.ref == option["ref"] and q.selection.revision == option["revision"]:
                     ref = samples[0] if samples else next(r for r in refs if r["id"] == option["ref"])
                     chosen = (info, ref, samples)
             for c in candidates:
                 if c["food"] == food_id:
-                    c["options"] = options_public
+                    c["options"] = options
         response = dict(mode=mode, candidates=candidates, ambiguous=len(candidates)>1 or len(owners)>1)
         if q.selection:
             if chosen is None:

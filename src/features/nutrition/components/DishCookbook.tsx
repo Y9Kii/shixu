@@ -12,7 +12,7 @@ import mushroom from "../../../assets/illustrations/dish-mushroom.webp";
 import "./dishCookbook.css";
 import { parseOptionalNumber } from '../domain/validation';
 
-export type DishIssue = { id: string; name: string; reason: string; action: "amount" | "nutrition" | "basis" };
+export type DishIssue = { id: string; name: string; reason: string; action: "amount" | "basis" };
 
 export function dishReviewState(row: ItemDraft, index: number) {
   const preview = previewDraftItem(row, index);

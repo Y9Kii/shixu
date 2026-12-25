@@ -95,14 +95,16 @@ it.each([false,true])('resolves weighed AI ingredients against the personal data
     const preview=privatePreview({mode:'CN-mainland',credit:'测试',info:c,request,
       ref:{id:c.ref,state:c.state,skin:c.skin,method:c.method,notices:[],
         sample:{basis:'per100g',source:'测试专用来源',version:'test',code:'fixture',conditions:'虚构',
-          energyUnit:'kcal',values:{energy:70,protein:1,fat:0,carbs:null,fiber:null,sodium:null}}}});
+          energyUnit:'kcal',values:{energy:70,protein:1,fat:0,carbs:null,fiber:'trace',sodium:null}}}});
     return json({...result,preview});
   }));
   fireEvent.change(screen.getByLabelText('特殊菜名/做法'),{target:{value:'西红柿120g，瘦猪肉熟重80g，食用油5g，生抽3g'}});
   fireEvent.click(screen.getByRole('button',{name:'拆分食材'}));
   if(dialog){
     const sheet=await screen.findByRole('dialog',{name:'核对整道菜'});
-    expect(within(sheet).getByText(/个人库 · 本次用量/)).toHaveTextContent('84 kcal');
+    const details = within(sheet).getByText(/个人库 · 本次用量/);
+    expect(details).toHaveTextContent('84 kcal');
+    expect(details).toHaveTextContent('纤维 微量');
     fireEvent.click(within(sheet).getByRole('button',{name:'采用食材候选'}));
   }
   await screen.findByRole('button',{name:'存为待补记录'});

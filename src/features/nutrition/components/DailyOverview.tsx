@@ -1,3 +1,4 @@
+import { dailyNote } from "../domain/nutrientCoverage";
 import type { JSX } from "react";
 import { DecorativeMotif } from "../../../shared/DecorativeMotif";
 import { displayUnit } from "../domain/nutrientSpecs";
@@ -67,6 +68,7 @@ export function DailyOverview({
       <dl className="daily-overview-nutrients">
         {nutrientKeys.map((key) => {
           const item = summary[key]!;
+          const note = dailyNote(item);
           return (
             <div key={key}>
               <dt>{item.label}</dt>
@@ -74,9 +76,7 @@ export function DailyOverview({
                 <strong className="numeric" data-testid={`${key}-total`}>
                   {item.knownTotal === null ? item.traces ? "微量" : "—" : numberText(item.knownTotal) + displayUnit(item.unit)}
                 </strong>
-                {item.knownTotal !== null && (item.missingMeals > 0 || item.hasEstimate) && (
-                  <small className="daily-overview-note">{[item.missingMeals > 0 && "已知小计", !!item.traces && "另含微量", item.hasEstimate && "含估算"].filter(Boolean).join(" · ")}</small>
-                )}
+                {note && <small className="daily-overview-note">{note}</small>}
               </dd>
             </div>
           );

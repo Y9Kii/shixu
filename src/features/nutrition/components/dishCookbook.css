@@ -139,7 +139,6 @@
   justify-content: space-between;
   gap: 0 10px;
 }
-.cookbook-issue-line > [data-dish-nutrition] { flex: 0 0 auto; margin-inline-start: auto; }
 .cookbook-review .cookbook-issue {
   margin: 3px 0 2px 8px;
   color: var(--cookbook-note-ink);
@@ -293,7 +292,6 @@
 .cookbook-issue-line { gap: 0 8px; padding: 0; align-items: baseline; }
 .cookbook-issue-line .cookbook-issue strong { font-weight: 500; }
 .cookbook-review .ingredient-reference-picker { margin: 0; }
-.cookbook-issue-line > [data-dish-nutrition] { flex: 0 1 auto; min-width: 0; }
 .cookbook-review .ingredient-reference-picker .select-trigger { min-height: 44px; border: 0; background: transparent; padding-inline: 0; color: var(--c-accent); font-size: .84rem; text-decoration: underline; text-underline-offset: 4px; }
 .cookbook-review .cookbook-add { margin-block: 4px 16px; }
 .cookbook-nutrition { border-top: 1px solid var(--c-ink); padding-block: 22px 20px; animation: cookbook-result-in 200ms ease-out; }
@@ -318,7 +316,6 @@
   .cookbook-nutrition dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
   .cookbook-nutrition dt { margin: 0; font-size: .8rem; }
   .cookbook-issue-line { display: block; }
-  .cookbook-issue-line > [data-dish-nutrition] { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .cookbook-nutrition { animation: none; } }
 

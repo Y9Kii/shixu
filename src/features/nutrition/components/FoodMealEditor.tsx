@@ -507,8 +507,7 @@ export function FoodMealEditor({
     if (!firstIssue) return;
     const row = document.getElementById(`dish-review-${firstIssue.id}`);
     const control = row?.querySelector<HTMLElement>(
-      firstIssue.action === "amount" ? '[data-dish-amount]' :
-      firstIssue.action === "basis" ? '.ingredient-details-toggle' : 'button[data-dish-nutrition], [data-dish-nutrition] button',
+      firstIssue.action === "amount" ? '[data-dish-amount]' : '.ingredient-details-toggle',
     );
     row?.scrollIntoView?.({ block: "nearest" });
     control?.focus({ preventScroll: true });

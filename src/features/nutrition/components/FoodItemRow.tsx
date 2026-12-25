@@ -85,7 +85,7 @@ export function FoodItemRow({
       <Trash2 aria-hidden="true" />
     </button>
   );
-  const referencePicker = inlineReferences.length > 0 && <div data-dish-nutrition>
+  const referencePicker = inlineReferences.length > 0 && <div>
     <NutritionReferenceField row={row} index={index} changeRow={changeRow} options={inlineReferences}
       inline inlineLabel={cookbook ? "选择对应食物" : undefined} />
   </div>;
@@ -154,8 +154,6 @@ export function FoodItemRow({
       {hint && <p className="helper quantity-hint">{hint}</p>}
       {dishIssue ? <div className="cookbook-issue-line">
         <p className="cookbook-issue"><strong>这项还没算进去</strong> <span>{dishIssue.reason}</span></p>
-        {dishIssue.action === "nutrition" && (referencePicker || <button type="button" data-dish-nutrition
-          className="text-button" onClick={() => setDetailsOpen(true)}>补充营养标注</button>)}
         {dishIssue.action === "amount" && <button type="button" className="text-button"
           data-dish-amount onClick={() => {
             setDetailsOpen(true);
@@ -196,7 +194,7 @@ export function FoodItemRow({
         </>
       )}
       <div id={`${prefix}details`} className="food-row-details" hidden={!showDetails}>
-      {cookbook && dishIssue?.action !== "nutrition" && referencePicker}
+      {cookbook && referencePicker}
       <p className="raw-fragment">原文：{row.item.rawText}</p>
       {row.item.portionText !== undefined && <label className="field">
         <span>本人描述的份量</span>

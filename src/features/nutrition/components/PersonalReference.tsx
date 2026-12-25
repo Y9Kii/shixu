@@ -80,7 +80,7 @@ function Lookup({row,change,replacing=false}:Props & {replacing?:boolean}) {
   }
   const candidate=result?.candidates.find(c=>(c.ref??c.food)===selected);
   return <div>
-    <button type="button" data-dish-nutrition className="text-button" disabled={busy||!row.name.trim()} onClick={search}>
+    <button type="button" className="text-button" disabled={busy||!row.name.trim()} onClick={search}>
       {replacing?"改选具体商品":"查询个人库"}</button>
     {result && <button type="button" className="text-button" onClick={()=>setResult(undefined)}>取消选择</button>}
     {error && <p className="helper" role="status">{error}</p>}
