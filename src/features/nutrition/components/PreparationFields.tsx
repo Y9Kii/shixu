@@ -152,12 +152,7 @@ function draftPreparationMethod(row: ItemDraft) {
 }
 
 export function nutritionReferenceOptions(name: string) {
-  const relevant = findFoodCandidates(name);
-  return /^(清蒸|水煮|蒸|煮|熟)?(螃蟹|蟹|蟹肉|蓝蟹肉?)$/.test(
-    name.trim(),
-  )
-    ? foodCatalog.filter((e) => e.id === "usda:174205")
-    : relevant;
+  return findFoodCandidates(name);
 }
 
 export function NutritionReferenceField({ row, index, changeRow, options, inline = false, inlineLabel = "选择营养参考" }: {

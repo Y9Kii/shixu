@@ -1,3 +1,7 @@
+import type { NutritionResult, Selection } from "../domain/privateNutrition";
+import {setPersonalNutrition, usingPersonalNutrition} from "../domain/nutritionMode";
+import {createLocalNames} from "../domain/mainlandPilot";
+import type {FoodItem} from "../domain/food";
 import { createId } from "../../../shared/createId";
 import type { MealRepository } from "./MealRepository";
 import type { PersonalFoodRepository, PersonalFoodTemplate } from "./PersonalFoodRepository";
@@ -10,7 +14,7 @@ import { summarizeWindow, windowDates } from "../domain/mealWindow";
 
 type Export = { text: string; versions: Record<BackupDomain, number> };
 type FileData = { meals: string | null; personalFoods: string | null };
-type Snapshot = { records: MealRecord[]; settings: Settings; settingsVersion: number };
+type Snapshot = { privateNutrition?:boolean; records: MealRecord[]; settings: Settings; settingsVersion: number };
 
 async function api<T>(path: string, command?: object): Promise<T> {
   const offline = "记录服务未连接或响应中断，请保留输入，重试前核对保存状态。";
@@ -42,6 +46,44 @@ function previewStore(text: string) {
   });
 }
 
+export function lookupNutrition(term:string,selection?:Selection) {
+  return api<NutritionResult>("nutrition",{term,selection});
+}
+
+// Personal aliases are resolved locally. Never send the user's list to the service.
+export async function resolvePersonalItems(items:FoodItem[],storage:Storage,previous?:FoodItem[]){
+  if(!usingPersonalNutrition())return;
+  const names=createLocalNames(storage);
+  for(const [index,item] of items.entries()){
+    const prior=previous?.[index];
+    if(item.recipe){await resolvePersonalItems(item.recipe.ingredients,storage,prior?.recipe?.ingredients);continue}
+    if(previous && !prior?.reference && !prior?.localFoodMatch && !prior?.label?.personal)continue;
+    // A previous batch, bone weight or a different preparation is not evidence for a new meal.
+    const snapshot=prior?.label?.personal;
+    const selection=snapshot?.request.selection;
+    if(prior?.reference?.weight || selection?.batch || selection?.edibleGrams!==undefined ||
+        selection?.leftovers || selection?.basis==="gross")continue;
+    const {amount,unit}=item.quantity;
+    if(item.kind!=="food" || item.label || item.reference || item.attribution!=="food" ||
+        Object.keys(item.manual).length || !amount || (unit!=="g"&&unit!=="ml"&&unit!=="serving"))continue;
+    const match=names.lookup(item.name);
+    const own=match.candidates.find(c=>c.id===match.preferred && c.personal.length);
+    const term=own?.name??item.name;
+    const result=await lookupNutrition(term);
+    if(result.mode==="builtin")throw Error("营养库已切换，请刷新后核对。");
+    if(result.mode==="synthetic" || result.ambiguous || result.candidates.length!==1)continue;
+    const c=result.candidates[0];
+    if(!c.ref||!c.state||!c.skin||!c.method||c.basis!=="edible"||c.skin!=="notApplicable"||
+        (own && c.food!==own.id) || (snapshot && (snapshot.food!==c.food || selection?.state!==c.state ||
+          selection.method!==c.method || selection.skin!==c.skin)))continue;
+    const {preview}=await lookupNutrition(term,{ref:c.ref,state:c.state,skin:c.skin,method:c.method,quantity:{amount,unit}});
+    if(preview?.status==="ready"){
+      item.name=preview.name;
+      item.label=preview.label;
+    }
+  }
+}
+
 export function createApiRepositories(today: () => string) {
   let settingsVersion = -1;
   let loadId = 0;
@@ -56,7 +98,10 @@ export function createApiRepositories(today: () => string) {
     async load() {
       const current = ++loadId;
       const snapshot = await api<Snapshot>("meals");
-      if (current === loadId) settingsVersion = snapshot.settingsVersion;
+      if (current === loadId) {
+        settingsVersion = snapshot.settingsVersion;
+        setPersonalNutrition(snapshot.privateNutrition === true);
+      }
       return snapshot;
     },
     loadRange,
@@ -65,7 +110,9 @@ export function createApiRepositories(today: () => string) {
       const {records}=await repository.loadDay(example.date);
       const meal=records.find(r=>r.id===example.id && r.revision===example.revision);
       if(!meal) throw Error("原餐已变更，请刷新后再试。");
-      return copyMealForDate(meal.input,date);
+      const draft=copyMealForDate(meal.input,date);
+      if(usingPersonalNutrition())await resolvePersonalItems(draft.items??[],window.localStorage,meal.input.items);
+      return draft;
     },
     loadDay: day=>api<Snapshot>("meals?"+new URLSearchParams({day})),
     async summary(end,days) {
@@ -115,5 +162,5 @@ export function createApiRepositories(today: () => string) {
       plan.allowed.delete(domain);
     },
   };
-  return { repository, personalRepository, backup };
+  return { repository, personalRepository, backup, lookupNutrition };
 }

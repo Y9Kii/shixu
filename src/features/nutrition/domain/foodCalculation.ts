@@ -76,8 +76,9 @@ function milliliters(item: FoodItem): number | null {
         : undefined;
   return size?.unit === "ml" ? finite(amount * size.amount) : null;
 }
-function labelRatio(item: FoodItem): number | null {
-  const label = item.label!;
+export function labelRatio(item: FoodItem): number | null {
+  if (!item.label) return null;
+  const label = item.label;
   if (label.basis.kind === 'unspecified') return null;
   if (label.basis.kind === "consumed") return 1;
   if (label.basis.kind === "per100g") {

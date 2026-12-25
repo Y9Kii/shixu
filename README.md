@@ -1,12 +1,55 @@
 # 食序 · 轻盈日常
 
-[![CI](https://github.com/Y9Kii/shixu/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Y9Kii/shixu/actions/workflows/ci.yml?query=branch%3Amain)
+本版默认使用空营养目录。可以直接手填、按包装标注计算、保存和回查。可选个人库只供本机读取。
 
-[公开主仓库](https://github.com/Y9Kii/shixu) · [MIT许可](LICENSE)
+**版本边界**　自 [v1.3.0](docs/releases/1.3.0.md) 起，食序将程序与营养数据库分开。当前源码快照及由此构建的新安装包不附带真实营养数据库。[v1.2.0](https://github.com/Y9Kii/shixu/tree/v1.2.0) 等历史版本仍保留当时使用的第三方营养参考，适用各版本的来源与许可说明。完整 Git 历史仍可访问这些文件。只需要本版源码时，请下载对应提交的源码归档。
 
-本仓库由既有私有项目的审核快照首次公开，使用独立的干净历史。后续代码、PR和版本更新均在这里维护，旧私库归档只读；不会伪造此前的公开贡献记录。
+> **数据使用声明**
+>
+> 本项目的原创代码和技术文档采用 MIT 许可证。第三方组件及数据各自适用其原有许可。
+>
+> 本版源码仅保留少量虚构测试样例，用于验证软件功能，不能作为实际营养计算或饮食决策的依据。
+>
+> 如需真实营养数据，请自行取得允许相应用途的数据，按来源条款在本机导入和使用。请将个人数据库、原始文件和备份保存在仓库及 Docker 构建目录之外，勿提交至 GitHub 或打包进镜像。
 
-**食序 1.2.0** · [版本说明与旧数据保护](docs/releases/1.2.0.md) · [获取发布版](https://github.com/Y9Kii/shixu/releases/tag/v1.2.0)
+## 从空库开始
+
+使用 Node 24、npm 11 和 Python 3.12 至 3.14。在新的 PowerShell 窗口中进入解压后的源码目录，使用未配置个人数据库的独立环境。下面的示例创建临时记录库，关闭窗口后请保留该目录以便回查。默认开发服务和包装识别的安装说明见下文。
+
+```powershell
+npm ci
+python -m venv .venv
+.venv/Scripts/python -m pip install --only-binary=:all: -r backend/requirements.txt
+$env:PYTHON_DOTENV_DISABLED="1"
+$trial = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$env:SHIXU_DB = Join-Path $trial.FullName "records.sqlite"
+Remove-Item Env:SHIXU_NUTRITION_DB -ErrorAction SilentlyContinue
+npm run dev:manual -- --port 5173 --strictPort
+```
+
+打开 [本机食序](http://127.0.0.1:5173/)。输入食物和克重，缺少营养依据时保留待补，确认后保存。Ctrl+C 停止服务。正常使用时请配置自己的持久记录路径并做好备份。
+
+### 显式运行虚构示例
+
+下列命令在仓库外新建临时合成库，验证别名、部位、缺失、带骨实扣及生熟换算。示例使用独立测试编号，不会自动填进日常草稿。无需密钥。
+
+```powershell
+npm run rules:build
+.venv/Scripts/python -m unittest -v backend.test_private_food
+node scripts/check-migration.mjs
+```
+
+### 可选的个人营养文件
+
+先阅读[本地导入、停用与旧餐恢复](data/nutrition/大陆食材来源与隔离验证.md)。确认数据允许本人离线整理、计算及备份，按文档准备 JSON。以下命令使用你指定的仓库外目录。实际材料、授权及文件名由本人核对。合成测试使用单独的 `--synthetic` 开关，不能用真实来源开关代替。
+
+```powershell
+$external = Read-Host "仓库外的资料目录绝对路径"
+$env:SHIXU_NUTRITION_DB = Join-Path $external "nutrition.sqlite"
+npm run rules:build
+.venv/Scripts/python -m backend.private_food (Join-Path $external "source.shixu-nutrition.json") --confirmed-personal-use
+if ($LASTEXITCODE -eq 0) { npm run dev:manual }
+```
 
 先记吃了什么，再核对份量和营养。手机优先，兼顾电脑回看。
 
@@ -24,7 +67,7 @@
 本项目使用AI协助需求整理、代码实现、测试和审查；实现行为与限制以代码、可复现测试和决策记录为准。当前没有公网账户或云同步。本地试用与镜像分发均不代表已部署线上服务。
 
 
-当前为 **本地/局域网试用的轻量记餐原型**。支持随手记餐、包装数值换算、个人营养参考、食材配方、再记一次、个人常吃、用户触发的 AI 拆菜候选，以及版本化本地食材目录和确定性营养范围计算。普通食物已有输入、结果与核对流程。公网账户、云同步及餐食照片尚未实现。
+当前为 **本地/局域网试用的轻量记餐原型**。支持随手记餐、包装数值换算、个人营养参考、食材配方、再记一次、个人常吃、用户触发的 AI 拆菜候选，以及可选本机食材库和确定性计算。普通食物已有输入、结果与核对流程。公网账户、云同步及餐食照片尚未实现。
 
 **包装食品识别** 随 `npm run dev` 启用。首次启动需联网安装锁定的 OCR 依赖、下载并校验两份官方模型。后续启动复用本地缓存。进入「记一餐 → 包装食品」，选图后本机预填，核对并保存后进入原有历史。手机和电脑可使用同一[局域网地址](docs/standards/build-and-ci.md#包装食品本地识别)，通过受保护的服务共享同一记录库。识别质量结论见[评测硬门槛](docs/ocr/评测硬门槛.md)。
 
@@ -32,19 +75,19 @@
 
 ## Docker 即用版
 
-安装 Docker Desktop（Linux 容器）或 Docker Engine + Compose v2，使用 x86-64 电脑。无需本地 Node、API Key 或旧电脑的模型目录。
+首次安装可使用 Linux/amd64 镜像 `ghcr.io/y9kii/shixu:v1.3.0`。在全新的目录放入本版 [compose.yaml](compose.yaml)，用 PowerShell 执行以下命令。
 
-- **下载即用**　从 [Docker OCR](https://github.com/Y9Kii/shixu/actions/workflows/docker.yml) 成功运行的 Artifacts 下载 `shixu-linux-amd64` 并解压。Windows 启动 Docker Desktop 后双击 `start-shixu.cmd`，校验和导入镜像，启动后自动打开网页。其他平台或手动启动见[离线安装](docs/standards/build-and-ci.md#docker-镜像)。
-- **已有源代码**　在仓库根目录运行 `docker compose up -d --build --wait`，首次构建需要联网。
-- **版本区别**　已发布的 v1.0.0 是静态版，记录保存在浏览器。从 v1.1.0 起使用 FastAPI 和 SQLite，旧记录不会自动导入。保留旧环境时请固定 v1.0.0，避免使用 latest。
-
-首次安装可直接运行以下命令。已有容器请先核对卷名与备份。
-
-```sh
-docker run -d --name shixu --restart unless-stopped -p 127.0.0.1:5173:80 -e AI_ALLOWED_ORIGINS=http://127.0.0.1:5173 -v shixu-records:/data ghcr.io/y9kii/shixu:v1.2.0
+```powershell
+$env:SHIXU_IMAGE = "ghcr.io/y9kii/shixu:v1.3.0"
+docker compose pull
+docker compose up -d --no-build --wait
 ```
 
-打开 [食序](http://127.0.0.1:5173/)。默认仅限本机。记录保存在独立卷，重建须保持同一卷。升级先阅读[部署、备份与无损回退](docs/architecture/fastapi-sqlite.md)。
+打开 [本机食序](http://127.0.0.1:5173/)。已有记录的实例请先阅读[升级与回退](docs/releases/1.3.0.md)，保留原 Compose 项目名和数据卷。旧镜像仍含旧版营养目录。
+
+## Docker 本机构建
+
+在全新的本机环境执行 `docker compose up -d --build --wait`。首次构建需要联网安装依赖和 OCR 模型，不下载营养数据。记录保存在独立卷，升级前先核对卷名与[备份和回退](docs/architecture/fastapi-sqlite.md)。历史镜像和安装归档仍按原版本提供。检查本版请从对应提交构建，构建与发布条件见[构建与 CI](docs/standards/build-and-ci.md)。
 
 ## 本地运行
 
@@ -82,15 +125,15 @@ npm.cmd run preview -- --host 127.0.0.1
 - 首页以可信摄入数字与餐次手记组织阅读，电脑左侧摘要、右侧餐食，手机单列；旧首页可通过VITE_DIET_HOME=legacy构建回退，见[首批迁移说明](docs/design-system/decisions/2026-12-01-首批首页迁移与回退.md)。
 - 已保存餐食可“再记一次”生成今天的新草稿，确认后创建新记录；“存为常吃”明确命名，下一次从记餐页选择，修改本餐不改模板或历史，同名配方分别保留。
 - 首次菜名可点“AI 辅助拆菜”，先看当前菜品候选、来源和待补问题，再采用到可改配方。分量、说明或草稿改变后旧返回失效；已有标注与手动值优先。[实际模型与质量边界](docs/recognition-reuse-checks.md)说明免费服务超时、来源不明和数值核对限制。
-- 本地食材目录包含417条版本化记录；标准名或别名达到高置信时可自动采用本地营养参考，模糊称呼、属性冲突、完整菜名和不兼容量纲保持保守。输入、结果卡、最多两次澄清与单项修改已接入，匹配不到时保留未知与手动核对。
+- 普通记餐保留原始输入。未配置个人库时不附加食物参考，个人库中存在歧义或缺少计量依据时保持待确认。
 - 随手写“三个鸡蛋、两个红薯”或“20g蛋白质、1个鸡蛋、50g红薯”，整理为可修改食物行；原话与无法识别的内容保留。
 - “1鸡蛋 / 鸡蛋1 / 一鸡蛋 / 鸡蛋一”按1个鸡蛋整理并提示省略单位；只对明确可计数的食品推断。“米饭100”“油10”仍提示补单位，不擅自视为g或mL。
-- 选择短做法、填写份量后直接换算，无需重复勾选；默认个重作为可修改的假设展示。未说明做法、未知可食重量或不匹配条目保留待补。
+- 生熟、可食部和份额分开确认。没有实测或相应用途证据时不套用默认个重。
 - 可选“按食材算一道菜”：番茄炒蛋及西红柿炒鸡蛋等同义菜名可一键拆出原料，数量和用油待本人补充；也可一行输入配料。配料默认简洁显示，详情中可改来源、标注和可食重量；整份/一半直接选择，自定义时再展开份数比例或熟成品重量。子食材只在菜内计入一次，原料生重不冒充熟菜克重，参考数据见 [来源核验](docs/food-source-verification.md)。
-- 一餐同时记录食物、食品标注和明确的整餐覆盖；普通食品不用自行填写蛋白质、脂肪、碳水。
+- 一餐同时记录食物、食品标注和明确的整餐覆盖；未提供参考时可手填或保留未知。
 - 每项“补充营养标注”一次点击展开，只填看得到的字段；支持本次、每100g、每100mL、每份、每包，份/包可补对应重量或体积。
 - kJ／kcal、g／mg／μg与实际食用量换算；营养项保留来源、原值与修改历史。
-- 指定日期、历史、编辑删除；旧版整餐记录仍可读可改。
+- 指定日期、历史、编辑删除；含旧目录引用的历史餐保留快照，使用再记功能创建新草稿。
 - 可选填写个人资料，预览并采用维持体重参考，也可直接自定义能量和宏量营养目标；新目标记录生效日期，修改资料不静默覆盖已有目标。
 - 身体资料的“特殊情况”集中选择，可多选；新资料显示无特殊情况默认值，旧资料的未知状态不自动改成健康。特殊人群继续使用手动目标，不外推普通成人算法。
 - 首页与预览完整呈现蛋白质、碳水、脂肪、纤维；符合普通成人营养参考范围但缺能量基准时，解释脂肪/碳水供能比例。已采用的适用资料与有效能量可换算克数，手动值与明确清空优先，预览和采用结果保持一致。
@@ -118,7 +161,7 @@ npm.cmd run preview -- --host 127.0.0.1
 
 - [文档导航](docs/index.md)：当前权威文档、验收证据、历史方案和私人边界的统一入口。
 - `src/app`：共享导航、外观、日历日期与页面调度。
-- `src/features/nutrition/domain`：食物与归属、有限文字解析、固定版本参考库、原始标注／份量换算、完整性与按日汇总。
+- `src/features/nutrition/domain`：食物与归属、有限文字解析、单份参考快照、原始标注／份量换算、完整性与按日汇总。
 - `src/features/nutrition/data`：记录接口、服务适配器与 v1 兼容校验；页面通过接口访问记录。
 - `src/features/nutrition/components`：餐食编辑、营养汇总、历史和设置。
 - [食物与计算模型](docs/food-model.md)、[食品来源](public/food-sources.md)及[评估规范](docs/evaluation/README.md)说明当前规则与证据口径；历史验证记录由文档导航统一索引。
@@ -126,11 +169,7 @@ npm.cmd run preview -- --host 127.0.0.1
 - [当前产品路线](docs/product/roadmap.md)按版本说明完成条件；旧路线和历史计划保留决策过程，不作为当前权威入口。
 - [产品改动前的检查约定](docs/product-change-checklist.md)：先推演使用任务、核实依赖与数据，再实施并检查真实界面。
 
-字体从本地包随构建发布，中文使用系统无衬线字体，数字使用 Geist；许可见 `public/geist-OFL.txt`。截图中的餐食和数值均为虚构检查数据，不代表营养建议或真实食物标准。
-
-下图为2026-10-27版本的真实页面验收截图，使用假设标签与指定参考份量；测试记录已清理，不是实际个人饮食。最新版本已简化确认步骤，并增加菜谱和个人营养参考。
-
-![食物优先改版，使用验收数据](docs/screenshots/food-first-desktop.png)
+字体从本地包随构建发布，中文使用系统无衬线字体，数字使用 Geist；许可见 `public/geist-OFL.txt`。设计展示中的演示数值不代表营养建议或真实食物标准。
 
 ## 许可
 

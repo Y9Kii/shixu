@@ -3,7 +3,7 @@ import {renameSync, rmSync, existsSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {localFoodCatalogSnapshot} from "../src/features/nutrition/data/localFoodCatalog.generated.ts";
-import {focusFoods,refuse,preparationOf} from "../src/features/nutrition/domain/foodIdentity.ts";
+import {preparationOf} from "../src/features/nutrition/domain/foodIdentity.ts";
 import {searchAliases} from "../src/features/nutrition/domain/foodNames.ts";
 
 const output = fileURLToPath(new URL("../backend/food-index.sqlite",import.meta.url));
@@ -71,15 +71,9 @@ export function buildIndex(path = output, snapshot = localFoodCatalogSnapshot) {
           if(portion.unit!=="piece") throw Error("无效份量");
           convert(portion.edibleGrams,"piece","g/piece",e.legacy?.portionNote??source.url);
         }
-        if (id===refuse.id) {
-          if (source.version!==refuse.version || a.state!=="raw" || a.skin!=="withSkin" ||
-            a.preparation || row.id!=="wing" || e.edibleRatio) throw Error("换算适用条件已变");
-          convert({min:refuse.ratio,max:refuse.ratio},"gross","ratio",refuse.evidence);
-        }
         if(e.edibleRatio) convert(e.edibleRatio,"gross","ratio",source.url);
       }
     }
-    for(const row of focusFoods) add(row);
     for(const e of snapshot.entries) if(!owners.has(e.id)) add({id:e.id,name:e.name,aliases:[],
       category:e.attributes.category,cut:e.attributes.cut??"",weighing:"edible",refs:[e.id]});
     if(db.prepare("PRAGMA foreign_key_check").get() || owners.size!==snapshot.entries.length) throw Error("目录关联异常");

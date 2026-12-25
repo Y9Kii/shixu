@@ -12,6 +12,7 @@ export interface FoodBasis {
   kind: "unspecified" | "consumed" | "per100g" | "per100ml" | "perServing" | "perPackage";
 }
 export interface FoodLabel {
+  personal?: import("./privateNutrition").Snapshot;
   entryMode?: 'package';
   basis: FoodBasis;
   nutrients: Partial<Nutrients>;
@@ -127,6 +128,8 @@ export function reviseFoodItem(
   if (next.reference?.weight && (next.name !== next.reference.weight.name || next.quantity.unit !== "g" ||
       next.reference.weight.referenceGrams !== next.quantity.amount))
     next.reference = null;
+  if(next.label?.personal && (next.name!==item.name || next.quantity.unit!==item.quantity.unit ||
+      next.quantity.amount!==item.quantity.amount)) next.label=null;
   validateFoodItem(next);
   return next;
 }

@@ -7,8 +7,8 @@
 | React / React DOM | Meta与贡献者，MIT | [软件许可全文](public/software-licenses.txt)；依赖版本由package-lock.json固定 |
 | Lucide图标 | Lucide贡献者，ISC；部分Feather衍生图标保留原MIT声明 | 同上，保留安装包的完整复合声明；[官方许可](https://lucide.dev/license) |
 | Geist字体 | The Geist Project Authors，SIL OFL 1.1 | [原字体版权及许可全文](public/geist-OFL.txt)；不重授为MIT |
-| USDA FoodData Central / SR Legacy数据 | 美国农业部；公开数据按其原始公共领域/CC0说明使用 | [食品来源及使用声明](public/food-sources.md)、[核验记录](docs/food-source-verification.md)；[官方API指南](https://fdc.nal.usda.gov/api-guide/) |
-| 食品營養成分資料集 | 衛生福利部食品藥物管理署，政府資料開放授權條款第1版 | 原始数据保留署名、recordId、快照日期与摘要；[显名声明](public/food-sources.md)、[原许可](https://data.gov.tw/license) |
+| USDA FoodData Central / SR Legacy 历史来源（不含数据） | 美国农业部；公开数据按其原始公共领域/CC0说明使用 | [食品来源及使用声明](public/food-sources.md)、[核验记录](docs/food-source-verification.md)；[官方API指南](https://fdc.nal.usda.gov/api-guide/) |
+| 食品營養成分資料集 | 衛生福利部食品藥物管理署，政府資料開放授權條款第1版 | 仅保留历史来源声明，本版不含数据；[显名声明](public/food-sources.md)、[原许可](https://data.gov.tw/license) |
 
 ## 项目视觉资源
 

@@ -2,14 +2,7 @@
 
 ## Docker 镜像
 
-**离线安装**　适用于 Linux/amd64，Windows 使用 Docker Desktop 的 Linux 容器模式。登录 GitHub，在 [Docker OCR 工作流](https://github.com/Y9Kii/shixu/actions/workflows/docker.yml) 中选定可信提交的成功运行，下载 `shixu-linux-amd64` 产物（保存 7 天）。解压最外层 ZIP，保留里面的 tar.gz。Windows 可双击 `start-shixu.cmd`，或在解压目录执行以下命令。
-
-```sh
-docker load -i shixu-linux-amd64.tar.gz
-docker compose -p shixu-local -f compose.yaml up -d --wait --no-build --pull never
-```
-
-可先用 `sha256sum -c SHA256SUMS` 核对文件。Windows 启动脚本自动校验。该摘要用于检查传输完整性，只使用自己信任的来源。容器健康后打开 http://127.0.0.1:5173/ 。同目录运行 `docker compose -p shixu-local -f compose.yaml down` 停止并移除该容器。再次启动可重复执行上述命令。加载新包会更新本地 `shixu:local` 标签，回退前须按下文演练最新记录到旧版的恢复。
+从 v1.3.0 起，使用[对应版本的镜像或源码](../../README.md#docker-即用版)。历史镜像和旧安装归档仍含当时的参考目录。发布前检查镜像层及导出内容，确认未带入旧库和个人资料。
 
 **端口与数据**　默认只绑定回环地址。可设置 SHIXU_PORT 更换端口。固定 Compose 项目名和 records 持久卷，严禁删除卷或只换镜像回退数据。旧浏览器需先导出，见[数据库迁移和停写回退](../architecture/fastapi-sqlite.md)。
 

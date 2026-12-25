@@ -18,9 +18,9 @@ it("uses one dated journal control while retaining calendar selection and focus"
  expect(screen.getByRole("region",{name:"当日记录概览"})).toHaveTextContent("尚未记录餐食");
 });
 it("closes read-only nutrition details without claiming to save",async()=>{
- const{user}=await setup();await user.click(screen.getByRole("button",{name:"查看一碗燕麦"}));
+ const{user}=await setup();await user.click(screen.getByRole("button",{name:"查看一碗虚构星粒"}));
  await user.click(within(screen.getByRole("dialog")).getByRole("button",{name:"关闭"}));
- expect(screen.queryByRole("dialog")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"查看一碗燕麦"})).toHaveFocus();
+ expect(screen.queryByRole("dialog")).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"查看一碗虚构星粒"})).toHaveFocus();
 });
 it("distinguishes original package label from consumed energy and persists exact quantities",async()=>{
  const{user,repository}=await setup("empty");await user.click(screen.getByRole("button",{name:"记下第一餐"}));
@@ -39,14 +39,14 @@ it("distinguishes original package label from consumed energy and persists exact
 });
 
 it("updates a legacy recipe share without replacing its record or ingredient amounts and references",async()=>{
- const{user,repository}=await setup();const original=(await repository.load()).records.find(r=>r.input.name==="鸡胸肉炒杏鲍菇")!;
- await user.click(screen.getByRole("button",{name:"鸡胸肉炒杏鲍菇的更多操作"}));await user.click(screen.getByRole("button",{name:"编辑记录"}));
+ const{user,repository}=await setup();const original=(await repository.load()).records.find(r=>r.input.name==="虚构云片拌星粒")!;
+ await user.click(screen.getByRole("button",{name:"虚构云片拌星粒的更多操作"}));await user.click(screen.getByRole("button",{name:"编辑记录"}));
  await user.click(screen.getByRole("combobox",{name:"本人份额"}));await user.click(screen.getByRole("option",{name:"一半"}));
  await user.click(screen.getByRole("button",{name:"保存修改"}));
- await waitFor(()=>expect(screen.getByRole("region",{name:"今日摄入"})).toHaveTextContent("282.8"));
+ await waitFor(()=>expect(screen.getByRole("region",{name:"今日摄入"})).toHaveTextContent("115.2"));
  const updated=(await repository.load()).records.find(r=>r.id===original.id)!;
  expect(updated.revision).toBe(original.revision+1);const facts=(items:typeof original.input.items)=>items![0].recipe!.ingredients.map(({id,name,quantity,reference})=>({id,name,quantity,reference}));expect(facts(updated.input.items)).toEqual(facts(original.input.items));
- expect(updated.consumed.energy.value).toBeCloseTo(120.36,5);
+ expect(updated.consumed.energy.value).toBeCloseTo(83.2,5);
 });
 it("preserves professional micrograms, original precision, zero and unknown in legacy meal editing",async()=>{
  window.history.replaceState(null,"","#today");const repos=await createPreviewRepositories("empty");

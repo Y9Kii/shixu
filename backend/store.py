@@ -1,5 +1,6 @@
 """Single-owner SQLite repository. No sync, background imports, or fallback stores."""
 import json
+import os
 import sqlite3
 import uuid
 from contextlib import closing, contextmanager
@@ -83,7 +84,7 @@ def records(db, domain, day=None, *, start=None, end=None):
     return [json.loads(row[0]) for row in rows]
 
 
-def frequent(db, end):
+def frequent(db, end, *, personal=False):
     from datetime import date, timedelta
     from . import catalog
     try:
@@ -92,6 +93,8 @@ def frequent(db, end):
         raise Problem(400, "invalid_date", "日期超出可查询范围。") from None
     result = rule("frequent", dict(records=records(db, "meals", start=start, end=end),
                                   templates=records(db, "personalFoods"), end=end))
+    if personal:
+        return [r for r in result if "catalogId" not in r]
     with closing(catalog.connect()) as index:
         for item in result:
             if "catalogId" in item:
@@ -128,7 +131,7 @@ def insert(db, domain, record):
         db.execute("INSERT INTO personalFoods VALUES(?,?,?)", common)
 
 
-def create(db, domain, cmd):
+def create(db, domain, cmd, nutrition=None):
     is_meal = domain == "meals"
     table = "requests" if is_meal else "template_requests"
     calculation = rule("meal", cmd.input)
@@ -139,6 +142,8 @@ def create(db, domain, cmd):
         if previous["signature"] != signature or not row:
             conflict()
         return json.loads(row[0])
+    from .private_food import check_input
+    check_input(nutrition, cmd.input)
     stamp = now()
     item = dict(id=str(uuid.uuid4()), input=cmd.input, revision=1, createdAt=stamp, updatedAt=stamp)
     if is_meal:
@@ -157,7 +162,7 @@ def check_day(db, day):
     rule("day", {"records": records(db, "meals", day), "date": day})
 
 
-def change(db, domain, cmd):
+def change(db, domain, cmd, nutrition=None):
     row = db.execute(f"SELECT snapshot FROM {domain} WHERE id=? AND revision=?", (cmd.id, cmd.revision)).fetchone()
     if not row:
         conflict()
@@ -165,6 +170,8 @@ def change(db, domain, cmd):
         db.execute(f"DELETE FROM {domain} WHERE id=?", (cmd.id,))
         return None
     item = json.loads(row[0])
+    from .private_food import check_input
+    check_input(nutrition, cmd.input, item["input"])
     item.update(input=cmd.input, consumed=rule("meal", cmd.input)["consumed"],
                 revision=cmd.revision + 1, updatedAt=now())
     day = cmd.input["date"]
@@ -172,6 +179,32 @@ def change(db, domain, cmd):
                (encode(item), item["revision"], day, cmd.id))
     check_day(db, day)
     return item
+
+
+def verify_archived(domain, entries):
+    # A missing catalog cannot validate imported totals. Compare immutable receipts instead.
+    # Only the operator can select the already checked, paused SQLite copy.
+    def archived(group):
+        return any(row.get("reference") or (row.get("recipe") and archived(row["recipe"]))
+                   for row in group.get("items", group.get("ingredients", [])))
+
+    needed = [row for row in entries if archived(row["input"])]
+    if not needed:
+        return
+    path = Path(os.environ.get("SHIXU_VERIFIED_HISTORY", ""))
+    error = Problem(409, "archive", "请用旧版核验的停写副本校对历史参考，未导入。")
+    if not path.is_absolute() or not path.is_file() or path.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
+        raise error
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("BEGIN")
+        if db.execute("SELECT paused FROM state WHERE id=1").fetchone() != (1,) or (
+                db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]):
+            raise error
+        for item in needed:
+            row = db.execute(f"SELECT snapshot FROM {domain} WHERE id=?", (item["id"],)).fetchone()
+            if not row or rule("canonical", json.loads(row[0])) != rule("canonical", item):
+                raise error
 
 
 def merge(db, cmd):
@@ -182,6 +215,7 @@ def merge(db, cmd):
     rule(domain, incoming)
     key = "records" if domain == "meals" else "templates"
     existing = {item["id"]: item for item in current[key]}
+    verify_archived(domain, (row for row in incoming[key] if row['id'] not in existing))
     for item in incoming[key]:
         previous = existing.get(item["id"])
         if previous is None:

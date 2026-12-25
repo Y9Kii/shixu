@@ -1,9 +1,11 @@
+import {archivedId} from "./archived";
 import { recipeRatio } from "./recipe";
 import type { FoodItem } from "./food";
 import { catalogEntryById } from "./foodCatalog";
 import { isLocalFoodMatchEvidence } from "./localFoodMatchEvidence";
 import { nutrientSpecs } from "./nutrientSpecs";
 import { isObject, validNumber, validFact } from "./validation";
+import { validPersonalPortion } from "./privateNutrition";
 import { validWeight } from "./foodWeight";
 function facts(value: unknown): boolean {
   return (
@@ -35,7 +37,7 @@ function reference(value: unknown): boolean {
   return (
     value === null ||
     (isObject(value) &&
-      typeof value.catalogId === "string" && !!catalogEntryById(value.catalogId) &&
+      typeof value.catalogId === "string" && (archivedId(value.catalogId)||!!catalogEntryById(value.catalogId)) &&
       (value.catalogSnapshot === undefined || (typeof value.catalogSnapshot === "string" && !!value.catalogSnapshot.trim())) &&
       (value.matchMethod === undefined || (typeof value.matchMethod === "string" && ["canonical", "alias", "manual"].includes(value.matchMethod))) &&
       typeof value.preparationConfirmed === "boolean" &&
@@ -107,7 +109,7 @@ export function validateFoodItem(
     !label(value.label)
   )
     return bad();
-  if (!validWeight(value as unknown as FoodItem)) return bad();
+  if (!validWeight(value as unknown as FoodItem) || !validPersonalPortion(value as unknown as FoodItem)) return bad();
   if (value.recipe !== undefined) validateRecipe(value.recipe, depth + 1);
   if (
     !facts(value.manual) ||

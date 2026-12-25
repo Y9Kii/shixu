@@ -21,7 +21,8 @@ import { FoodMealEditor } from "../features/nutrition/components/FoodMealEditor"
 import { MealEditor } from "../features/nutrition/components/MealEditor";
 import { SettingsView } from "../features/nutrition/components/SettingsView";
 import { HistoryView, HistoryDateLabel } from "../features/nutrition/components/HistoryView";
-import { createApiRepositories } from "../features/nutrition/data/apiRepository";
+import {usingPersonalNutrition} from "../features/nutrition/domain/nutritionMode";
+import { createApiRepositories, resolvePersonalItems } from "../features/nutrition/data/apiRepository";
 import type { PersonalFoodRepository } from "../features/nutrition/data/PersonalFoodRepository";
 import { copyMealForDate } from "../features/nutrition/domain/mealReuse";
 import { DietHome } from "../features/nutrition/components/DietHome";
@@ -167,8 +168,15 @@ export function FitnessApp({
     setDirty(false);
     setStatus("");
   }
-  function repeatMeal(record: MealRecord) {
-    setEditor({ seed: copyMealForDate(record.input, today), date: today });
+  async function repeatMeal(record: MealRecord) {
+    const seed=copyMealForDate(record.input,today);
+    if(usingPersonalNutrition()){
+      setBusy(true);
+      try { await resolvePersonalItems(seed.items??[],window.localStorage,record.input.items) }
+      catch { setStatus("个人营养查询失败，原记录未改变。");return }
+      finally { setBusy(false) }
+    }
+    setEditor({ seed, date: today });
     setDirty(true);
     setStatus("");
   }

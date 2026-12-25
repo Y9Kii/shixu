@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { memoryStorage, inputWithFacts } from "../../../test/fixtures";
 import { createLocalRepository } from "./localRepository";
-import { newMealInput } from "../domain/defaults";
+import { newMealInput, newFact } from "../domain/defaults";
 import { parseFoodText } from "../domain/foodParser";
 import { newFoodItem } from "../domain/food";
 
@@ -23,7 +23,7 @@ test("food input, original labels and history survive refresh mixed with an unch
     old,
   );
   expect(backing.getItem("shixu.development.v1")).toBe(raw);
-  const rawText = "三个鸡蛋、蛋白粉（蛋白质20g）";
+  const rawText = "三份虚构星粒、蛋白粉（蛋白质20g）";
   const input = {
     ...newMealInput("2026-10-26"),
     name: "混合餐",
@@ -31,20 +31,19 @@ test("food input, original labels and history survive refresh mixed with an unch
     items: parseFoodText(rawText).items,
   };
   const egg = input.items[0];
-  // A historical reviewed snapshot is explicit evidence, independent of today's parser.
-  egg.reference = { catalogId: 'usda:173424', preparationConfirmed: true, portionConfirmed: true, gramsPerUnit: 50 };
-  egg.history.push({ note: "确认大号蛋50g可食部" });
+  egg.label={basis:{kind:"perServing"},nutrients:{energy:{...newFact("energy"),value:80,source:"label"}}};
+  egg.history.push({note:"虚构样本每份"});
   const saved = await repo.create(input, "food");
   const refreshed = createLocalRepository(backing);
   const records = (await refreshed.load()).records;
   expect(records[0]).toEqual(old);
   expect(records[1]).toEqual(saved);
-  expect(records[1].input.items![0].reference!.gramsPerUnit).toBe(50);
-  expect(records[1].consumed.energy.value).toBe(312.5);
+  expect(records[1].input.items![0].label!.nutrients.energy?.value).toBe(80);
+  expect(records[1].consumed.energy.value).toBe(320);
   const changed = structuredClone(input);
   changed.items[0].quantity.amount = 1;
   const updated = await refreshed.update(saved.id, changed, 1);
-  expect(updated.consumed.energy.value).toBe(157.5);
+  expect(updated.consumed.energy.value).toBe(160);
   await expect(refreshed.update(saved.id, input, 1)).rejects.toThrow();
   expect((await refreshed.create(input, "food")).id).toBe(saved.id);
   expect((await refreshed.load()).records).toHaveLength(2);
@@ -63,7 +62,8 @@ test("malformed new fields never overwrite a stored snapshot", async () => {
   await expect(repo.create(input, "bad")).rejects.toThrow();
   expect(backing.getItem("shixu.development.v1")).toBe(old);
   input.items[0].quantity.amount = Number.MAX_VALUE;
-  input.items[0].reference = { catalogId: 'usda:173424', preparationConfirmed: true, portionConfirmed: true, gramsPerUnit: 50 };
+  input.items[0].quantity.unit="serving";
+  input.items[0].label={basis:{kind:"perServing"},nutrients:{energy:{...newFact("energy"),value:80,source:"label"}}};
   await expect(repo.create(input, "huge")).rejects.toThrow();
   expect(backing.getItem("shixu.development.v1")).toBe(old);
 });

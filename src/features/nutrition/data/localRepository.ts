@@ -1,3 +1,5 @@
+import {archivedItems} from "../domain/archived";
+import {nutrientSpecs} from "../domain/nutrientSpecs";
 import { canonical } from "../domain/canonical";
 export { canonical };
 import { validatePersonal, targetsForDate } from "../domain/recommendations";
@@ -55,7 +57,12 @@ export function decodeMeals(raw: string | null): Snapshot {
       )
         throw new Error();
       validateMeal(record.input);
-      if (
+      if (archivedItems(record.input.items)) {
+        // Only a frozen, complete v1 receipt can be read without its former reference data.
+        validateMeal({...record.input,nutrients:record.consumed});
+        if(!isObject(record.consumed) || Object.entries(record.consumed).some(([key,fact]) =>
+          !isObject(fact) || fact.unit!==nutrientSpecs[key as keyof typeof nutrientSpecs].unit)) throw Error();
+      } else if (
         canonical(record.consumed) !==
         canonical(normalizeIntake(record.input))
       )
@@ -124,6 +131,7 @@ export function createLocalRepository(
         if (!record) throw new Error("原记录已删除，不会重复恢复。");
         return structuredClone(record);
       }
+      if(archivedItems(input.items))throw Error("旧参考仅供历史回查。");
       const now = new Date().toISOString();
       const record: MealRecord = {
         id: createId(),
@@ -146,6 +154,7 @@ export function createLocalRepository(
       validateMeal(input);
       const snapshot = read(),
         previous = find(snapshot, id, revision);
+      if(archivedItems(previous.input.items)||archivedItems(input.items))throw Error("旧餐仅供回查，请使用再记功能。");
       const record: MealRecord = {
         ...previous,
         input: structuredClone(input),

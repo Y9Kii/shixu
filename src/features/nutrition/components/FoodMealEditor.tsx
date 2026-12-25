@@ -1,3 +1,5 @@
+import {resolvePersonalItems} from "../data/apiRepository";
+import {usingPersonalNutrition} from "../domain/nutritionMode";
 import { SelectField } from "../../../shared/SelectField";
 import { DateField } from "../../../shared/DateField";
 import { RecipeEditor } from "./RecipeEditor";
@@ -289,8 +291,14 @@ export function FoodMealEditor({
     if (currentPath) setPendingDishPath(path);
     else applyDishPath(path);
   }
-  function adoptTemplate(template: PersonalFoodTemplate) {
+  async function adoptTemplate(template: PersonalFoodTemplate) {
     const input = copyMealForDate(template.input, reuseDate);
+    if(usingPersonalNutrition()){
+      setBusy(true);
+      try { await resolvePersonalItems(input.items??[],window.localStorage,template.input.items) }
+      catch { setError("个人营养查询失败，已保留原输入。");return }
+      finally { setBusy(false) }
+    }
     setCookbookReview(false);
     setMode(recordingModeForInput(input));
     setFoodStage(hasSingleOrdinaryFood(input.items) ? "result" : "review");
@@ -369,8 +377,20 @@ export function FoodMealEditor({
       });
     }
   }
-  function organize() {
+  const latestText=useRef(rawText);
+  latestText.current=rawText;
+  async function organize() {
     const parsed = parseFoodText(rawText);
+    if(usingPersonalNutrition()){
+      setBusy(true);
+      try {
+        await resolvePersonalItems(parsed.items,window.localStorage);
+        if(latestText.current!==rawText)return;
+      } catch {
+        setError("个人营养查询失败，请保留输入并核对本机服务。");
+        return;
+      } finally {setBusy(false)}
+    }
     setOrganizedRaw(rawText);
     setRows(parsed.items.map(itemDraft));
     setFoodStage(mode === "food" && hasSingleOrdinaryFood(parsed.items) ? "result" : "review");

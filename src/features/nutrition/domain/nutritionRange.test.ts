@@ -1,10 +1,11 @@
+import "../../../test/fictionalCatalog";
 import { describe, expect, it } from "vitest";
 import { catalogEntryById } from "./foodCatalog";
 import type { LocalFoodEntry } from "./localFoodKnowledge";
 import { rangeForCandidates, scaleNutritionRange, sumNutritionRanges } from "./nutritionRange";
 
 const fixture: LocalFoodEntry = {
-  id: "fixture:wing", name: "翅中", aliases: [],
+  id: "fixture:wing", name: "虚构云翼尖", aliases: [],
   attributes: { category: "肉", state: "raw", skin: "withSkin", edibleBasis: "boneIn" },
   basis: { amount: 100, unit: "g" },
   nutrients: { energy: 200, protein: 20, fat: 10, carbs: 4, fiber: 1 },
@@ -15,18 +16,18 @@ const fixture: LocalFoodEntry = {
 const edible100 = { amount: 100, unit: "g", basis: "edible" } as const;
 
 describe("nutrition intervals", () => {
-  it("scales exact 200g apple to a point interval", () => {
-    const apple = catalogEntryById("usda:171688")!;
+  it("scales exact 200g synthetic sample to a point interval", () => {
+    const apple = catalogEntryById("test:c")!;
     const result = rangeForCandidates([apple], { amount: 200, unit: "g", basis: "edible" });
-    expect(result.energy).toMatchObject({ min: 104, max: 104, complete: true });
+    expect(result.energy).toMatchObject({ min: 160, max: 160, complete: true });
   });
 
   it("uses candidate extrema and scales the whole meal share", () => {
-    const pork = [catalogEntryById("usda:168249")!, catalogEntryById("usda:168312")!];
+    const pork = [catalogEntryById("test:a")!, catalogEntryById("test:b")!];
     const range = rangeForCandidates(pork, { amount: 100, unit: "g", basis: "edible" });
-    expect(range.energy).toMatchObject({ min: 109, max: 120 });
+    expect(range.energy).toMatchObject({ min: 71, max: 82 });
     expect(scaleNutritionRange(sumNutritionRanges([range, range]), 0.5).energy)
-      .toMatchObject({ min: 109, max: 120 });
+      .toMatchObject({ min: 71, max: 82 });
   });
 
   it("converts gross bone-in weight using both edible ratio bounds", () => {

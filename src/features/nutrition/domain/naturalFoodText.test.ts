@@ -2,68 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseFoodText } from './foodParser';
 import { calculateFoodItem } from './foodCalculation';
 import { validateFoodItem } from './foodValidation';
-import { catalogEntryById, localFoodCatalogSnapshot } from './foodCatalog';
-import type { LocalFoodEntry } from './localFoodKnowledge';
-import { buildItem, itemDraft } from '../components/foodEditorDraft';
-
 describe('有限日常描述整理', () => {
-  it.each(['苹果200g（油炸）', '200g苹果（炒肉）', '200g水煮全蛋（带壳）', '低筋麵粉100g（熟）'])('keeps unresolved parenthetical qualifiers from automatic nutrition: %s', text => {
-    const item = parseFoodText(text).items[0];
-    expect(item.rawText).toBe(text);
-    expect(item.reference).toBeNull();
-    expect(calculateFoodItem(item).nutrients.energy.value).toBeNull();
-    expect(calculateFoodItem(buildItem(itemDraft(item), 0)).nutrients.energy.value).toBeNull();
-  });
-  it('recognized nutrient annotations retain automatic reference and manual priority', () => {
-    const item = parseFoodText('苹果200g（热量123kcal，蛋白质2g）').items[0];
-    expect(item.reference?.catalogId).toBe('usda:171688');
-    expect(calculateFoodItem(item).nutrients.energy.value).toBe(123);
-    expect(calculateFoodItem(item).nutrients.protein.value).toBe(2);
-  });
-  it.each([['1个煮鸡蛋', 77.5], ['1个煮红薯', 114.76]] as const)('normalizes explicit simple preparation %s through the high-confidence matcher', (text, energy) => {
-    const item = parseFoodText(text).items[0];
-    expect(item.reference?.portionConfirmed).toBe(true);
-    expect(calculateFoodItem(item).nutrients.energy.value).toBeCloseTo(energy);
-  });
-  it('confirms exact point portions but never invents missing or ranged edible weights', () => {
-    const egg = parseFoodText('水煮全蛋2个').items[0];
-    expect(egg.reference).toMatchObject({ gramsPerUnit: 50, matchMethod: 'canonical', catalogSnapshot: localFoodCatalogSnapshot.version });
-    expect(calculateFoodItem(egg).nutrients.energy.value).toBe(155);
-    for (const text of ['苹果2个', '苹果1份', '苹果1包', '苹果100ml', '番茄炒蛋100g', '青椒炒肉100g', '红烧牛肉100g']) {
-      const item = parseFoodText(text).items[0];
-      expect(item.reference, text).toBeNull();
-      expect(calculateFoodItem(item).nutrients.energy.value, text).toBeNull();
-    }
-    const entry = catalogEntryById('usda:173424')! as LocalFoodEntry;
-    const original = entry.portions;
-    try {
-      entry.portions = [{ unit: 'piece', edibleGrams: { min: 40, max: 60 } }];
-      expect(parseFoodText('水煮全蛋2个').items[0].reference).toBeNull();
-      entry.portions = [{ unit: 'piece', edibleGrams: { min: 50, max: 50 } }, { unit: 'piece', edibleGrams: { min: 60, max: 60 } }];
-      expect(parseFoodText('水煮全蛋2个').items[0].reference).toBeNull();
-    } finally { entry.portions = original; }
-  });
-  it('uses ml only for a volume-basis entry, without assuming density', () => {
-    // The bundled snapshot currently has only mass bases; exercise the admitted volume contract.
-    const entry = catalogEntryById('usda:171688')!;
-    const original = entry.basis.unit;
-    try {
-      entry.basis.unit = 'ml';
-      const volume = parseFoodText('苹果200ml').items[0];
-      expect(volume.reference?.portionConfirmed).toBe(true);
-      expect(() => validateFoodItem(volume)).not.toThrow();
-      expect(calculateFoodItem(volume).nutrients.energy.value).toBe(104);
-      expect(parseFoodText('苹果200g').items[0].reference).toBeNull();
-    } finally { entry.basis.unit = original; }
-  });
-  it('auto-calculates explicit apple grams and preserves ambiguous meat', () => {
-    const apple = parseFoodText('苹果200g').items[0];
-    expect(apple.reference).toMatchObject({ catalogId: 'usda:171688', preparationConfirmed: true, portionConfirmed: true, matchMethod: 'alias' });
-    expect(calculateFoodItem(apple).nutrients.energy.value).toBe(104);
-    const meat = parseFoodText('肉100g').items[0];
-    expect(meat.reference).toBeNull();
-    expect(calculateFoodItem(meat).nutrients.energy.value).toBeNull();
-  });
   it('将单一食品后的份量关联本人描述，不制造第三个食物或克重', () => {
     const parsed = parseFoodText('中午自己做了番茄炒蛋，吃了半盘，还有一碗米饭');
     expect(parsed.items.map(item => item.name)).toEqual(['番茄炒蛋', '米饭']);

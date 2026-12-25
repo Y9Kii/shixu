@@ -1,3 +1,4 @@
+import "../../../test/fictionalCatalog";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NutritionAmounts } from "./NutritionAmounts";
@@ -36,12 +37,12 @@ it("adds keyboard scrolling only for actual overflow and removes it after resizi
 it("measures an interval when presentation changes without changing its amount", () => {
   vi.spyOn(HTMLElement.prototype,"clientWidth","get").mockReturnValue(90);
   vi.spyOn(HTMLElement.prototype,"scrollWidth","get").mockReturnValue(130);
-  const item = newFoodItem("猪里脊","overflow-reference"); item.quantity={amount:100,unit:"g"};
+  const item = newFoodItem("虚构云片","overflow-reference"); item.quantity={amount:100,unit:"g"};
   const presentation=buildLocalFoodMatchPresentation(item,[]);
-  if(presentation.status!=="ready") throw Error("Expected real catalog interval");
+  if(presentation.status!=="ready") throw Error("Expected test interval");
   const view=render(<ChineseNutritionPresentation value={false}><LightweightNutritionCard presentation={presentation}/></ChineseNutritionPresentation>);
   expect(screen.queryByText(hint)).not.toBeInTheDocument();
   view.rerender(<ChineseNutritionPresentation value={true}><LightweightNutritionCard presentation={presentation}/></ChineseNutritionPresentation>);
   expect(screen.getAllByText(hint).length).toBeGreaterThan(0);
-  expect(screen.getByText("109–120")).toHaveAttribute("tabindex","0");
+  expect(screen.getByText("71–82")).toHaveAttribute("tabindex","0");
 });

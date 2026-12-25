@@ -132,10 +132,10 @@ test("mixed foods require attribution and portion review, persist details and re
     const group = within(screen.getByRole("group", { name: row }));
     chooseElementOption(group.getByLabelText("做法"), "煮");
   }
-  expect(screen.getByTestId("meal-preview")).toHaveTextContent("195.5");
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("80");
   expect(screen.getByText(/供能明细不完整/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "确认记录" }));
-  expect(await screen.findByTestId("energy-total")).toHaveTextContent("195.5");
+  expect(await screen.findByTestId("energy-total")).toHaveTextContent("80");
   await user.click(screen.getByRole("button", { name: "查看午餐" }));
   expect(screen.getByText("鸡蛋")).toBeInTheDocument();
   expect(screen.getByText("50 g")).toBeInTheDocument();
@@ -147,9 +147,9 @@ test("mixed foods require attribution and portion review, persist details and re
   openFoodDetails(screen.getByRole('group', { name: '食物 3' }));
   await user.click(independent.getByRole("button", { name: "补充营养标注" }));
   await user.type(independent.getByLabelText("热量，千卡"), "120");
-  expect(screen.getByTestId("meal-preview")).toHaveTextContent("235.5");
+  expect(screen.getByTestId("meal-preview")).toHaveTextContent("120");
   await user.click(screen.getByRole("button", { name: "确认记录" }));
-  expect(await screen.findByTestId("energy-total")).toHaveTextContent("235.5");
+  expect(await screen.findByTestId("energy-total")).toHaveTextContent("120");
   const snapshot = await repository.load();
   expect(snapshot.records).toHaveLength(1);
   expect(snapshot.records[0].input.items?.[2].history.length).toBeGreaterThan(
@@ -260,15 +260,16 @@ test("theme defaults light and persists independently through remount", async ()
   expect((await repository.load()).records).toHaveLength(0);
 });
 
-test("renaming a confirmed reference food resets preparation and portion assumptions", async () => {
+test("renaming a pending item resets preparation and keeps the reference empty", async () => {
   const { user } = await start();
   await parse(user, "1个鸡蛋");
   chooseElementOption(screen.getByLabelText("做法"), "煮");
-  expect(within(screen.getByRole("region", { name: "本餐营养" })).getByText("77.5 kcal")).toBeVisible();
+  expectSelectedOption(screen.getByLabelText("做法"), "煮");
   await user.clear(screen.getByLabelText("食物名称"));
   await user.type(screen.getByLabelText("食物名称"), "牛肉");
   expectSelectedOption(screen.getByLabelText("做法"), "未说明");
-  expect(within(screen.getByRole("region", { name: "本餐营养" })).getByText("这更像一道菜，请先拆成食材再计算")).toBeVisible();
+  expect(screen.getByLabelText("食物名称")).toHaveValue("牛肉");
+  expect(screen.queryByText(/\d+ kcal/)).toBeNull();
 });
 
 test("portion edits recalculate references while retaining consumed manual values and prior label history", async () => {

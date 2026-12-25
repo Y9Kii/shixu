@@ -1,6 +1,6 @@
 import { createLocalRepository } from "../../features/nutrition/data/localRepository";
 import { createLocalPersonalFoodRepository } from "../../features/nutrition/data/localPersonalFoodRepository";
-import { newMealInput } from "../../features/nutrition/domain/defaults";
+import { newMealInput,newFact } from "../../features/nutrition/domain/defaults";
 import { newFoodItem } from "../../features/nutrition/domain/food";
 import { parseFoodText } from "../../features/nutrition/domain/foodParser";
 
@@ -37,20 +37,27 @@ export async function createPreviewRepositories(scene: PreviewScene) {
   }
   if (scene !== "empty") {
     await repository.setTarget(1900);
+    // Explicit, in-memory design preview only. Never write these labels to a live repository.
+    const demo=(text:string,partial=false)=>parseFoodText(text).items.map((item,index)=>{
+      if(!partial || index!==0){
+        item.label={basis:{kind:"per100g"},nutrients:{}};
+        for(const [key,value] of Object.entries({energy:80,protein:2,fat:0,carbs:2,fiber:0})){
+          const k=key as "energy"|"protein"|"fat"|"carbs"|"fiber";
+          item.label.nutrients[k]={...newFact(k),value,source:"estimate",note:"虚构演示"};
+        }
+      }
+      return item;
+    });
     await repository.create({
-      ...newMealInput("2026-12-01"), name: "一碗燕麦", mealType: "breakfast",
-      items: parseFoodText("燕麦40g").items,
+      ...newMealInput("2026-12-01"), name: "一碗虚构星粒", mealType: "breakfast",
+      items: demo("虚构星粒40g"),
     }, "preview-breakfast");
-    const ingredients = parseFoodText("鸡胸肉120g，杏鲍菇80g，花生油8g").items;
-    if (scene !== "partial") ingredients[0].reference = {
-      catalogId: "tfda:I0402402", preparationConfirmed: true, portionConfirmed: true,
-      gramsPerUnit: null, matchMethod: "manual",
-    };
-    const dish = newFoodItem("鸡胸肉炒杏鲍菇");
+    const ingredients = demo("虚构云片120g，虚构星粒80g，虚构露滴8g",scene==="partial");
+    const dish = newFoodItem("虚构云片拌星粒");
     dish.quantity = { amount: 200, unit: "g" };
     dish.recipe = { ingredients, portion: { kind: "fraction", amount: 1, total: 1 } };
     await repository.create({
-      ...newMealInput("2026-12-01"), name: "鸡胸肉炒杏鲍菇", items: [dish],
+      ...newMealInput("2026-12-01"), name: "虚构云片拌星粒", items: [dish],
     }, "preview-lunch");
     if (scene === "long") {
       for (let i = 0; i < 12; i++) await repository.create({

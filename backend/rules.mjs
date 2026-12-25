@@ -20,7 +20,13 @@ import { weighFood, estimateUpper } from "../src/features/nutrition/domain/foodW
 import { calculateFoodItem } from "../src/features/nutrition/domain/foodCalculation.ts";
 import { summarizeWindow } from "../src/features/nutrition/domain/mealWindow.ts";
 import { frequentFoods } from "../src/features/nutrition/domain/frequentFoods.ts";
+import {pilot, termKey, pilotNames} from "../src/features/nutrition/domain/mainlandPilot.ts";
+import {checkSample,privatePreview} from "../src/features/nutrition/domain/privateNutrition.ts";
 const rules = {
+  nutritionVocabulary: () => pilot,
+  nutritionTerms: terms => terms.map(term=>[termKey(term),pilotNames(term)]),
+  nutritionCheck: checkSample,
+  nutritionPreview: privatePreview,
   frequent: ({records,templates,end}) => frequentFoods(records,templates,end),
   window: ({records,settings,end,days}) => summarizeWindow(records,settings,end,days),
   identifyFood,

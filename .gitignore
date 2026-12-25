@@ -40,5 +40,6 @@ shixu-backup-*.json
 __pycache__/
 backend/generated/
 *.sqlite*
+*.shixu-nutrition.json
 *.db*
 .shixu/

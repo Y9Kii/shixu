@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";

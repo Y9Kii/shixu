@@ -3,6 +3,8 @@
 状态：当前
 更新日期：2026-12-25（Asia/Shanghai）
 
+本版随包营养目录为空。历史版本说明及设计文档只记录原阶段的范围，安装与使用以 README 和[导入说明](../data/nutrition/大陆食材来源与隔离验证.md)为准。
+
 ## 首先阅读
 
 1. [README](../README.md)：项目入口、本地运行和当前能力概览。
@@ -13,6 +15,7 @@
 
 ## 当前权威文档
 
+- [个人营养库与历史恢复](../data/nutrition/大陆食材来源与隔离验证.md)
 - [食材称重、日期统计、常吃候选与回退复验](architecture/食材称重与历史查询.md)
 - [FastAPI、SQLite 与 v1 停写回退](architecture/fastapi-sqlite.md)
 
@@ -40,6 +43,7 @@
 | Git与发布 | [Git与发布规范](standards/git-and-releases.md) | 身份、分支、提交、版本、远端与回退 |
 | 本地备份 | [备份与恢复](local-data-backup.md) | 下载、预览、重复/冲突、资料策略、分域保存与隐私 |
 | 构建与CI | [正式构建与自动检查](standards/build-and-ci.md) | 正式/实验产物隔离、实际字节、门禁与并行风险 |
+| 营养库分离与旧餐恢复 | [1.3.0 发布说明](releases/1.3.0.md) | 空库启动、可选个人资料、历史核验与回退 |
 | 食材称重与历史查询 | [1.2.0 发布说明](releases/1.2.0.md) | 可食重量、生熟换算、日期统计与常吃复用 |
 | 多设备记餐与持久化 | [1.1.0 发布说明](releases/1.1.0.md) | 安装、旧数据保护、验收及回退 |
 | 本地试用基线 | [1.0.0发布说明](releases/1.0.0.md) | 本版范围、限制、兼容与恢复边界 |
@@ -73,7 +77,6 @@
 - [菜品营养显示检查](dish-nutrition-checks.md)
 - [标准化前工作区基线](handoff/2026-11-02-pre-standardization.md)
 - [本地食材匹配与区间评估基线](evaluation/local-food-baseline.md)
-- [验收截图目录](screenshots/)
 
 新增测试数字必须同时记录执行日期、命令、提交或工作区状态。README不保存会快速过期的总数。
 
