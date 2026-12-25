@@ -1,3 +1,4 @@
+import { PersonalReference } from "./PersonalReference";
 import { SelectField } from "../../../shared/SelectField";
 import { useChineseNutrition, nutritionUnit } from "./NutritionPresentation";
 import { ChevronRight, Trash2 } from "lucide-react";
@@ -146,6 +147,7 @@ export function FoodItemRow({
           />
         </div>
       </div>
+      {!compact && <PersonalReference row={row} change={patch=>changeRow(index,patch)}/>}
       {row.item.portionText && <p className="user-portion"><span>{row.item.portionText}</span>{!row.amount.trim() && <small>份量待估</small>}</p>}
       {hint && <p className="helper quantity-hint">{hint}</p>}
       {dishIssue ? <div className="cookbook-issue-line">
@@ -267,7 +269,7 @@ export function FoodItemRow({
           hideReferencePicker={inlineReferences.length > 0}
         />
       )}
-      {!inlineAnnotation && <ItemAnnotations row={row} index={index} changeRow={changeRow} errorId={errorId} />}
+      {!inlineAnnotation && !row.item.label?.personal && <ItemAnnotations row={row} index={index} changeRow={changeRow} errorId={errorId} />}
       </div>
       {calculation && ((!cookbook && showCompactNutrition) || showDetails) && row.item.attribution !== "pending" && (
         <div className="food-result">

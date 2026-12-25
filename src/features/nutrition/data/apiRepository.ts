@@ -50,6 +50,11 @@ export function lookupNutrition(term:string,selection?:Selection) {
   return api<NutritionResult>("nutrition",{term,selection});
 }
 
+export function personalTerm(name:string,storage:Storage){
+  const match=createLocalNames(storage).lookup(name);
+  return match.candidates.find(c=>c.id===match.preferred && c.personal.length)?.name??name;
+}
+
 // Personal aliases are resolved locally. Never send the user's list to the service.
 export async function resolvePersonalItems(items:FoodItem[],storage:Storage,previous?:FoodItem[]){
   if(!usingPersonalNutrition())return;
