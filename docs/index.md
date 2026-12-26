@@ -1,7 +1,7 @@
 # 食序文档导航
 
 状态：当前
-更新日期：2026-12-25（Asia/Shanghai）
+更新日期：2026-12-26（Asia/Shanghai）
 
 本版随包营养目录为空。历史版本说明及设计文档只记录原阶段的范围，安装与使用以 README 和[导入说明](../data/nutrition/大陆食材来源与隔离验证.md)为准。
 
@@ -15,6 +15,7 @@
 
 ## 当前权威文档
 
+- [小序只读问答、来源和本机适配](architecture/小序问答.md)（开发中）
 - [个人营养库与历史恢复](../data/nutrition/大陆食材来源与隔离验证.md)
 - [食材称重、日期统计、常吃候选与回退复验](architecture/食材称重与历史查询.md)
 - [FastAPI、SQLite 与 v1 停写回退](architecture/fastapi-sqlite.md)
