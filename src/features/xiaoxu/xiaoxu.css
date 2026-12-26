@@ -1,0 +1,204 @@
+.xiaoxu-launcher {
+  position: fixed;
+  z-index: 31;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(var(--mobile-nav-height, 0px) + 20px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--sx-brand-primary);
+  border-radius: 24px 24px 6px 24px;
+  background: var(--sx-brand-primary);
+  color: var(--sx-on-brand);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--sx-palette-ink) 16%, transparent);
+  font: 500 1.0625rem/1.2 var(--sx-font-display);
+}
+.xiaoxu-launcher[aria-expanded="true"] { opacity: 0; pointer-events: none; }
+.xiaoxu-launcher svg { width: 22px; height: 22px; }
+
+/* Reserve a separate touch target at the end of the mobile bar on reading pages. */
+@media (max-width: 767px) {
+  .app-frame:has(.xiaoxu-launcher) {
+    --xiaoxu-width: calc(2rem + 54px);
+    --xiaoxu-right: max(12px, env(safe-area-inset-right));
+  }
+  .app-frame:has(.xiaoxu-launcher) .mobile-nav {
+    padding-inline-end: calc(var(--xiaoxu-width) + var(--xiaoxu-right) + 8px);
+  }
+  .app-frame:has(.xiaoxu-launcher) .xiaoxu-launcher {
+    bottom: calc((var(--mobile-nav-height) + env(safe-area-inset-bottom) - 44px) / 2);
+    right: var(--xiaoxu-right);
+    width: var(--xiaoxu-width);
+    height: 44px;
+    padding: 0;
+    font-size: 1rem;
+  }
+}
+
+.overlay-sheet.xiaoxu-sheet {
+  container: xiaoxu / inline-size;
+  display: grid;
+  grid-template: auto minmax(44px, 1fr) auto / minmax(0, 1fr);
+  width: min(100%, 30rem);
+  height: min(32rem, 84dvh, 100% - 12px);
+  max-height: 100%;
+  padding: 16px clamp(16px, 5vw, 24px) max(16px, env(safe-area-inset-bottom));
+  background: var(--sx-surface);
+  border-radius: 22px 22px 0 0;
+}
+@media (min-width: 768px) {
+  .app-frame:has(.xiaoxu-launcher) .topbar {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    min-height: 68px;
+    background: var(--c-page);
+  }
+  .app-frame:has(.xiaoxu-launcher) #main-content :focus-visible {
+    scroll-margin-top: max(80px, 5rem);
+  }
+  .xiaoxu-launcher {
+    top: 12px;
+    right: max(20px, (100% - 1400px) / 2);
+    bottom: auto;
+  }
+  .overlay-sheet.xiaoxu-sheet {
+    place-self: start end;
+    width: min(30rem, 100% - 40px);
+    margin: 20px max(20px, (100% - 1400px) / 2) 0 0;
+    max-height: calc(100% - 40px);
+    border-radius: 22px;
+  }
+}
+.xiaoxu-sheet > header > h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 400 1.5rem/1.5 var(--sx-font-display);
+}
+.xiaoxu-sheet > header > h2::after {
+  content: "";
+  width: 58px;
+  height: 44px;
+  background-color: var(--sx-brand-primary);
+  mask: url("../../assets/illustrations/rice-sprig-mask.png") center / contain no-repeat;
+}
+@container xiaoxu (max-width: 16rem) {
+  .xiaoxu-sheet > header > h2::after { display: none; }
+}
+.xiaoxu-sheet > header > .text-button { padding-block: 4px; }
+.xiaoxu-feed {
+  position: relative;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.75;
+}
+.xiaoxu-feed :is(button, summary):focus-visible { outline-offset: -2px; }
+.xiaoxu-intro {
+  color: var(--sx-text-secondary);
+  font-size: .9375rem;
+  margin-bottom: 16px;
+  text-wrap: pretty;
+}
+.xiaoxu-suggestions button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 18px;
+  gap: 12px;
+  align-items: center;
+  text-align: start;
+  width: 100%;
+  padding: 12px 2px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--sx-border-subtle);
+  border-radius: 0;
+}
+.xiaoxu-feed svg { width: 20px; height: 20px; color: var(--sx-brand-primary); }
+.xiaoxu-suggestions button svg:last-child { width: 18px; height: 18px; }
+.xiaoxu-turn + .xiaoxu-turn { margin-top: 24px; }
+.xiaoxu-question {
+  width: fit-content;
+  max-width: 92%;
+  margin-inline-start: auto;
+  margin-bottom: 16px;
+  padding: 8px 14px;
+  background: var(--sx-soft);
+  border-radius: 16px 16px 4px 16px;
+}
+.xiaoxu-question, .xiaoxu-answer { white-space: pre-wrap; }
+.xiaoxu-feed summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: fit-content;
+  color: var(--sx-brand-primary);
+  cursor: pointer;
+  font-size: .875rem;
+}
+.xiaoxu-feed summary::-webkit-details-marker { display: none; }
+.xiaoxu-feed summary svg { width: 16px; height: 16px; }
+.xiaoxu-feed details[open] > summary svg:last-child { transform: rotate(180deg); }
+.xiaoxu-sources ol {
+  margin: 0;
+  padding-inline-start: 1.5em;
+  font-size: .875rem;
+  color: var(--sx-text-secondary);
+}
+.xiaoxu-sources li + li { margin-top: 12px; }
+.xiaoxu-sources strong { color: var(--sx-text-primary); font-weight: 550; }
+.xiaoxu-more { margin-top: 16px; }
+.xiaoxu-more > summary { margin-left: auto; }
+.xiaoxu-compose { padding-top: 12px; }
+.xiaoxu-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+  color: var(--sx-text-secondary);
+  font-size: .875rem;
+}
+.xiaoxu-caption span { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.xiaoxu-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.xiaoxu-controls textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  max-height: min(7em, 24dvh);
+  field-sizing: content;
+  resize: none;
+  padding: 10px 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--sx-text-primary);
+  background: var(--sx-background);
+  border: 1px solid var(--sx-text-secondary);
+  border-radius: .55rem;
+}
+.xiaoxu-controls textarea[aria-invalid="true"] { border-color: var(--sx-error); }
+.xiaoxu-controls textarea::placeholder { color: var(--sx-text-secondary); opacity: 1; }
+.xiaoxu-controls button { min-height: 46px; padding: 8px 16px; }
+.xiaoxu-compose > p:not(:empty) { margin-top: 8px; color: var(--sx-text-secondary); font-size: .875rem; }
+.xiaoxu-compose > p[role="alert"] { color: var(--sx-error); }
+@media (hover: hover) {
+  .xiaoxu-launcher:hover { filter: brightness(.95); }
+  .xiaoxu-suggestions button:enabled:hover { background: var(--sx-soft); }
+  .xiaoxu-feed summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xiaoxu-launcher, .xiaoxu-sheet button { transition: none; }
+}

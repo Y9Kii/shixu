@@ -11,6 +11,7 @@ from . import store, private_food
 from .api import Problem, body, install_guards
 from .dish import install_dish
 from .rules import rule, source
+from .xiaoxu import install_xiaoxu
 
 Domain = Literal["meals", "personalFoods"]
 
@@ -99,7 +100,7 @@ def check_dates(request, day, start, end):
         raise Problem(400, "invalid_date", "请指定单日或完整起止日期，格式为 YYYY-MM-DD。") from None
 
 
-def create_app(path, *, allowed=(), nutrition=None, phone=False, **dish):
+def create_app(path, *, allowed=(), nutrition=None, phone=False, xiaoxu_reader=None, **dish):
     source()  # Fail before touching storage if the deployment is incomplete.
     if nutrition is not None:
         from contextlib import closing
@@ -115,6 +116,7 @@ def create_app(path, *, allowed=(), nutrition=None, phone=False, **dish):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_guards(app, allowed)
     install_dish(app, **dish)
+    install_xiaoxu(app, None if phone else xiaoxu_reader)
 
     @app.exception_handler(sqlite3.Error)
     async def unavailable(_, error):

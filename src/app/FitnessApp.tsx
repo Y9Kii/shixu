@@ -1,3 +1,5 @@
+import { Xiaoxu } from "../features/xiaoxu/Xiaoxu";
+import { askXiaoxu } from "../features/xiaoxu/ask";
 import { targetsForDate } from "../features/nutrition/domain/recommendations";
 import { useEffect, useLayoutEffect, useState, useRef, type ReactNode } from "react";
 import { ArrowLeft, Dumbbell, Plus } from "lucide-react";
@@ -488,6 +490,14 @@ export function FitnessApp({
           )}
         </>
       )}
+      {import.meta.env.VITE_XIAOXU !== "off" && coreDesign === "editorial" && !renderDietHome &&
+        (active === "today" || active === "meals") && !editing && !busy && !pending && !loading && !loadError && (
+          <Xiaoxu
+            key={active + selectedDate + today}
+            ask={(question, signal, previous) =>
+              askXiaoxu(question, signal, { records, settings, selectedDate, today }, previous)}
+          />
+        )}
       {pending && (
         <ConfirmDialog
           title={

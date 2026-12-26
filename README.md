@@ -10,6 +10,7 @@
 | 拆分一道菜 | 用户主动请求 AI 候选，按原文核对用量，再按食材查询可选个人库 | [拆菜](src/features/nutrition/components/DishSuggestion.tsx) |
 | 暂时不知道品牌 | 同类样品足够且口径一致时显示区间。确认估算后可改选具体商品，只替换这一项 | [查询与分组](backend/private_food.py) · [份量与选品](src/features/nutrition/domain/privateNutrition.ts) |
 | 回查历史 | FastAPI 校验保存请求，SQLite 留存本次依据。7 天和 30 天统计分别展示已知累计与完整记录日均 | [记录与事务](backend/store.py) · [区间统计](src/features/nutrition/domain/mealWindow.ts) |
+| 问问小序（开发中） | 在饮食首页和历史页查看已保存的餐食与统计，或按原文查阅食序使用说明。默认不启用外部知识库和模型 | [运行边界与验证](docs/architecture/小序问答.md) |
 
 默认使用空营养目录，可直接手填、按包装标注计算、保存和回查。自动查库与商品区间需要自行配置有权使用的资料。个人库保存在电脑上，默认仅限本机。满足资料许可等条件时可[显式开启本人手机核对](data/nutrition/大陆食材来源与隔离验证.md#本人手机核对)。
 

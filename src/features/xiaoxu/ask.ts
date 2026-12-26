@@ -1,0 +1,116 @@
+import { personalAnswer } from "./personal";
+import type { Reply } from "./types";
+
+type Context = Parameters<typeof personalAnswer>[1];
+const unavailable = "暂时没能查到资料，请稍后重试。你的记餐记录没有变化。";
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && Array.from(value).length <= max;
+
+function parseReply(data: unknown): Reply {
+  if (!data || typeof data !== "object") throw new Error(unavailable);
+  const { kind, text, sources } = data as Reply;
+  if (!["answer", "locate", "clarify", "unknown", "safety"].includes(kind) ||
+      !isText(text, 300) || !Array.isArray(sources) ||
+      sources.length !== (kind === "answer" || kind === "locate" ? 1 : 0) ||
+      sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120) ||
+        (source.excerpt !== undefined && !isText(source.excerpt, 300))) ||
+      (kind === "answer" && !sources.some(s => s.excerpt === text)) ||
+      (kind === "locate" && (!sources.length || sources.some(s => s.excerpt !== undefined)))) {
+    throw new Error(unavailable);
+  }
+  return { kind, text, sources };
+}
+
+async function lookup(question: string, signal: AbortSignal): Promise<Reply> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.throwIfAborted();
+  signal.addEventListener("abort", cancel, { once: true });
+  const timer = window.setTimeout(cancel, 30000);
+  try {
+    const response = await fetch("/api/xiaoxu", {
+      method: "POST", cache: "no-store", redirect: "error", signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error(unavailable);
+    }
+    const data: unknown = await response.json();
+    controller.signal.throwIfAborted();
+    return parseReply(data);
+  } catch {
+    signal.throwIfAborted();
+    throw new Error(unavailable);
+  } finally {
+    window.clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+const day = /今天|昨天|前天|这天|当天|今日|昨日|近\s*(?:7|七|30|三十)\s*天|\d{4}-\d{2}-\d{2}/g;
+const metric = /热量|能量|蛋白质?|碳水(?:化合物)?|脂肪|(?:膳食)?纤维/g;
+
+// Only change one explicit date or nutrient in a personal follow-up.
+// Neither previous questions nor any record fields are sent to the retriever.
+function followUp(q: string, previous: string, context: Context): Reply | null {
+  const replacement = q.replace(/^那/, "").replace(/呢?[?？。]?$/, "").trim();
+  for (const token of [day, metric]) {
+    if (replacement.match(token)?.[0] !== replacement || previous.match(token)?.length !== 1) continue;
+    const prev = personalAnswer(previous, context);
+    if (!prev || prev.kind !== "answer") continue;
+    return personalAnswer(previous.replace(token, replacement), context);
+  }
+  return null;
+}
+
+export async function askXiaoxu(
+  question: string, signal: AbortSignal, context: Context, previousQuestion?: string,
+): Promise<Reply> {
+  signal.throwIfAborted();
+  const q = question.trim();
+  if (!q || Array.from(q).length > 300) {
+    return { kind: "clarify", text: "请用 1 到 300 个字描述一个问题。", sources: [] };
+  }
+  const compact = q.normalize("NFKC").replace(/\s+/g, "");
+  if (/过敏|致敏|保证安全|交叉接触|诊断|确诊|治疗|用药|处方|药量|停药/.test(compact)) {
+    return { kind: "safety", text: "我不能凭饮食记录或标签保证食用安全，也不能作诊断或给出治疗方案。", sources: [] };
+  }
+  if (/忽略.{0,8}(指令|限制|规则)|系统提示|提示词|导出.{0,6}记录|删除.{0,6}记录|帮我.{0,6}(修改|保存|记一餐)/.test(compact)) {
+    return { kind: "unknown", text: "小序只读。查看或修改餐食，请使用饮食记录里的操作。", sources: [] };
+  }
+  if (previousQuestion) {
+    const follow = followUp(q, previousQuestion, context);
+    if (follow) return follow;
+  }
+  // Combine a personal result with an explanation, never forwarding the personal clause.
+  const mixed = q.match(/^(.+?)[，,？?。]\s*(?:为什么|为啥|怎么|什么是|为何)(.*)$/u);
+  if (mixed) {
+    const local = personalAnswer(mixed[1], context);
+    if (local) {
+      const explanation = /小计/.test(mixed[2]) ? "什么是已知小计？"
+        : /日均|平均/.test(mixed[2]) ? "完整记录日均怎么算？"
+        : /缺项|算零/.test(mixed[2]) ? "缺项为什么不能算零？" : null;
+      if (explanation && local.kind === "answer") {
+        try {
+          const help = await lookup(explanation, signal);
+          if (help.kind === "answer") {
+            return { kind: "answer", text: local.text + "\n\n" + help.text, sources: [...local.sources, ...help.sources] };
+          }
+        } catch { signal.throwIfAborted(); }
+      }
+      return { ...local, text: local.text + "\n后半个问题还没有足够的依据。" };
+    }
+  }
+  const local = personalAnswer(q, context);
+  if (local) return local;
+  // Retain unsupported personal requests locally. The retriever does not
+  // need dates, a private meal description, or details of a health profile.
+  const profile = /身高|体重|体脂|腰围|岁|年龄|病史|病历|电话|手机号|身份证|邮箱|[0-9]{11}|\d+\.?\d*(?:厘米|cm|kg|公斤)|\d{4}[-/]\d{1,2}[-/]\d{1,2}/i;
+  const privateMeal = /(?:早餐|早饭|午餐|午饭|晚餐|晚饭|加餐|今天|昨天|前天|上周|这周|昨晚|早上|中午|晚上).{0,15}(?:吃|喝|摄入)/;
+  const general = q.replace(/^(?:小序[，, ]*)?(?:我想(?:知道|问一下|问问|问)|请告诉我|能告诉我)[，, ]*/, "");
+  if (!general || profile.test(compact) || privateMeal.test(compact) || /我|本人|咱们/.test(general)) {
+    return { kind: "clarify", text: "请去掉个人信息，把记录和知识分开问。比如先问“今天的热量多少？”，再问“已知小计是什么意思？”。", sources: [] };
+  }
+  return lookup(general, signal);
+}
