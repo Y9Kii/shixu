@@ -231,23 +231,28 @@ _RESPONSE_SECONDS = 25
 
 
 def install_xiaoxu(app, reader=None, *, cloud=None):
+    library = getattr(cloud, "local_only", False) is True
+
     @app.get("/api/xiaoxu/capabilities")
     async def capabilities():
-        return {"cloud": cloud is not None}
+        return {"cloud": False, "library": True} if library else {"cloud": cloud is not None}
 
     @app.post("/api/xiaoxu")
     async def ask(request: Request):
         payload = await body(request, 4096)
         question = payload.get("question") if isinstance(payload, dict) else None
-        remote = isinstance(payload, dict) and payload.get("mode") == "cloud"
-        if (not isinstance(question, str) or len(payload) != (2 if remote else 1)
+        mode = payload.get("mode") if isinstance(payload, dict) else None
+        enabled = mode in ("library", "cloud")
+        if (not isinstance(question, str) or len(payload) != (2 if enabled else 1)
                 or not question.strip() or len(question) > 300):
             raise Problem(400, "invalid_question", "请只提交一个 1 至 300 字的问题。")
-        if remote and cloud is None:
+        if mode == "library" and not library:
+            raise Problem(503, "library_unavailable", "本机未启用资料检索。")
+        if mode == "cloud" and (cloud is None or library):
             raise Problem(503, "cloud_unavailable", "本机未启用云端问答。")
         try:
             async with asyncio.timeout(_RESPONSE_SECONDS):
-                if remote:
+                if enabled:
                     return await run_in_threadpool(cloud, question.strip())
                 return await run_in_threadpool(answer, question.strip(), reader)
         except TimeoutError:

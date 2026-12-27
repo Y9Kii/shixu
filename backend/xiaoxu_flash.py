@@ -27,13 +27,22 @@ class DeepSeekFlash:
         self._transport = transport
 
     def __call__(self, stage, messages, remaining):
-        if stage not in ("plan", "answer") or remaining <= 0:
+        if stage != "answer" or remaining <= 0:
             raise TimeoutError
+        # Refuse a bare chat request, even if a future caller bypasses the reader.
+        if [m["role"] for m in messages] != ["system", "user"]:
+            raise ValueError("Missing evidence")
+        payload = json.loads(messages[1]["content"], object_pairs_hook=_unique)
+        cards = payload.get("cards")
+        if (not isinstance(cards, list) or not 1 <= len(cards) <= 5
+                or any(not isinstance(c, dict) or not isinstance(c.get("text"), str)
+                       or not c["text"].strip() or "terms" in c for c in cards)):
+            raise ValueError("Missing evidence")
         data = dict(model=MODEL, messages=messages, temperature=0, thinking={"type": "disabled"},
                     max_tokens=1024, stream=False, response_format={"type": "json_object"})
         start = time.monotonic()
         try:
-            # One request per stage. A response timeout is not grounds to submit twice.
+            # At most one request per question. A response timeout is not grounds to submit twice.
             with httpx.Client(transport=self._transport, trust_env=False, follow_redirects=False,
                               timeout=remaining) as client:
                 response = client.post(_ENDPOINT, headers={"Authorization": "Bearer " + self._key}, json=data)
