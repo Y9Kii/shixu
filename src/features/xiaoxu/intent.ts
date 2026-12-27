@@ -5,10 +5,18 @@ const inquiry = /(?<!为)什么|多少|哪些|几[杯餐顿次份天]|啥|有没
 const history = /昨[天日晨早晚]|前[天日]|以往|前几天|上周|刚|已经|曾经|实际/;
 const habit = /平时|每天|经常|习惯|总是/;
 const personal = /我|本人|今[天日晨早晚]/;
+// A request for past events stays local even if no exact date or metric is supplied.
+export const recall = /(?:上|前|最[近早后]|第[一二三四五六七八九十0-9]+)(?:一)?次.*(?:记|吃|喝|摄入)|(?:查|统计|汇总|列出|看看).*?(?:记录|哪天|哪[顿餐]|什么时候)|(?:累计|平均|日均|合计|总共).*(?:多少|几)/;
+export function procedure(q: string) {
+  if (!instructions.test(q) || recall.test(q) || ownedRecord.test(q)) return false;
+  return !q.split(/[,?。;!]/).some(part => consumed.test(part) && inquiry.test(part));
+}
+
 const ownedRecord = /(?:我|本人)(?:上周|这周|最近|昨天|今天|前天)?的(?:餐食|饮食|[早午晚][餐饭]|记录|摄入)/;
 
 /** A hypothetical applies only to its own clause and a single action. */
-function scenario(clause: string) {
+function scenario(clause: string, personalContext = false) {
+  if (!personalContext && !personal.test(clause) && !history.test(clause) && /^(?:要|该|应|需|能|可|是|先).*([吗呢]|还是|再)/.test(clause)) return true;
   if (history.test(clause) || habit.test(clause) || (clause.match(/吃|喝|摄入/g)?.length ?? 0) > 1) return false;
   return /(?:假设|如果|假如|要是|举例|比如|例如|明天|明早|明晚).{0,14}(?:吃|喝|摄入)/.test(clause) ||
     /(?:打算|计划|准备|想要?)(?:吃|喝|摄入)/.test(clause);
@@ -34,7 +42,7 @@ export function violatesReadOnly(q: string) {
 }
 
 const mealContext = /[早午晚][餐饭]|加餐|早上|中午|晚上/;
-const disclosure = /(?:[吃喝]|摄入|记录)(?:了|过|的是|完了?|下了?)(?!多少|什么|哪些|啥|几|点什么|些什|些啥|哪几|是什|有多少)[\p{L}\d]/u;
+const disclosure = /(?:[吃喝]|摄入|记录)(?:了|过|的是|完了|下了)(?!多少|什么|哪些|啥|几|点什么|些什|些啥|哪几|是什|有多少)[\p{L}\d]/u;
 const namedMeal = /(?:我|本人|今天|昨天|前天|今日|昨日|今早|昨晚)的?(?:[早午晚][餐饭]|加餐)(?:是|为|吃|喝)(?!否|不是|了|的是|多少|什么|哪些|啥|几|点什么)[\p{L}\d]/u;
 const mealEntry = /(?:[早午晚][餐饭]|加餐)[:=](?!多少|什么|哪些|啥|几)[\p{L}\d]/u;
 
@@ -45,7 +53,7 @@ export function privateMeal(q: string) {
   const clauses = q.split(/[,?。;!]/);
   if (firstPerson && habit.test(q) && /[吃喝](?!了?多少|了?什么|了?哪些)/.test(q)) return true;
   return clauses.some(clause => {
-    if (scenario(clause)) return false;
+    if (scenario(clause, firstPerson || dated)) return false;
     if (namedMeal.test(clause)) return true;
     // 分开识别已经发生的行为、带主语的饮食叙述和无主语的数量假设。
     // “吃的”也可以是物品名称，不能仅凭一个助词判为用餐记录。

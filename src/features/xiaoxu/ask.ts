@@ -1,4 +1,4 @@
-import { ambiguousRecord, generalRequest, privateMeal, violatesReadOnly } from "./intent";
+import { ambiguousRecord, generalRequest, privateMeal, procedure, violatesReadOnly } from "./intent";
 import { period, personalAnswer, requestedQuestion } from "./personal";
 import type { AskOptions, Reply, SearchMode } from "./types";
 
@@ -166,7 +166,7 @@ export async function askXiaoxu(
       if (personal.length === 1 && personal[0].kind === "answer") {
         return { ...personal[0], text: personal[0].text + "\n其他问题请去掉个人信息后单独问。" };
       }
-      if (personal.length) {
+      if (personal.length && !procedure(compact)) {
         return { kind: "clarify", text: "请把个人记录和其他问题分开问。", sources: [] };
       }
     }

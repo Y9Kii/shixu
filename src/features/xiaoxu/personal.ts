@@ -7,7 +7,7 @@ import { coreKeys, mealLabels, nutrientSpecs } from "../nutrition/domain/nutrien
 import { sumDay } from "../nutrition/domain/sumDay";
 import type { CoreKey, MealRecord, MealType, Settings } from "../nutrition/domain/types";
 import { validDate } from "../nutrition/domain/validation";
-import { generalRequest } from "./intent";
+import { generalRequest, recall } from "./intent";
 import type { Reply } from "./types";
 
 interface Context {
@@ -148,11 +148,13 @@ export function personalAnswer(question: string, context: Context): Reply | null
   const keys = coreKeys.filter(key => q.match(nutrients[key]));
   const actual = /(?:[吃喝]|记(?:录)?|摄入)(?:了|过|的是)|已摄入|我的记录/.test(q);
   const hasDate = dates.length > 0 || otherTime.test(q);
-  const check = /查|看看|统计|汇总|记录|记没记|有没有记|记了|记过/.test(q);
+  const check = recall.test(q) || /查|看看|统计|汇总|记录|记没记|有没有记|记了|记过/.test(q);
   const categories = q.match(/早餐|早饭|午餐|午饭|晚餐|晚饭|加餐/g) ?? [];
   if (!hasDate && !actual && !/我的(?:摄入|热量|蛋白质|碳水|脂肪|膳食纤维)/.test(q)
       && !(check && (owner.test(q) || list))) return null;
-  const summary = /(?:平均|累计|合计|总共|一共|统计|汇总|日均)/.test(q);
+  const summary = recall.test(q) || /(?:平均|累计|合计|总共|一共|统计|汇总|日均)/.test(q);
+  if (recall.test(q) && !dates.length && !context.records.length)
+    return clarify("本机还没有餐食记录，无法从历史中查找或汇总。");
   if (!list && !keys.length && !actual && !summary && !categories.length && !/记录|摄入|营养|多少餐/.test(q)) return null;
 
   const askScope = (hint: string) => clarify(context.records.length ? hint : "本机还没有餐食记录。" + hint);
