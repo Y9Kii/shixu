@@ -35,7 +35,7 @@ _ANSWER = {"claims": [{"text": "蓝线通往灯塔。", "supports": [{"id": 1, "
 class CloudReaderTest(unittest.TestCase):
     def setUp(self):
         self.index = Mock()
-        self.index.search_all.side_effect = lambda *a, **k: _ROWS.copy()
+        self.index.search_all.side_effect = lambda *a, **k: [] if k["kind"] == "terms" else _ROWS.copy()
         self.verify = Mock(return_value=True)
         self.complete = Mock(return_value=_ANSWER)
         self.rank = Mock(side_effect=lambda q, rows, limit: rows[:limit])
@@ -49,11 +49,11 @@ class CloudReaderTest(unittest.TestCase):
     def test_one_mock_http_call_only_after_reranking_and_only_with_selected_cards(self):
         extra = [_row(str(i), "附录", text=f"备选资料{i}。") for i in range(10)]
         self.reader.index = HybridIndex([*_ROWS, _LOCATOR, *extra], lambda batch: [[1] for _ in batch])
-        self.rank.side_effect = lambda q, rows, limit: [_ROWS[0], _LOCATOR, *extra[-3:]]
+        self.rank.side_effect = lambda q, rows, limit: rows if "terms" in rows[0] else [_ROWS[0], *extra[-3:]]
         usage = Mock()
 
         def respond(request):
-            self.assertEqual(self.rank.call_count, 1)
+            self.assertEqual(self.rank.call_count, 2)
             self.assertEqual(str(request.url), "https://api.deepseek.com/chat/completions")
             data = json.loads(request.content)
             self.assertNotIn("tools", data)
@@ -63,6 +63,7 @@ class CloudReaderTest(unittest.TestCase):
             self.assertEqual(body["question"], _QUESTION)
             self.assertEqual(body["cards"], cloud._cards([_ROWS[0], *extra[-3:]]))
             self.assertEqual(body["links"], [])
+            self.assertEqual(body["positions"], [])
             self.assertNotIn("private-", str(body))
             return _response(json.dumps(_ANSWER))
 
@@ -77,7 +78,7 @@ class CloudReaderTest(unittest.TestCase):
         self.assertEqual(usage.call_args.args[:2], ("answer", {"prompt_tokens": 10, "total_tokens": 20}))
 
     def test_graph_bridges_are_reranked_and_only_selected_ids_are_sent(self):
-        self.index.search_all.side_effect = lambda *a, **k: [_ROWS[0]]
+        self.index.search_all.side_effect = lambda *a, **k: [] if k["kind"] == "terms" else [_ROWS[0]]
         question = "蓝线与港口是什么关系？"
         self.complete.return_value = {"claims": [{"text": "灯塔在蓝线终点附近，毗邻港口。",
             "supports": [{"id": 2, "quote": "灯塔毗邻港口"}, {"id": 1, "quote": "蓝线通往灯塔"}]}]}
@@ -101,56 +102,89 @@ class CloudReaderTest(unittest.TestCase):
         self.assertEqual(result["kind"], "library")
         self.assertEqual([s["excerpt"] for s in result["sources"]], [r["text"] for r in _ROWS])
 
-    def test_locator_only_and_empty_pool_never_trigger_model(self):
-        self.index.search_all.side_effect = lambda *a, **k: [_LOCATOR]
+    def test_explanation_and_directory_are_independent(self):
+        self.reader.remote_positions = True
+        self.index.search_all.side_effect = lambda *a, **k: [_LOCATOR] if k["kind"] == "terms" else _ROWS.copy()
+        self.complete.return_value = dict(_ANSWER, positions=[101, 101, 999, 1, True])
+        result = self.reader(_QUESTION)
+        payload = json.loads(self.complete.call_args.args[1][-1]["content"])
+        self.assertEqual(payload["cards"], cloud._cards(_ROWS))
+        self.assertEqual(payload["positions"], [dict(id=101, title="合成访客手册", version="第二版",
+                                                    location="目录", terms="灯塔位置")])
+        self.assertEqual(result["kind"], "answer")
+        self.assertEqual(result["sources"][0]["excerpt"], _ROWS[0]["text"])
+        self.assertEqual(result["positions"], [dict(title="合成访客手册", location="第二版 · 目录")])
+        self.assertNotIn("private-", str(payload))
+
+    def test_references_accept_wrapped_ids_without_trusting_generated_metadata(self):
+        chosen = cloud._chosen_positions([
+            {"id": 101, "title": "伪造标题", "location": "虚构位置"}, 101, {"id": True},
+            {"id": "101"}, {"id": 102}, {"id": 1}, {}, [], None,
+        ], [_LOCATOR])
+        self.assertEqual(chosen, [_LOCATOR])
+        self.assertEqual(cloud._chosen_positions([{"id": 101}], []), [])
+
+    def test_return_guidance_alongside_cited_facts_and_locations(self):
+        reply = cloud._answer(dict(_ANSWER, guidance="请向码头核对开放时间。"), _ROWS, [_LOCATOR])
+        self.assertEqual(reply["text"], "蓝线通往灯塔。[1]")
+        self.assertEqual(reply["guidance"], "请向码头核对开放时间。")
+        self.assertEqual(reply["positions"], [cloud._source(_LOCATOR)])
+        self.assertNotIn("guidance", cloud._answer(dict(_ANSWER, guidance=" "), _ROWS))
+
+    def test_locator_only_or_empty_still_asks_for_question_specific_guidance(self):
+        self.reader.remote_positions = True
+        self.index.search_all.side_effect = lambda *a, **k: [_LOCATOR] if k["kind"] == "terms" else []
+        self.complete.return_value = dict(claims=[], guidance="请先确定灯塔所在海域。", positions=[101])
         result = self.reader("灯塔在哪？")
-        self.assertEqual(result["kind"], "locate")
-        self.assertEqual(set(result["sources"][0]), {"title", "location"})
+        self.assertEqual(result["kind"], "guidance")
+        self.assertEqual(result["sources"], [])
+        self.assertEqual(result["positions"][0]["location"], "第二版 · 目录")
         self.index.search_all.side_effect = lambda *a, **k: []
-        self.assertEqual(self.reader(_QUESTION)["kind"], "unknown")
-        self.complete.assert_not_called()
+        self.complete.return_value = dict(claims=[], guidance="无法判断船期。请提供航线或询问承运人。")
+        result = self.reader("下一班船几点开？")
+        self.assertEqual(result, dict(kind="guidance", text=self.complete.return_value["guidance"], sources=[]))
+        self.assertEqual(self.complete.call_count, 2)
+        payload = json.loads(self.complete.call_args.args[1][-1]["content"])
+        self.assertEqual(payload, dict(question="下一班船几点开？", cards=[], positions=[], links=[]))
 
-    def test_position_cannot_displace_an_approved_explanation(self):
-        self.index.search_all.side_effect = lambda *a, **k: [_LOCATOR, *_ROWS]
-        self.assertEqual(self.reader(_QUESTION)["kind"], "answer")
-        cards = json.loads(self.complete.call_args.args[1][-1]["content"])["cards"]
-        self.assertEqual(cards, cloud._cards(_ROWS))
+    def test_local_directory_does_not_depend_on_valid_model_prose(self):
+        self.index.search_all.side_effect = lambda *a, **k: [_LOCATOR] if k["kind"] == "terms" else []
+        self.complete.return_value = {"claims": [], "positions": [101]}
+        result = self.reader("灯塔位置在哪里？")
+        self.assertEqual(result["kind"], "locate")
+        self.assertNotIn("terms", str(self.complete.call_args))
+        self.assertEqual(set(result["sources"][0]), {"title", "location"})
 
-    def test_unrelated_body_and_measurement_gap_never_call_model(self):
-        self.assertEqual(self.reader("合成访客手册有几颗恒星")["kind"], "unknown")
+    def test_measurement_gap_never_borrows_a_value_but_can_ask_for_more_information(self):
         samples = [_row("a", "样品", text="银星豆每份星尘3克。"),
                    _row("b", "样品", text="金星豆每份月尘4克。")]
         self.reader.graph = KnowledgeGraph(samples, [], {
             "a": dict(subject="银星豆", fields=["星尘"]),
             "b": dict(subject="金星豆", fields=["月尘"]),
         })
-        self.index.search_all.side_effect = lambda *a, **k: samples.copy()
-        self.assertEqual(self.reader("银星豆的月尘有多少？")["kind"], "unknown")
-        self.assertEqual(self.reader("银星豆和金星豆的月尘相比呢？")["kind"], "unknown")
-        self.complete.assert_not_called()
+        self.index.search_all.side_effect = lambda *a, **k: [] if k["kind"] == "terms" else samples.copy()
+        self.complete.return_value = dict(guidance="该样品没有这项数据，请查对应包装。")
+        self.assertEqual(self.reader("银星豆的月尘有多少？")["kind"], "guidance")
+        payload = json.loads(self.complete.call_args.args[1][-1]["content"])
+        self.assertEqual(payload["cards"], [])
+        self.assertEqual(self.reader("银星豆和金星豆的月尘相比呢？")["kind"], "guidance")
+        payload = json.loads(self.complete.call_args.args[1][-1]["content"])
+        self.assertEqual(payload["cards"], cloud._cards([samples[1]]))
         self.reader("银星豆的星尘有多少？")
         self.assertEqual(self.trace["route"], "ordinary")
         self.assertEqual(self.trace["selected"], ["a"])
-        self.complete.assert_called_once()
-
         self.reader("银星豆的星尘和金星豆的月尘分别有多少？")
         self.assertEqual(self.trace["route"], "graph")
         self.assertEqual(self.trace["selected"], ["a", "b"])
 
-    def test_numbers_and_units_must_be_contiguous_in_original(self):
-        rows = [_row("a", "样品", text="银星豆钠150mg。")]
-        for quote, text in [("50", "50"), ("钠150mg", "钠150g"), ("150", "含钠150克")]:
-            result = cloud._answer({"claims": [dict(text=text, supports=[dict(id=1, quote=quote)])]}, rows)
-            self.assertEqual(result["kind"], "unknown")
-        self.assertEqual(cloud._answer({"claims": [dict(text="含钠150mg",
-                         supports=[dict(id=1, quote="钠150mg")])]}, rows)["kind"], "answer")
-
-    def test_numeric_only_overlap_is_not_evidence(self):
-        self.index.search_all.side_effect = lambda *a, **k: [_row("a", "表", text="银星豆每100克钠150mg。")]
-        self.assertEqual(self.reader("暗星每100克有多少铀？")["kind"], "unknown")
-        self.complete.assert_not_called()
-        self.reader("钠？")
-        self.complete.assert_called_once()
+    def test_edition_year_unit_spelling_and_audience_no_longer_cancel_an_answer(self):
+        row = dict(_ROWS[0], version="2031版", text="蓝线有2km。")
+        result = cloud._answer({"claims": [
+            dict(text="2031版中蓝线长2公里。", supports=[dict(id=1)]),
+            dict(text="适用于访客。", supports=[dict(id=1, quote="访客")]),
+        ]}, [row])
+        self.assertEqual(result["text"], "2031版中蓝线长2公里。[1]\n适用于访客。[1]")
+        self.assertEqual(result["sources"], [cloud._source(row)])
 
     def test_invalid_measurement_or_unknown_source_rejected(self):
         for sample in ({"subject": "蓝线", "fields": ["不存在"]},
@@ -158,15 +192,11 @@ class CloudReaderTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 KnowledgeGraph(_ROWS, [], {"private-A": sample})
 
-    def test_invalid_claims_discard_entire_response(self):
-        for evidence in ([], [dict(id=True, quote="灯塔")], [dict(id=1, quote="不存在")],
-                         [dict(id=3, quote="灯塔")], [dict(id=2, quote="蓝线")], [dict(id=1, quote="。")]):
-            self.complete.return_value = {"claims": [*_ANSWER["claims"], dict(text="结论", supports=evidence)]}
-            self.assertEqual(self.reader(_QUESTION)["kind"], "unknown")
-        for text in ("", "蓝线经过99号站", "蓝线[1]"):
-            self.complete.return_value = {"claims": [dict(_ANSWER["claims"][0], text=text)]}
-            self.assertEqual(self.reader(_QUESTION)["kind"], "unknown")
-        for bare in ({"text": "脱离证据"}, {"claims": []}):
+    def test_invalid_reference_cannot_fabricate_sources_or_erase_independent_claims(self):
+        for evidence in ([], [dict(id=True)], [dict(id=101)], [dict(id=-1)], [dict(id=3)]):
+            self.complete.return_value = {"claims": [*_ANSWER["claims"], dict(text="无效结论", supports=evidence)]}
+            self.assertEqual(self.reader(_QUESTION)["text"], "蓝线通往灯塔。[1]")
+        for bare in ({"text": "脱离证据"}, {"claims": []}, {"claims": [dict(text="伪造[2]", supports=[dict(id=1)])]}):
             self.complete.return_value = bare
             self.assertEqual(self.reader(_QUESTION)["kind"], "unknown")
 
@@ -215,13 +245,13 @@ class FlashTransportTest(unittest.TestCase):
         self.transport = httpx.MockTransport(self.handler)
         self.flash = DeepSeekFlash("synthetic-placeholder", transport=self.transport)
         self.messages = [{"role": "system", "content": "依据资料"},
-                         {"role": "user", "content": json.dumps({"cards": [{"text": "合成证据"}]})}]
+                         {"role": "user", "content": json.dumps({"question": "样例？", "cards": [{"text": "合成证据"}]})}]
 
     def test_refuses_direct_chat_and_non_body_cards(self):
-        for cards in ([], [{"terms": "线索"}], [{"text": "正文"}] * 6):
+        for cards in (None, [{"terms": "线索"}], [{"text": "正文"}] * 6):
             with self.assertRaises(ValueError):
                 self.flash("answer", [self.messages[0], {"role": "user",
-                           "content": json.dumps({"cards": cards})}], 1)
+                           "content": json.dumps({"question":"样例？", "cards": cards})}], 1)
         self.handler.assert_not_called()
 
     def test_bad_key_deadline_or_stage_does_not_reach_transport(self):

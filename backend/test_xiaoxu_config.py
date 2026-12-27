@@ -39,6 +39,8 @@ class HostConfigTest(unittest.TestCase):
         invalid = [
             {"version": 1, "entries": self.rows},
             dict(self.corpus, version=True), dict(self.corpus, version=1),
+            dict(self.corpus, allow_remote_positions=1),
+            dict(self.corpus, allow_remote=False, allow_remote_positions=True),
             dict(self.corpus, allow_remote=1), dict(self.corpus, relations=[{}]),
             dict(self.corpus, relations=None), dict(self.corpus, entries=self.rows * 2),
             dict(self.corpus, unexpected="extra"), dict(self.corpus, entries=[]),
@@ -70,6 +72,7 @@ class HostConfigTest(unittest.TestCase):
         flash.assert_called_once_with("synthetic-placeholder")
         flash.return_value.assert_not_called()
         self.assertIs(reader.complete, flash.return_value)
+        self.assertFalse(reader.remote_positions)
         rows = reader.index.search_all(["灯塔"])
         self.assertCountEqual([row for row in rows if not row["key"].startswith("APP-")], self.rows)
         self.rerank.assert_called_once()
@@ -77,7 +80,7 @@ class HostConfigTest(unittest.TestCase):
         self.assertTrue(reader.verify(rows[::-1]))
 
     def test_verify_requires_original_bytes_and_exact_rows_including_metadata(self):
-        rows, verify, _, _, _ = config._read_corpus(self.path)
+        rows, verify, _, _, _, _ = config._read_corpus(self.path)
         for change in ({"text": "后改"}, {"location": "附表"}, {"key": "other"}, {"key": []}):
             self.assertFalse(verify([dict(rows[0], **change)]))
         self.assertFalse(verify([{"key": "A"}]))

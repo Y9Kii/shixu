@@ -29,6 +29,64 @@ const library = (q: string) => askXiaoxu(q, new AbortController().signal, contex
 const model = { ...synthesis, mode: "model" };
 const fragments = { kind: "library", text: "以下为本机资料片段。", sources: synthesis.sources };
 const unknown = { kind: "unknown", text: "没有找到足够的资料。", sources: [] };
+const positions = [
+  { title: "示例手册", location: "修订版 · 第三页" },
+  { title: "示例附表", location: "附录二" },
+];
+const guidance = { kind: "guidance", text: "资料里没有箱子尺寸。能先量一下长宽吗？", sources: [] };
+
+it("资料位置独立于引用，可随云端有据回答、缺证引导和本机片段返回", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  for (const reply of [{ ...model, positions }, guidance, { ...guidance, positions },
+    { ...guidance, text: "𠀀".repeat(4096) }, { ...fragments, positions }]) {
+    fetch.mockResolvedValueOnce(Response.json(reply));
+    const request = reply.kind === "library" ? library : cloud;
+    expect(await request("手册中箱子尺寸怎么核对？")).toEqual(reply);
+  }
+});
+
+it("仅带有效正文引用的云端答复可附补充建议，两者独立验证", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  for (const reply of [{ ...model, guidance: "短" }, { ...model, positions, guidance: "𠀀".repeat(4096) }]) {
+    fetch.mockResolvedValueOnce(Response.json(reply));
+    expect(await cloud("如何核对？")).toEqual(reply);
+  }
+  for (const bad of [null, 1, [], {}, " ", "字".repeat(4097)]) {
+    fetch.mockResolvedValueOnce(Response.json({ ...model, guidance: bad }));
+    await expect(cloud("如何核对？")).rejects.toThrow("暂时没能查到资料");
+  }
+  for (const [request, reply] of [
+    [cloud, { ...model, text: "缺少第二条引用。[1]" }], [cloud, guidance], [cloud, unknown],
+    [library, fragments], [ask, synthesis], [ask, entry],
+  ] as const) {
+    fetch.mockResolvedValueOnce(Response.json({ ...reply, guidance: "建议核对版本。[2]" }));
+    await expect(request("如何核对？")).rejects.toThrow("暂时没能查到资料");
+  }
+});
+
+it("定位不替代正文引用，缺证引导不接受伪造摘录或错误模式", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const invalid = [
+    { ...model, positions, sources: [] }, { ...model, positions, text: "只对应一条。[1]" },
+    { ...guidance, sources: [source] }, { ...guidance, mode: "model" },
+    { ...guidance, text: " " }, { ...guidance, text: "字".repeat(4097) },
+    { ...unknown, positions },
+    ...[[], null, {}, [null], Array(6).fill(positions[0]), [source], [{ ...positions[0], location: " " }],
+      [{ ...positions[0], location: "章".repeat(121) }], [{ ...positions[0], title: "题".repeat(81) }],
+      [{ ...positions[0], terms: "检索词" }]].map(bad => ({ ...guidance, positions: bad })),
+  ];
+  for (const reply of invalid) {
+    fetch.mockResolvedValueOnce(Response.json(reply));
+    await expect(cloud("手册怎么查？")).rejects.toThrow("暂时没能查到资料");
+  }
+  for (const request of [ask, library]) {
+    fetch.mockResolvedValueOnce(Response.json(guidance));
+    await expect(request("手册怎么查？")).rejects.toThrow("暂时没能查到资料");
+  }
+});
 
 it("云端只发送这次原问和模式，允许带版本日期的通用问题，忽略服务端指定的个人查询", async () => {
   const fetch = vi.fn(async () => Response.json({
