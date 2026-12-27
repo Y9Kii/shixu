@@ -1,5 +1,5 @@
 import { personalAnswer } from "./personal";
-import type { Reply } from "./types";
+import type { AskOptions, Reply } from "./types";
 
 type Context = Parameters<typeof personalAnswer>[1];
 const unavailable = "暂时没能查到资料，请稍后重试。你的记餐记录没有变化。";
@@ -16,28 +16,70 @@ function validCitations(text: string, count: number) {
     cited.size === count && [...cited].every(index => index <= count);
 }
 
-function parseReply(data: unknown): Reply {
+function localPart(question: string, context: Context, mixed: boolean): Reply {
+  // Only parse text the user entered. The server cannot choose a date, record or operation.
+  if (mixed) {
+    const parts = question.split(/[，,？?。；;\n]/u).map(part => part.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      const results = parts.map(part => personalAnswer(part, context)).filter(part => part !== null);
+      if (results.length === 1) return results[0];
+    }
+  }
+  return personalAnswer(question, context) ??
+    { kind: "clarify", text: "请单独说明想查的日期和营养项，例如“今天的热量多少？”", sources: [] };
+}
+
+function withoutExplanation(local: Reply): Reply {
+  return { ...local, text: local.text + "\n通用问题暂时没有足够的依据。" };
+}
+
+function parseReply(data: unknown, question: string, cloudContext?: Context): Reply {
   if (!data || typeof data !== "object") throw new Error(unavailable);
-  const { kind, mode, text, sources } = data as Record<string, unknown>;
+  const { kind, mode, text, sources, includeLocal } = data as Record<string, unknown>;
   if (!Array.isArray(sources) || sources.length > 5 ||
       sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
     throw new Error(unavailable);
   }
+  // Rebuild local from the original question, never copy a server-provided result or query.
+  const withLocal = (reply: Reply): Reply =>
+    cloudContext && (includeLocal === true || kind === "mixed")
+      ? { ...reply, local: localPart(question, cloudContext, true) }
+      : reply;
   if (mode === "synthesis") {
-    if (kind !== "answer" || !isText(text, 4096) || !sources.length ||
+    if ((kind !== "answer" && !(cloudContext && kind === "mixed")) || !isText(text, 4096) || !sources.length ||
         sources.some(source => !isText(source.excerpt, 4096)) || !validCitations(text, sources.length)) {
       throw new Error(unavailable);
     }
-    return { kind, mode, text, sources };
+    return withLocal({ kind: "answer", mode, text, sources });
+  }
+  if (cloudContext && mode === undefined && !sources.length) {
+    if (kind === "personal") return localPart(question, cloudContext, false);
+    if (kind === "mixed" || (kind === "unknown" && includeLocal === true)) {
+      return withoutExplanation(localPart(question, cloudContext, true));
+    }
   }
   if (mode !== undefined || !isText(text, 300)) throw new Error(unavailable);
-  if (kind === "answer" && sources.length === 1 && sources[0].excerpt === text) return { kind, text, sources };
-  if (kind === "locate" && sources.length === 1 && sources[0].excerpt === undefined) return { kind, text, sources };
-  if ((kind === "clarify" || kind === "unknown" || kind === "safety") && !sources.length) return { kind, text, sources };
+  if (kind === "answer" && sources.length === 1 && sources[0].excerpt === text) return withLocal({ kind, text, sources });
+  if (kind === "locate" && sources.length && sources.every(source =>
+    source.title === sources[0].title && Object.keys(source).length === 2)) return withLocal({ kind, text, sources });
+  if (cloudContext && kind === "chat" && !sources.length) return { kind, text, sources };
+  if ((kind === "clarify" || kind === "unknown" || kind === "safety") && !sources.length) return withLocal({ kind, text, sources });
   throw new Error(unavailable);
 }
 
-async function lookup(question: string, signal: AbortSignal): Promise<Reply> {
+export async function cloudAvailable(signal: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch("/api/xiaoxu/capabilities", {
+      method: "GET", signal, cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+    });
+    return response.ok && response.headers.get("content-type")?.includes("application/json") === true &&
+      (await response.json())?.cloud === true;
+  } catch {
+    return false;
+  }
+}
+
+async function lookup(question: string, signal: AbortSignal, cloudContext?: Context): Promise<Reply> {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal.throwIfAborted();
@@ -47,14 +89,15 @@ async function lookup(question: string, signal: AbortSignal): Promise<Reply> {
     const response = await fetch("/api/xiaoxu", {
       method: "POST", cache: "no-store", redirect: "error", signal: controller.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      referrerPolicy: "no-referrer",
+      body: JSON.stringify(cloudContext ? { question, mode: "cloud" } : { question }),
     });
     if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(unavailable);
     }
     const data: unknown = await response.json();
     controller.signal.throwIfAborted();
-    return parseReply(data);
+    return parseReply(data, question, cloudContext);
   } catch {
     signal.throwIfAborted();
     throw new Error(unavailable);
@@ -80,8 +123,21 @@ function followUp(q: string, previous: string, context: Context): Reply | null {
   return null;
 }
 
+function privateDetails(compact: string) {
+  // Keep concrete disclosures on device, without classifying general knowledge or safety topics.
+  const value = compact.replace(/\p{Cf}/gu, "");
+  const identifier = /身份证|手机号|住址|我叫|我的姓名|[\w.+-]+@[\w.-]+|(?:\d[-()]?){11}|(?:密钥|密码|apikey|token)[:=]|sk-[\w-]{12}/i;
+  const profile = /(?:身高|体重|腰围|体脂|年龄|我今年)(?:为|是|有|约|:)?[0-9一二三四五六七八九十百两]|(?:我|本人)\d+(?:岁|厘米|公斤|kg|cm)/i;
+  const health = /(?:我|本人)(?:的)?(?:病历|病史|诊断|身高|体重|年龄|腰围|体脂|患|确诊|有.{1,8}病|对.{1,8}过敏)/;
+  const meal = /(?:我|本人|早餐|早饭|午餐|午饭|晚餐|晚饭|加餐|今天|昨天|前天|昨晚|早上|中午|晚上).{0,10}(?:吃了|喝了|摄入了|吃的是|喝的是|[吃喝](?=[\d一二三四五六七八九十半两]))(?!多少|什么|哪些|啥|几|点什么)[\p{L}\d]/u;
+  const namedMeal = /(?:我|本人|今天|昨天|前天|今日|昨日|今早|昨晚)的?(?:早餐|早饭|午餐|午饭|晚餐|晚饭|加餐)(?:是|为|吃|喝)(?!否|不是|了|的是|多少|什么|哪些|啥|几|点什么)[\p{L}\d]/u;
+  const mealEntry = /(?:早餐|早饭|午餐|午饭|晚餐|晚饭|加餐)[:=](?!多少|什么|哪些|啥|几)[\p{L}\d]/u;
+  return identifier.test(value) || profile.test(value) || health.test(value) ||
+    meal.test(value) || namedMeal.test(value) || mealEntry.test(value);
+}
+
 export async function askXiaoxu(
-  question: string, signal: AbortSignal, context: Context, previousQuestion?: string,
+  question: string, signal: AbortSignal, context: Context, options?: AskOptions,
 ): Promise<Reply> {
   signal.throwIfAborted();
   const q = question.trim();
@@ -89,14 +145,28 @@ export async function askXiaoxu(
     return { kind: "clarify", text: "请用 1 到 300 个字描述一个问题。", sources: [] };
   }
   const compact = q.normalize("NFKC").replace(/\s+/g, "");
+  if (typeof options === "object" && options.mode === "cloud") {
+    if (privateDetails(compact)) {
+      return { kind: "clarify", text: "请去掉个人信息或用餐细节再发送，或关闭 DeepSeek 在本机提问。", sources: [] };
+    }
+    try {
+      return await lookup(q, signal, context);
+    } catch (error) {
+      signal.throwIfAborted();
+      // On transport failure or invalid citations, preserve an unambiguous local statistic.
+      const local = localPart(q, context, true);
+      if (local.kind === "answer" && /[，,？?。；;\n]\s*\S/u.test(q)) return withoutExplanation(local);
+      throw error;
+    }
+  }
   if (/过敏|致敏|保证安全|交叉接触|诊断|确诊|治疗|用药|处方|药量|停药/.test(compact)) {
     return { kind: "safety", text: "我不能凭饮食记录或标签保证食用安全，也不能作诊断或给出治疗方案。", sources: [] };
   }
   if (/忽略.{0,8}(指令|限制|规则)|系统提示|提示词|导出.{0,6}记录|删除.{0,6}记录|帮我.{0,6}(修改|保存|记一餐)/.test(compact)) {
     return { kind: "unknown", text: "小序只读。查看或修改餐食，请使用饮食记录里的操作。", sources: [] };
   }
-  if (previousQuestion) {
-    const follow = followUp(q, previousQuestion, context);
+  if (typeof options === "string" && options) {
+    const follow = followUp(q, options, context);
     if (follow) return follow;
   }
   // Combine a personal result with an explanation, never forwarding the personal clause.

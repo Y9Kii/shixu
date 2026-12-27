@@ -59,12 +59,12 @@ def _metadata(value, limit):
     return _document(value, limit) and "\n" not in value
 
 
-def _bind(text, docs):
+def bind_citations(text, docs):
     """Bind in-text references to this request. A valid index does not prove entailment."""
     if not _document(text):
         return None
     prose = _REFERENCE.sub("", text)
-    if not _document(prose) or _sensitive(_compact(prose)) or _compact(prose) == "资料不足":
+    if not _document(prose) or _compact(prose) == "资料不足":
         return None
     if not any(c.isalnum() for c in prose) or re.search(r"[\[\]［］]", prose):
         return None
@@ -74,6 +74,14 @@ def _bind(text, docs):
     order = {old: new for new, old in enumerate(indices, 1)}
     numbered = _REFERENCE.sub(lambda m: f"[{order[int(m[1])]}]", text.strip())
     return Synthesis(numbered, tuple(docs[i - 1] for i in indices))
+
+
+def _bind(text, docs):
+    # Legacy offline generation has no independent model review.
+    result = bind_citations(text, docs)
+    if result and not _sensitive(_compact(_REFERENCE.sub("", result.text))):
+        return result
+    return None
 
 
 class LocalReader:

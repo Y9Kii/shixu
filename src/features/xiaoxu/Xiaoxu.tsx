@@ -1,7 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, CircleHelp, Package, Sprout, Utensils } from "lucide-react";
 import { BottomSheet } from "../../shared/BottomSheet";
-import type { Reply } from "./types";
+import { cloudAvailable } from "./ask";
+import type { AskOptions, Reply } from "./types";
 import "./xiaoxu.css";
 
 const examples = [
@@ -15,6 +16,7 @@ interface Turn {
   id: number;
   question: string;
   reply: Reply;
+  cloud: boolean;
 }
 
 type Status = "idle" | "pending" | "failed" | "cancelled";
@@ -39,9 +41,9 @@ function Sources({ sources, generated }: { sources: Reply["sources"]; generated?
   </details>;
 }
 
-function Answer({ question, reply }: Turn) {
+function Answer({ question, reply, cloud }: Turn) {
   const generated = reply.mode === "synthesis";
-  const local = generated && reply.local;
+  const local = reply.local;
   return <article className="xiaoxu-turn">
     <p className="xiaoxu-question"><span className="sr-only">你问</span>{question}</p>
     {local && <>
@@ -49,16 +51,23 @@ function Answer({ question, reply }: Turn) {
       <p className="xiaoxu-answer">{local.text}</p>
       <Sources sources={local.sources} />
     </>}
-    {generated && <p className="xiaoxu-attribution">本机模型生成，请核对原文。</p>}
+    {generated && <p className="xiaoxu-attribution">{cloud ? "DeepSeek " : "本机模型"}生成，请核对原文。</p>}
+    {local && !generated && <p className="xiaoxu-attribution">
+      {reply.kind === "locate" ? "资料位置" : reply.kind === "safety" ? "安全提醒"
+        : reply.kind === "clarify" ? "请补充信息" : "资料说明"}
+    </p>}
+    {reply.kind === "chat" && <p className="xiaoxu-attribution">DeepSeek 生成</p>}
     <p className="xiaoxu-answer"><span className="sr-only">小序回答</span>{reply.text}</p>
     <Sources sources={reply.sources} generated={generated} />
   </article>;
 }
 
 export function Xiaoxu({ ask }: {
-  ask: (question: string, signal: AbortSignal, previousQuestion?: string) => Promise<Reply>;
+  ask: (question: string, signal: AbortSignal, options?: AskOptions) => Promise<Reply>;
 }) {
   const [open, setOpen] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [cloud, setCloud] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -67,6 +76,7 @@ export function Xiaoxu({ ask }: {
   const presets = useRef<HTMLDetailsElement>(null);
   const questionId = useId();
   const statusId = useId();
+  const noticeId = useId();
   const pending = status === "pending";
   const retry = status === "failed" || status === "cancelled";
   const hasAnswers = turns.length > 0;
@@ -74,6 +84,15 @@ export function Xiaoxu({ ask }: {
   const tooLong = length > limit;
 
   useLayoutEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void cloudAvailable(controller.signal).then(enabled => {
+      if (!controller.signal.aborted) setAvailable(enabled);
+    });
+    return () => controller.abort();
+  }, [open]);
 
   // Mobile keyboards can shrink the visual viewport without changing dvh.
   useLayoutEffect(() => {
@@ -116,11 +135,13 @@ export function Xiaoxu({ ask }: {
     setDraft(value);
     setStatus("pending");
     try {
-      const reply = await ask(question, controller.signal, turns.at(-1)?.question);
+      const previous = turns.at(-1);
+      const reply = await ask(question, controller.signal,
+        cloud ? { mode: "cloud" } : previous?.cloud ? undefined : previous?.question);
       if (controller.signal.aborted) return;
       setTurns(previous => [
         ...previous,
-        { id: (previous.at(-1)?.id ?? 0) + 1, question, reply },
+        { id: (previous.at(-1)?.id ?? 0) + 1, question, reply, cloud },
       ].slice(-historyLimit));
       setStatus("idle");
       setDraft("");
@@ -132,7 +153,7 @@ export function Xiaoxu({ ask }: {
   }
 
   const suggestions = <div className="xiaoxu-suggestions">
-    {examples.map(([question, Icon]) => <button key={question} type="button"
+    {(cloud ? examples.slice(2) : examples).map(([question, Icon]) => <button key={question} type="button"
       disabled={pending} onClick={() => void send(question)}>
       <Icon aria-hidden="true" /><span>{question}</span><ArrowUpRight aria-hidden="true" />
     </button>)}
@@ -144,10 +165,11 @@ export function Xiaoxu({ ask }: {
       <Sprout aria-hidden="true" />小序
     </button>
     <BottomSheet open={open} className="core-overlay xiaoxu-sheet" title="问问小序" closeLabel="关闭"
-      onClose={() => { cancel(); setOpen(false); }}>
+      onClose={() => { cancel(); setCloud(false); setAvailable(false); setOpen(false); }}>
       <div className="xiaoxu-feed" ref={feed} role="region" aria-label="小序对话" tabIndex={0}>
         {!hasAnswers && <>
-          <p className="xiaoxu-intro">记录在本机统计。通用问题会发给食序服务，请别填个人信息。</p>
+          <p className="xiaoxu-intro">{cloud ? "用 DeepSeek 查通用知识。个人记录仍由本机统计。"
+            : "记录在本机统计。通用问题会发给食序服务，请别填个人信息。"}</p>
           {suggestions}
         </>}
         <div role="log" aria-label="最近的问答">
@@ -161,6 +183,14 @@ export function Xiaoxu({ ask }: {
         </details>}
       </div>
       <form className="xiaoxu-compose" onSubmit={event => { event.preventDefault(); void send(draft); }}>
+        {available && <>
+          <label className="xiaoxu-cloud">
+            <input type="checkbox" checked={cloud} disabled={pending} aria-describedby={cloud ? noticeId : undefined}
+              onChange={event => setCloud(event.target.checked)} />
+            本次对话使用 DeepSeek
+          </label>
+          {cloud && <p id={noticeId}>本次问题和获准的资料会发给 DeepSeek，可能计费。不附应用内餐史、档案或设置。请勿填写个人信息。</p>}
+        </>}
         <div className="xiaoxu-caption">
           <label htmlFor={questionId}>{hasAnswers ? "继续提问" : "你的问题"}</label>
           <span>{length} / {limit}</span>
@@ -168,7 +198,7 @@ export function Xiaoxu({ ask }: {
         <div className="xiaoxu-controls">
           <textarea id={questionId} rows={1} value={draft} aria-invalid={tooLong}
             placeholder="输入问题…" readOnly={pending} enterKeyHint="send" autoComplete="off"
-            aria-describedby={statusId}
+            aria-describedby={cloud ? noticeId + " " + statusId : statusId}
             onChange={event => { setDraft(event.target.value); setStatus("idle"); }}
             onKeyDown={event => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) {

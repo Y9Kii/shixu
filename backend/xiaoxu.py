@@ -135,7 +135,7 @@ _STANDARD = re.compile(
     r"第[0-9〇零一二三四五六七八九十百千]+[章条款节项页]"
 )
 _SAFETY = re.compile(
-    r"过敏|致敏|交叉接触|安全|保证|绝对|无风险|没风险|肯定没事|无害|放心吃|中毒|过期|能吃吗|能不能吃|可以吃吗|"
+    r"过敏|致敏|交叉接触|安全|绝对|无风险|没风险|肯定没事|无害|放心吃|中毒|过期|能吃吗|能不能吃|可以吃吗|"
     r"诊断|确诊|治疗|处方|药|剂量|症状|缺乏症|生病|糖尿病|高血压|肾病|血糖|"
     r"孕妇|孕期|哺乳|婴儿|催吐|绝食|断食|减肥|节食|缺铁|缺钙|缺锌|缺维生素|"
     r"allerg|guarantee|safe|diagnos|prescri|dosage"
@@ -230,15 +230,25 @@ def answer(question: str, reader=None):
 _RESPONSE_SECONDS = 25
 
 
-def install_xiaoxu(app, reader=None):
+def install_xiaoxu(app, reader=None, *, cloud=None):
+    @app.get("/api/xiaoxu/capabilities")
+    async def capabilities():
+        return {"cloud": cloud is not None}
+
     @app.post("/api/xiaoxu")
     async def ask(request: Request):
         payload = await body(request, 4096)
         question = payload.get("question") if isinstance(payload, dict) else None
-        if (not isinstance(question, str) or len(payload) != 1 or not question.strip() or len(question) > 300):
+        remote = isinstance(payload, dict) and payload.get("mode") == "cloud"
+        if (not isinstance(question, str) or len(payload) != (2 if remote else 1)
+                or not question.strip() or len(question) > 300):
             raise Problem(400, "invalid_question", "请只提交一个 1 至 300 字的问题。")
+        if remote and cloud is None:
+            raise Problem(503, "cloud_unavailable", "本机未启用云端问答。")
         try:
             async with asyncio.timeout(_RESPONSE_SECONDS):
+                if remote:
+                    return await run_in_threadpool(cloud, question.strip())
                 return await run_in_threadpool(answer, question.strip(), reader)
         except TimeoutError:
             # Stops waiting, not the worker. The host owns the model deadline.
