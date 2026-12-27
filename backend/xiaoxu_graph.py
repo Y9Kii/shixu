@@ -63,6 +63,7 @@ class KnowledgeGraph:
         # Numeric table rows are direct facts. Do not turn common columns into graph hubs.
         self._samples = defaultdict(set)
         self._fields = {}
+        self._subjects = {}
         for key, record in ({} if measurements is None else measurements).items():
             text = self._rows.get(key, {}).get("text", "")
             if (not isinstance(record, dict) or set(record) != {"subject", "fields"}
@@ -72,6 +73,7 @@ class KnowledgeGraph:
                                                    for f in record["fields"])):
                 raise ValueError("Invalid measurement metadata")
             self._samples[record["subject"]].add(key)
+            self._subjects[key] = record["subject"]
             self._fields[key] = set(record["fields"])
         self._columns = set().union(*self._fields.values())
         self._links = defaultdict(set)
@@ -116,6 +118,9 @@ class KnowledgeGraph:
 
     def is_sample(self, key):
         return key in self._fields
+
+    def names_sample(self, question, key):
+        return self._subjects[key] in question
 
     def measurements(self, question):
         """For an explicit named sample and column, never borrow another sample's value."""

@@ -7,6 +7,7 @@ import { coreKeys, mealLabels, nutrientSpecs } from "../nutrition/domain/nutrien
 import { sumDay } from "../nutrition/domain/sumDay";
 import type { CoreKey, MealRecord, MealType, Settings } from "../nutrition/domain/types";
 import { validDate } from "../nutrition/domain/validation";
+import { generalRequest } from "./intent";
 import type { Reply } from "./types";
 
 interface Context {
@@ -27,9 +28,9 @@ const meals: Record<string, MealType> = {
   早餐: "breakfast", 早饭: "breakfast", 午餐: "lunch", 午饭: "lunch",
   晚餐: "dinner", 晚饭: "dinner", 加餐: "snack",
 };
-const rolling = /(?:最近|过去|近|这)(?:(?:7|七|30|三十)[天日]|[1一]周)/;
-const single = /今天|今日|昨天|昨日|前天|这一天|这天|当天|所选日期|选中日期|\d{4}-\d{2}-\d{2}/;
-const period = new RegExp(`${rolling.source}|${single.source}`, "g");
+const rolling = /(?:最近|过去|近|这)(?:(?:7|七|30|三十)[天日]|[1一]个?(?:周|星期|礼拜))/;
+const single = /今[天日晨早晚]|昨[天日晨早晚]|前[天日]|这一天|这天|当天|所选日期|选中日期|\d{4}(?:-\d{2}-\d{2}|年\d{1,2}月\d{1,2}[日号])/;
+export const period = new RegExp(`${rolling.source}|${single.source}`, "g");
 const otherTime = /上周|本周|这周|上个月|本月|这个月|星期|礼拜|最近|[\d一二两三四五六七八九十几]+[年月日号天周]/;
 const owner = /我|本人|个人/;
 const time = new RegExp(period.source + "|" + otherTime.source);
@@ -99,20 +100,23 @@ function windowAnswer(context: Context, days: 7 | 30, keys: CoreKey[]): Reply {
     const incomplete = row.incompleteDays ? `，${row.incompleteDays} 天数据不全` : "";
     return `${nutrientSpecs[key].label}已知累计 ${total}${notes ? `（${notes}）` : ""}${incomplete}，${average}。`;
   });
-  return answer(`${title}已记录 ${result.recordedDays} 天，未记录 ${result.emptyDays} 天。\n${lines.join("\n")}`,
+  return answer([`${title}已记录 ${result.recordedDays} 天，未记录 ${result.emptyDays} 天。`, ...lines].join("\n"),
     range, "累计包括已知小计。日均只计入该指标完整的记录日，未记餐的日期不按零计算。");
 }
 
-function dayAnswer(context: Context, token: string, meal: MealType | undefined, list: boolean, keys: CoreKey[]): Reply {
+function dayAnswer(context: Context, token: string, meal: MealType | undefined, list: boolean, keys: CoreKey[],
+  unsupported: boolean): Reply {
   let date = context.selectedDate;
   if (/^今/.test(token)) date = context.today;
-  else if (/^昨|^前/.test(token)) date = shiftIsoDate(context.today, token === "前天" ? -2 : -1);
-  else if (/^\d/.test(token)) date = token;
+  else if (/^昨|^前/.test(token)) date = shiftIsoDate(context.today, token.startsWith("前") ? -2 : -1);
+  else if (/^\d/.test(token)) date = token.replace(/年(\d+)月(\d+)[日号]/,
+    (_, month: string, day: string) => `-${month.padStart(2, "0")}-${day.padStart(2, "0")}`);
   if (!validDate(date)) return clarify(dateHelp);
   const rows = context.records.filter(({ input }) => input.date === date && (!meal || input.mealType === meal));
   const scope = meal ? mealLabels[meal] : "全天";
   const title = `${date} ${scope}`;
   if (!rows.length) return answer(`${title}还没有餐食记录。`, title, "没有符合条件的已保存餐食。");
+  if (unsupported) return clarify("已保存的餐食按餐次区分，无法按具体时段或只筛饮品。可以问“昨天午餐吃了什么？”");
 
   const lines = [`${title}有 ${rows.length} 条记录。`];
   if (list) {
@@ -137,27 +141,32 @@ function dayAnswer(context: Context, token: string, meal: MealType | undefined, 
 
 /** Only the supplied, already loaded snapshot is read. Never infer a portion or a date. */
 export function personalAnswer(question: string, context: Context): Reply | null {
-  const q = question.normalize("NFKC").replace(/\s+/g, "");
+  const q = question.normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "");
+  if (generalRequest(q)) return null;
   const dates = q.match(period) ?? [];
-  const list = /吃(?:了|过|的)(?:些|点)?(?:什么|啥|哪些)|餐食记录|饮食记录/.test(q);
+  const list = /(?:[吃喝]|记(?:录)?)(?:了|过|的是?|下了?)?(?:些|点)?(?:什么|啥|哪些|哪几)|餐食记录|饮食记录/.test(q);
   const keys = coreKeys.filter(key => q.match(nutrients[key]));
-  const actual = /吃了|吃过|摄入了|记录了|已摄入|我的记录/.test(q);
+  const actual = /(?:[吃喝]|记(?:录)?|摄入)(?:了|过|的是?)|已摄入|我的记录/.test(q);
   const hasDate = dates.length > 0 || otherTime.test(q);
-  if (!hasDate && !actual && !/我的(?:摄入|热量|蛋白质|碳水|脂肪|膳食纤维)/.test(q)) return null;
-  if (!list && !keys.length && !actual && !/早餐|午餐|晚餐|加餐|摄入|营养|吃了|多少餐/.test(q)) return null;
-  if (/(?:怎么|如何|怎样)(?:查|看|记|改|算|计算|添加|删除|填|保存)|换算|在哪|为什么|入口|找不到/.test(q)) return null;
-  if (!actual && /应该|建议|需要|推荐|怎么吃|搭配|目标|标签|包装|每份|每100|能吃|该吃|要吃|要摄入/.test(q)) return null;
+  const check = /查|看看|统计|汇总|记录|记没记|有没有记|记了|记过/.test(q);
+  const categories = q.match(/早餐|早饭|午餐|午饭|晚餐|晚饭|加餐/g) ?? [];
+  if (!hasDate && !actual && !/我的(?:摄入|热量|蛋白质|碳水|脂肪|膳食纤维)/.test(q)
+      && !(check && (owner.test(q) || list))) return null;
+  if (!list && !keys.length && !actual && !categories.length && !/记录|摄入|营养|多少餐/.test(q)) return null;
 
+  const askScope = (hint: string) => clarify(context.records.length ? hint : "本机还没有餐食记录。" + hint);
   let rest = q.replace(period, "");
   const token = dates[0];
-  if (!token || dates.length !== 1 || otherTime.test(rest)) return clarify(dateHelp);
+  const countDays = /记(?:录)?了?(?:多少|几)天/;
+  const count = countDays.test(rest);
+  if (token && rolling.test(token)) rest = rest.replace(countDays, "");
+  if (!token || dates.length !== 1 || otherTime.test(rest)) return askScope(dateHelp);
   const window = rolling.test(token);
-  const categories = rest.match(/早餐|早饭|午餐|午饭|晚餐|晚饭|加餐/g) ?? [];
   const category = categories[0];
   if (categories.length > 1 || (window && (categories.length || list))) {
-    return clarify("按餐次或餐名回看时，请指定一天和一个餐次。近 7 天和近 30 天只能汇总全天的营养。");
+    return askScope("按餐次或餐名回看时，请指定一天和一个餐次。近 7 天和近 30 天只能汇总全天的营养。");
   }
-  if (!keys.length && !list) return clarify(metricHelp);
+  if (!keys.length && !list && !count && !(check && !window)) return askScope(metricHelp);
   if (keys.includes("energy") && keys.length > 1 && !/[和与及、,]/.test(rest)) {
     return clarify("我能分别汇总热量和营养素，暂不拆算单项供能。可以问“今天热量和蛋白质各是多少？”");
   }
@@ -166,17 +175,21 @@ export function personalAnswer(question: string, context: Context): Reply | null
   // silently turn into a whole-day total.
   for (const key of keys) rest = rest.replace(nutrients[key], "");
   if (category) rest = rest.replace(category, "");
+  const qualifier = /早上|早晨|中午|晚上|喝/g;
+  const unsupported = /[晨早晚]$/.test(token) || Boolean(rest.match(qualifier));
+  if (!window) rest = rest.replace(qualifier, "");
   const assess = /够不够|够了?吗|达标了?吗/;
   const judgment = assess.test(rest);
   rest = rest.replace(assess, "")
-    .replace(/小序|请问|麻烦|帮我|看看|查一下|查查|查询|统计|总结|餐食记录|饮食记录|记录|的|我|已/g, "")
+    .replace(/小序|请问|麻烦|帮我|看看|查一下|查查|查[询看]?|统计|汇总|总结|餐食记录|饮食记录|记没记|记(?:录)?|的|我|已/g, "")
+    .replace(/有没有|有没|哪几餐|都/g, "")
     .replace(/总共|一共|累计|合计|总量|总计|摄入量?|吃|过|了|多少克?|几克|什么|哪些|些|点|啥|日均|平均|每[日天]/g, "")
     .replace(/怎么样|如何|情况|和|与|及|各|有|是|呢|吗|呀|啊|[,。?、!]/g, "");
-  if (rest) return clarify("我可以查单日餐食或汇总营养，暂不能按单个食物、时段或其他条件细分。试试问“昨天吃了多少蛋白质？”");
+  if (rest) return askScope("我可以查单日餐食或汇总营养，暂不能按单个食物、时段或其他条件细分。试试问“昨天吃了多少蛋白质？”");
   try {
     const result = window
       ? windowAnswer(context, /30|三十/.test(token) ? 30 : 7, keys)
-      : dayAnswer(context, token, category ? meals[category] : undefined, list, keys);
+      : dayAnswer(context, token, category ? meals[category] : undefined, list, keys, unsupported);
     if (judgment && result.kind === "answer")
       return { ...result, text: result.text + "\n我只能汇总已保存的餐食，无法据此判断摄入是否充足。" };
     return result;
