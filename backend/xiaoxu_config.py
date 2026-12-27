@@ -60,14 +60,14 @@ def _unique_fields(pairs):
     return fields
 
 
-def _read_corpus(path):
+def _read_corpus(path, *, include_catalog=False):
     if not path.is_file():
         raise ValueError("A reviewed corpus file is required")
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).digest()
     data = json.loads(raw, object_pairs_hook=_unique_fields)
     if (not isinstance(data, dict) or type(data.get('version')) is not int
-            or data["version"] != 2 or data.keys() - {"measurements", "allow_remote_positions"} != {"version", "allow_remote", "entries", "relations"}
+            or data["version"] != 2 or data.keys() - {"measurements", "allow_remote_positions", "search"} != {"version", "allow_remote", "entries", "relations"}
             or type(data.get("allow_remote_positions", False)) is not bool
             or (data.get("allow_remote_positions") and not data.get("allow_remote"))
             or not isinstance(data.get("measurements", {}), dict)
@@ -93,8 +93,15 @@ def _read_corpus(path):
         except OSError:
             return False
 
-    return (entries, verify, data["allow_remote"], data["relations"], data.get("measurements", {}),
-            data.get("allow_remote_positions", False))
+    result = (entries, verify, data["allow_remote"], data["relations"], data.get("measurements", {}),
+              data.get("allow_remote_positions", False))
+    if include_catalog or "search" in data:
+        from .xiaoxu_catalog import Catalog
+        catalog = Catalog(entries, result[4], data.get("search", {}))
+        if include_catalog:
+            return (*result, catalog)
+        catalog.close()
+    return result
 
 
 def from_environment():
@@ -102,11 +109,15 @@ def from_environment():
     source = os.getenv("SHIXU_XIAOXU_CORPUS")
     if not source:
         return None
-    entries, verify, remote, relations, measurements, remote_positions = _read_corpus(Path(source).absolute())
+    entries, verify, remote, relations, measurements, remote_positions, catalog = _read_corpus(
+        Path(source).absolute(), include_catalog=True)
+    strategy = os.getenv("SHIXU_XIAOXU_PLANNING", "").strip()
+    if strategy not in ("", "hybrid", "cross"):
+        raise ValueError("Invalid retrieval strategy")
     directory = os.getenv("SHIXU_XIAOXU_ENCODER", "").strip()
     weights = os.getenv("SHIXU_XIAOXU_RERANKER", "").strip()
     key = os.getenv("DEEPSEEK_API_KEY", "").strip() if remote else None
-    if not directory or not weights or (remote and not key):
+    if not directory or (not weights and strategy != "hybrid") or (remote and not key):
         raise ValueError("Configure local encoder, reranker and a server key for remote use")
     from .xiaoxu_cloud import CloudReader, _cards
     from .xiaoxu_flash import DeepSeekFlash
@@ -120,10 +131,20 @@ def from_environment():
         except ValueError:
             raise ValueError(f"Invalid source metadata or content at entry {number}") from None
     graph = KnowledgeGraph(entries, relations, measurements)
-    rerank = load_reranker(weights)
-    index = HybridIndex(entries, load_bge_encoder(directory))
+    if strategy == "hybrid":
+        def rerank(question, rows, limit=5):
+            return rows[:limit]
+    else:
+        rerank = load_reranker(weights)
+    index = HybridIndex(entries, load_bge_encoder(directory), hints=catalog.hints)
     if not verify(entries):
         raise ValueError("Corpus changed during indexing")
 
+    if strategy and remote:
+        from .xiaoxu_plan import PlannedReader
+        return PlannedReader(index, verify, DeepSeekFlash(key, planned=True), graph=graph,
+                             rerank=rerank, remote_positions=remote_positions,
+                             catalog=catalog, use_cross=strategy == "cross")
+    catalog.close()
     return CloudReader(index, verify, DeepSeekFlash(key) if remote else None,
                        graph=graph, rerank=rerank, remote_positions=remote_positions)
