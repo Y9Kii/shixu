@@ -52,7 +52,7 @@ def _document(value, limit=4096):
     if not isinstance(value, str) or not 0 < len(value) <= limit or not value.strip():
         return False
     return (value.replace("\n", " ").isprintable() and not _INSTRUCTION.search(_compact(value))
-            and not re.search(r"\\|:/|(?:^|\s)/|\.\./|<[a-zA-Z/!|]", value))
+            and not re.search(r"\\|:/|^/|\s/(?!\s)|\.\./|<[a-zA-Z/!|]", value))
 
 
 def _metadata(value, limit):

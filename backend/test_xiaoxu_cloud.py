@@ -33,6 +33,23 @@ _ANSWER = {"claims": [{"text": "蓝线通往灯塔。", "supports": [{"id": 1, "
 
 
 class CloudReaderTest(unittest.TestCase):
+    def test_formula_with_spaced_division_is_not_a_source_path(self):
+        row = _row("ratio", "附录", text="比例 = 参观人数 / 总人数 × 100%")
+        self.assertEqual(cloud._cards([row])[0]["text"], row["text"])
+        for value in ("/tmp/data", "文件 /tmp/a", "读取 ../资料", "https://example.org"):
+            with self.assertRaises(ValueError):
+                cloud._cards([dict(row, text=value)])
+
+    def test_cited_text_keeps_edition_and_scope_without_a_directory(self):
+        self.reader.remote_positions = True
+        self.index.search_all.side_effect = lambda *a, **k: [] if k["kind"] == "terms" else [_ROWS[0]]
+        result = self.reader(_QUESTION)
+        payload = json.loads(self.complete.call_args.args[1][-1]["content"])
+        self.assertEqual(payload["positions"], [])
+        self.assertEqual(payload["cards"][0]["version"], "第二版")
+        self.assertEqual(result["sources"][0]["location"], "第二版 · 入口 · 访客")
+        self.assertNotIn("positions", result)
+
     def setUp(self):
         self.index = Mock()
         self.index.search_all.side_effect = lambda *a, **k: [] if k["kind"] == "terms" else _ROWS.copy()
