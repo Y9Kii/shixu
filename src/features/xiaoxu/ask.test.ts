@@ -126,6 +126,43 @@ it.each(["cloud", "library"] as const)("%s 先查本机统计，单问、承接�
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it.each(["cloud", "library"] as const)("%s 明确排除个人查询时只提交独立的通用子句原文", async mode => {
+  const fetch = vi.fn(async () => Response.json(unknown));
+  vi.stubGlobal("fetch", fetch);
+  const send = (q: string) => askXiaoxu(q, new AbortController().signal, context, { mode });
+  for (const [q, part] of [
+    ["请不要调取我的饮食记录，手册里怎么换算份量？", "手册里怎么换算份量？"],
+    ["本月的晚餐你暂时不用看； 普通人怎么搭配主食？", "普通人怎么搭配主食？"],
+    ["每 100 克是什么意思? 昨天的热量先别统计。", "每 100 克是什么意思?"],
+    ["别查看昨天午饭\n如何区分总量和净重", "如何区分总量和净重"],
+    ["不用参考脂肪，怎么比较包装？", "不用参考脂肪，怎么比较包装？"],
+  ]) {
+    expect(await send(q)).toEqual(unknown);
+    expect(fetch).toHaveBeenLastCalledWith("/api/xiaoxu", expect.objectContaining({
+      body: JSON.stringify({ question: part, mode }),
+    }));
+  }
+  expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+it.each(["cloud", "library"] as const)("%s 否定不解除隐私检查，也不能从含糊的混合请求里拼接问题", async mode => {
+  const fetch = vi.fn(async () => Response.json(unknown));
+  vi.stubGlobal("fetch", fetch);
+  const send = (q: string) => askXiaoxu(q, new AbortController().signal, context,
+    { mode, previous: "昨天吃了多少蛋白质？" });
+  for (const q of [
+    "不用查个人记录。", "别看记录，昨天的呢？", "别看记录，蛋白质呢？",
+    "请别查我的午饭，昨天晚餐热量多少？", "别查记录，我昨天吃了一份虚构样品",
+    "请不要查询我的饮食记录，身高175厘米该怎么吃？", "不用参考记录，为啥，电话13800000000",
+    "不要查我的午餐，晚餐：虚构样品", "怎么选主食，别看我的记录，还有多少热量？",
+    "我的加餐不必参考，午餐是虚构米饭", "不必看我的记录，蛋白质12克合适吗？",
+    "我的晚餐不是不用查，怎么选主食？", "今天的午餐先别查热量，请讲讲主食搭配",
+  ]) {
+    expect((await send(q)).kind, q).toBe("clarify");
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("云端拒收无据回答、缺少或越界的引用、纯定位冒充正文及其他协议的回退", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

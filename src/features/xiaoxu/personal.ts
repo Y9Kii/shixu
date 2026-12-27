@@ -31,6 +31,39 @@ const rolling = /(?:最近|过去|近|这)(?:(?:7|七|30|三十)[天日]|[1一]�
 const single = /今天|今日|昨天|昨日|前天|这一天|这天|当天|所选日期|选中日期|\d{4}-\d{2}-\d{2}/;
 const period = new RegExp(`${rolling.source}|${single.source}`, "g");
 const otherTime = /上周|本周|这周|上个月|本月|这个月|星期|礼拜|最近|[\d一二两三四五六七八九十几]+[年月日号天周]/;
+const owner = /我|本人|个人/;
+const time = new RegExp(period.source + "|" + otherTime.source);
+const fields = [...Object.keys(meals), "餐食", "饮食", "摄入量?", ...Object.values(nutrients).map(n => n.source)].join("|");
+const recordScope = new RegExp(
+  `^(?:(?:${owner.source})的?)?(?:(?:${time.source})的?)?(?:(?:${fields})(?:的?记录)?|记录)$`, "i",
+);
+const recordValue = new RegExp(`^(?:${fields})(?:是|为|有|吃|喝|[:=]|[0-9])`, "i");
+const exclude = /请?你?(?:先|暂时)?(?:别|不用|不要|无需|不必|不需要)(?:再)?(?:查[看询阅]?|看|读取|调取|统计|汇总|参考)/;
+
+/** Strip only a complete opt-out directive, never the word “不” inside a request. */
+export function requestedQuestion(question: string): string | null {
+  const clauses = Array.from(question.matchAll(/[^，,。；;？?！!\n]+/g)).filter(part => part[0].trim());
+  const kept = clauses.filter(part => {
+    const text = part[0].normalize("NFKC").replace(/\s+/g, "");
+    const command = exclude.exec(text);
+    if (!command) return true;
+    const end = command.index + command[0].length;
+    if (command.index !== 0 && end !== text.length) return true;
+    const scope = command.index === 0 ? text.slice(end) : text.slice(0, command.index);
+    // Excluding a topic in general is not an instruction about personal records.
+    return !recordScope.test(scope) || !(owner.test(scope) || time.test(scope) || scope.includes("记录"));
+  });
+  if (kept.length === clauses.length) return question;
+  // Don't concatenate fragments or treat an elliptical personal follow-up as a public question.
+  if (kept.length !== 1) return null;
+  const part = kept[0];
+  const text = part[0].normalize("NFKC").replace(/\s+/g, "");
+  if (time.test(text) || owner.test(text) || text.includes("记录") || recordValue.test(text) ||
+      recordScope.test(text.replace(/^那|呢$/g, ""))) return null;
+  const end = part.index + part[0].length;
+  return question.slice(part.index, end + (/[？?。！!]/.test(question.charAt(end)) ? 1 : 0)).trim();
+}
+
 const dateHelp = "想查哪一天？可以说“今天”“昨天”“这天”（当前选中的日期），或查截至今天的近 7 天、近 30 天。";
 const metricHelp = "我可以按记录汇总热量、蛋白质、碳水、脂肪和膳食纤维。你想查哪一项？";
 
