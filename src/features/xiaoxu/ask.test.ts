@@ -16,6 +16,11 @@ const ask = (q: string, previous?: string) => askXiaoxu(q, new AbortController()
 const text = "已知小计只加上有数值的部分。";
 const source = { title: "使用说明", location: "营养核对", excerpt: text };
 const entry = { kind: "answer", text, sources: [source] };
+const synthesis = {
+  kind: "answer", mode: "synthesis",
+  text: "缺项不能当成零。[2]\n小计仍会汇总已知值。[1][2]",
+  sources: [source, { title: "示例说明", location: "缺项", excerpt: "没有标注不等于零。" }],
+};
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 it("统计的简短追问只承接上一个明确条件，日期和营养项都可单独更换", async () => {
@@ -39,6 +44,66 @@ it("混合问答只发送通用问题，来源分开保留", async () => {
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls[0][0]).toBe("/api/xiaoxu");
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({question: "什么是已知小计？"});
+});
+
+it("生成回答保留乱序与重复引用，服务端不能冒充本机统计", async () => {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ ...synthesis, local: entry }));
+  vi.stubGlobal("fetch", fetch);
+  expect(await ask("缺项为什么不能算零？")).toEqual(synthesis);
+  const local = await ask("今天吃了多少蛋白质");
+  expect(local.text).toContain("12 克");
+  const mixed = await ask("今天吃了多少蛋白质，为什么只显示小计？", "上次的私人问题");
+  expect(mixed).toEqual({ ...synthesis, local });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ question: "什么是已知小计？" });
+});
+
+it("最多五条来源，生成正文与摘录按 Unicode 字符计数，允许多行", async () => {
+  const long = {
+    ...synthesis, text: "𠀀".repeat(4080) + "\n[1][2][3][4][5]",
+    sources: Array.from({ length: 5 }, (_, i) => ({
+      title: "题".repeat(80), location: "页".repeat(119) + i, excerpt: "文\n".repeat(2048),
+    })),
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(long)));
+  expect(await ask("缺项是什么意思？")).toEqual(long);
+});
+
+it("单来源可生成新表述，旧协议仍只接受 300 字内的原句或无摘录的定位", async () => {
+  const generated = { ...entry, mode: "synthesis", text: "Sum known values.[1]" };
+  const locate = { kind: "locate", text: "可以查看第二章。", sources: [{ title: "使用说明", location: "第二章" }] };
+  const long = "长".repeat(301);
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(Response.json(generated))
+    .mockResolvedValueOnce(Response.json(locate))
+    .mockResolvedValueOnce(Response.json({ ...entry, text: long, sources: [{ ...source, excerpt: long }] })));
+  expect(await ask("什么是已知小计？")).toEqual(generated);
+  expect(await ask("如何找到第二章？")).toEqual(locate);
+  await expect(ask("什么是已知小计？")).rejects.toThrow("暂时没能查到资料");
+});
+
+it.each([
+  { ...entry, mode: "other" }, { ...entry, mode: null },
+  { ...synthesis, kind: "locate" }, { ...synthesis, kind: "unknown" },
+  { ...synthesis, sources: [] }, { ...synthesis, sources: Array(6).fill(source), text: "说明[1][2][3][4][5][6]" },
+  ...["", "缺引用", "只有一处[2]", "[1][2]。", "未对应[1][3]", "多余[1][2][3]",
+    "零[1][2][0]", "格式[1][2][01]", "格式[1][2][6]", "格式[1][2][1,2]", "格式[1][2]［1］",
+    "长".repeat(4091) + "[1][2]"].map(text => ({ ...synthesis, text })),
+  ...[null, { ...source, title: "题".repeat(81) }, { ...source, location: "页".repeat(121) },
+    { ...source, excerpt: undefined }, { ...source, excerpt: " " }, { ...source, excerpt: "长".repeat(4097) }]
+    .map(item => ({ ...synthesis, sources: [source, item] })),
+])("不接受未知模式、无效引用或不完整的生成来源 %#", async data => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(data)));
+  await expect(ask("什么是已知小计？")).rejects.toThrow("暂时没能查到资料");
+});
+
+it("混合问题的生成回答引用错误时仍显示本机统计", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ...synthesis, text: "错误出处[3]" })));
+  const result = await ask("今天蛋白质多少，为什么只算小计？");
+  expect(result.text).toContain("12 克");
+  expect(result.text).not.toContain("错误出处");
+  expect(result.mode).toBeUndefined();
+  expect(result.sources.map(s => s.title)).toEqual(["本机饮食记录"]);
 });
 
 it("资料读取失败不丢失已经算好的记录", async () => {

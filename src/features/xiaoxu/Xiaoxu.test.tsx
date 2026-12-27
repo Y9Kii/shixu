@@ -1,5 +1,5 @@
 import { StrictMode, type ComponentProps } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { Reply } from "./types";
@@ -47,6 +47,35 @@ test("suggestions, expandable evidence and a typed follow-up use the last succes
   expect(button("小序")).toHaveFocus();
   await user.click(button("小序"));
   expect(screen.getByText(answer.text)).toBeVisible();
+});
+
+test("本机统计和模型生成分开显示，原文编号只对应模型引用", async () => {
+  const generated: Reply = {
+    kind: "answer", mode: "synthesis", local: answer,
+    text: "缺项不能当成零。[2]\n小计仍会汇总已知值。[1][2]",
+    sources: [
+      { title: "说明甲", location: "第一节", excerpt: "小计只汇总已知值。" },
+      { title: "说明乙", location: "第二节", excerpt: "没有标注不等于零。\n<em>留空</em>" },
+    ],
+  };
+  const { user } = await start(vi.fn<Ask>().mockResolvedValue(generated));
+  await user.type(field(), "今天蛋白质多少，为什么只算小计？{Enter}");
+  expect(screen.getByText("本机统计")).toBeVisible();
+  expect(screen.getByText(answer.text)).toBeVisible();
+  expect(screen.getByText(/本机模型生成/)).toBeVisible();
+  expect(screen.getByText(/缺项不能当成零/).textContent).toContain(generated.text);
+  expect(screen.getByText("说明甲")).not.toBeVisible();
+  await user.click(screen.getByText("查看来源原文（2）"));
+  expect(screen.getByText("示例记录")).not.toBeVisible();
+  const originals = screen.getByRole("list", { name: "引用原文" });
+  expect(originals).toBeVisible();
+  const rows = within(originals).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent("[1] 说明甲");
+  expect(rows[1]).toHaveTextContent("[2] 说明乙");
+  expect(rows[1].textContent).toContain(generated.sources[1].excerpt);
+  await user.click(screen.getByText("查看来源（1）"));
+  expect(screen.getByText("示例记录")).toBeVisible();
 });
 
 test("blank input and Chinese IME confirmation do not send, Shift+Enter keeps a line break", async () => {

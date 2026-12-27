@@ -21,22 +21,37 @@ type Status = "idle" | "pending" | "failed" | "cancelled";
 const limit = 300;
 const historyLimit = 6;
 
+function Sources({ sources, generated }: { sources: Reply["sources"]; generated?: boolean }) {
+  if (!sources.length) return null;
+  return <details className="xiaoxu-sources" onToggle={event => {
+    if (event.currentTarget.open) event.currentTarget.scrollIntoView?.({ block: "nearest" });
+  }}>
+    <summary>
+      <BookOpen aria-hidden="true" />{generated ? "查看来源原文" : "查看来源"}（{sources.length}）<ChevronDown aria-hidden="true" />
+    </summary>
+    <ol className={generated ? "xiaoxu-citations" : undefined} role="list" aria-label={generated ? "引用原文" : "来源"}>
+      {sources.map(({ title, location, excerpt }, index) => <li key={index}>
+        {generated && <span>[{index + 1}] </span>}<strong>{title}</strong>
+        <p>{location}</p>
+        {excerpt && <p>{excerpt}</p>}
+      </li>)}
+    </ol>
+  </details>;
+}
+
 function Answer({ question, reply }: Turn) {
+  const generated = reply.mode === "synthesis";
+  const local = generated && reply.local;
   return <article className="xiaoxu-turn">
     <p className="xiaoxu-question"><span className="sr-only">你问</span>{question}</p>
+    {local && <>
+      <p className="xiaoxu-attribution">本机统计</p>
+      <p className="xiaoxu-answer">{local.text}</p>
+      <Sources sources={local.sources} />
+    </>}
+    {generated && <p className="xiaoxu-attribution">本机模型生成，请核对原文。</p>}
     <p className="xiaoxu-answer"><span className="sr-only">小序回答</span>{reply.text}</p>
-    {reply.sources.length > 0 && <details className="xiaoxu-sources" onToggle={event => {
-      if (event.currentTarget.open) event.currentTarget.scrollIntoView?.({ block: "nearest" });
-    }}>
-      <summary><BookOpen aria-hidden="true" />查看来源（{reply.sources.length}）<ChevronDown aria-hidden="true" /></summary>
-      <ol>
-        {reply.sources.map(({ title, location, excerpt }, index) => <li key={index}>
-          <strong>{title}</strong>
-          <p>{location}</p>
-          {excerpt && <p>{excerpt}</p>}
-        </li>)}
-      </ol>
-    </details>}
+    <Sources sources={reply.sources} generated={generated} />
   </article>;
 }
 

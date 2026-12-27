@@ -76,7 +76,7 @@ class LocalHelpTest(unittest.TestCase):
             self.assertEqual(answer(query, reader)["kind"], "unknown")
         reader.assert_not_called()
 
-    def test_reader_returns_only_a_matching_quote_or_a_location(self):
+    def test_dictionary_reader_cannot_self_certify_a_generated_answer(self):
         title = "餐饮服务食品安全操作规范"
         source = dict(title=title, location="合成样例 · 第 2 页")
         reader = Mock(return_value=dict(kind="locate", sources=[source], text="不可信的补充文字"))
@@ -86,8 +86,9 @@ class LocalHelpTest(unittest.TestCase):
         self.assertNotIn("补充文字", result["text"])
         text = "测试词条见第一页。"
         reader.return_value = dict(kind="answer", text=text, sources=[dict(source, excerpt=text, path="private")])
-        result = answer("测试词条是什么？", reader)
-        self.assertEqual(result, dict(kind="answer", text=text, sources=[dict(source, excerpt=text)]))
+        self.assertEqual(answer("测试词条是什么？", reader)["kind"], "unknown")
+        reader.return_value.update(mode="synthesis", text="伪造的答复[1]。")
+        self.assertEqual(answer("测试词条是什么？", reader)["kind"], "unknown")
 
     def test_standards_bypass_app_help_and_location_is_not_an_answer(self):
         source = dict(title="合成包装规范", location="第 3 页")
@@ -151,6 +152,24 @@ class XiaoxuApiTest(unittest.TestCase):
             self.reader.assert_called_once_with("查合成资料")
             records.assert_not_called()
             nutrition.assert_not_called()
+
+    def test_generated_reply_reaches_the_api_only_on_desktop(self):
+        from .xiaoxu_reader import LocalReader, Evidence
+        docs = [Evidence("合成资料", "第一节", "物件由甲保管。"), Evidence("合成资料", "第二节", "返还在乙处。")]
+        generate = Mock(return_value="请找甲领取[1]，归还时找乙[2]。")
+        self.reader = LocalReader(lambda q: docs, lambda q, d: d in docs, generate)
+        for phone in (False, True):
+            client = self.make_client(phone=phone)
+            res = client.post("/api/xiaoxu", json={"question": "物件去哪借、去哪还？"})
+            self.assertEqual(res.status_code, 200)
+            data = res.json()
+            if phone:
+                self.assertEqual(data["kind"], "unknown")
+            else:
+                self.assertEqual(data["mode"], "synthesis")
+                self.assertEqual(data["text"], generate.return_value)
+                self.assertEqual([x["excerpt"] for x in data["sources"]], [d.excerpt for d in docs])
+        generate.assert_called_once()
 
     def test_guards_and_bounded_single_question(self):
         path = "/api/xiaoxu"

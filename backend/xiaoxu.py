@@ -1,4 +1,4 @@
-"""小序只摘录本地说明。问题不参与建索引，也不进入记录库或拆菜服务。"""
+"""小序只读问答，可选注入本机知识与生成服务。问题不参与建索引，也不进入记录库或拆菜服务。"""
 
 import asyncio
 import math
@@ -161,62 +161,15 @@ def _field(value, limit):
     return not (re.search(r"\\|:/|^/|\.\./|[<>]", value) or _INSTRUCTION.search(compact) or _sensitive(compact))
 
 
-# Normalize an explicitly stated quantity for matching only. Never convert mass
-# to volume, change the value of a unit, or edit the source text shown to users.
-_UNITS = {"千克": "kg", "毫克": "mg", "克": "g", "毫升": "ml", "升": "l"}
-_MEASURE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(千克|毫克|克|毫升|升|kg|mg|g|ml|l)(?![a-z])")
-
-
-def _matching_text(value):
-    value = unicodedata.normalize("NFKC", value).lower()
-    measures = set()
-
-    def replace(m):
-        unit = _UNITS.get(m[2], m[2])
-        measures.add((m[1], unit))
-        return m[1] + unit
-
-    return _compact(_MEASURE.sub(replace, value)), measures
-
-
-def _related(question, excerpt):
-    query, required = _matching_text(question)
-    body, present = _matching_text(excerpt)
-    if not required.issubset(present):
-        return False
-    # Remove only asking phrases, never infer that a different population applies.
-    subject = re.sub(r"在什么位置|位置在哪[里儿]?|在哪里|里的", "", query)
-    subject = re.sub(r"每天|每日|一天|摄入量?|含量|建议|推荐|多少|[吃是]", "", _FILLER.sub("", subject))
-    # Chinese bigrams cannot represent a one-character definition. Require the
-    # exact headword at the beginning of the quote and a definition question.
-    if len(subject) == 1 and subject in "钠钾钙铁锌镁碘磷硒":
-        return query in (subject + "是什么", "什么是" + subject) and body.startswith(subject + "是")
-    terms = set(_terms(subject))
-    shared = terms.intersection(_terms(body))
-    return len(shared) * 2 > len(terms) and all(t in shared for t in terms if t.isascii())
-
-
-# 只对受信本机 reader 提供的原库复核启用。请求和返回字典均不能传入校验器。
-def _scoped_amount(reader, question, title, location, text):
-    confirm = getattr(reader, "confirm_amount", None)
-    if not callable(confirm):
-        return False
-    q, required = _matching_text(question)
-    quote, present = _matching_text(text)
-    if not required.issubset(present) or not re.search(r"\d", quote):
-        return False
-    if not all(token in _terms(quote) for token in _terms(q) if token.isascii()):
-        return False
-    if not re.search(r"每天|每日|一天|一日|每周|每星期|一周|每次|每餐|每顿|每公斤|每千克", q):
-        return False
-    if not set(_terms(q)).intersection(_terms(quote)):
-        return False
-    return confirm(question, title, location, text) is True
-
-
 def _from_reader(result, question, reader=None):
     query = _compact(question)
-    # 外部适配器负责核对出处与原文。此处只接受单条、相关、逐字一致的摘句或纯定位。
+    # 只有本机 reader 可把模型生成的文字与本次检索到的来源绑定。
+    from .xiaoxu_reader import LocalReader, Synthesis
+
+    if type(reader) is LocalReader and isinstance(result, Synthesis) and not _STANDARD.search(query):
+        return dict(kind="answer", mode="synthesis", text=result.text, sources=[
+            dict(title=d.title, location=d.location, excerpt=d.excerpt) for d in result.cited
+        ])
     if not isinstance(result, dict):
         return None
     kind = result.get("kind")
@@ -247,11 +200,6 @@ def _from_reader(result, question, reader=None):
         return None
     if kind == "locate":
         return _reply("locate", "只找到了资料位置，请查阅原文核实。", dict(title=title, location=location))
-    text = source.get("excerpt")
-    if (kind == "answer" and not _STANDARD.search(query) and _field(text, 300)
-            and text == result.get("text") and (_related(question, text)
-                or _scoped_amount(reader, question, title, location, text))):
-        return _reply("answer", text, dict(title=title, location=location, excerpt=text))
     return None
 
 
