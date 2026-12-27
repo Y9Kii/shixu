@@ -27,7 +27,7 @@ class DeepSeekFlash:
         self._transport = transport
 
     def __call__(self, stage, messages, remaining):
-        if stage not in ("plan", "select", "write", "review") or remaining <= 0:
+        if stage not in ("plan", "answer") or remaining <= 0:
             raise TimeoutError
         data = dict(model=MODEL, messages=messages, temperature=0, thinking={"type": "disabled"},
                     max_tokens=1024, stream=False, response_format={"type": "json_object"})

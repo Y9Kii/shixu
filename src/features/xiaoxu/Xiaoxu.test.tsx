@@ -56,6 +56,41 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
   } finally { vi.unstubAllGlobals(); }
 });
 
+test("DeepSeek 答复未附资料时明确说明，混合资料逐项区分摘录与定位", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
+  try {
+    const ask = vi.fn<Ask>().mockResolvedValueOnce({
+      kind: "answer", mode: "model", text: "自由回答。", sources: [],
+    }).mockResolvedValueOnce({
+      kind: "answer", mode: "model", text: "对比两版说明。", local: answer,
+      sources: [
+        { title: "合成手册 1 版", location: "第一章", excerpt: "摘录样本。" },
+        { title: "合成手册 2 版", location: "第二章" },
+      ],
+    });
+    const { user } = await start(ask);
+    await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
+    await user.type(field(), "请直接回答。{Enter}");
+    const log = within(screen.getByRole("log"));
+    expect(log.getByText("DeepSeek 生成，未附资料。")).toBeVisible();
+    expect(log.getByText("自由回答。")).toBeVisible();
+    expect(log.queryByText(/查看/)).toBeNull();
+    await user.type(field(), "今天热量多少？再说说不同版本。{Enter}");
+    expect(log.getByText("本机统计")).toBeVisible();
+    expect(log.getByText("DeepSeek 生成")).toBeVisible();
+    expect(log.getByText("对比两版说明。")).toBeVisible();
+    await user.click(log.getByText("查看所附资料（2）"));
+    const rows = within(log.getByRole("list", { name: "所附资料" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("合成手册 1 版原文摘录 · 第一章摘录样本。");
+    expect(rows[1]).toHaveTextContent("合成手册 2 版仅定位 · 第二章");
+    expect(log.getByText("示例记录")).not.toBeVisible();
+    await user.click(button("关闭"));
+    await user.click(button("小序"));
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByText("DeepSeek 生成，未附资料。")).toBeVisible();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 test.each([
   ["locate", "资料位置", "请查原文。"],
   ["clarify", "请补充信息", "想核对哪个版本？"],

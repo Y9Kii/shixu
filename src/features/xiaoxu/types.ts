@@ -8,5 +8,5 @@ export type AskOptions = string | { mode: "cloud" };
 
 export type Reply = ReplyBody & { local?: ReplyBody } & (
   | { kind: "answer" | "locate" | "clarify" | "unknown" | "safety" | "chat"; mode?: never }
-  | { kind: "answer"; mode: "synthesis" }
+  | { kind: "answer"; mode: "synthesis" | "model" }
 );

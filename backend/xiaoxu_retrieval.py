@@ -28,12 +28,11 @@ def _tokens(text):
 
 
 def _snapshot(entries):
-    groups = {"body": {}, "locate": {}}
     seen = {}
     for item in entries:
         if not isinstance(item, dict):
             raise ValueError("Invalid retrieval record")
-        route, field = ("body", "text") if "text" in item else ("locate", "terms")
+        field = "text" if "text" in item else "terms"
         if item.keys() != _FIELDS | {field} or any(
             not isinstance(value, str) or (name != "audience" and not value.strip())
             for name, value in item.items()
@@ -42,8 +41,8 @@ def _snapshot(entries):
         key = item["key"]
         if key in seen and seen[key] != item:
             raise ValueError("Conflicting retrieval key")
-        seen[key] = groups[route][key] = item.copy()
-    return groups
+        seen[key] = item.copy()
+    return seen
 
 
 def _vectors(encode, texts, dimension=None):
@@ -76,72 +75,47 @@ def _postings(texts):
     return dict(postings)
 
 
-def _rrf(votes, scores, depth):
-    # Keep ties across the cutoff so the other channel can still disambiguate.
+def _rrf(votes, scores):
+    # Equal scores share a rank, regardless of record type or input order.
     previous = None
     for pos, index in enumerate(sorted(scores, key=scores.get, reverse=True), 1):
-        if scores[index] <= 0:
-            break
         if scores[index] != previous:
-            if pos > depth:
-                break
             previous, rank = scores[index], pos
         votes[index] += 1 / (60 + rank)
 
 
-class _Partition:
-    def __init__(self, records, fields, encode):
-        self.records = [records[key] for key in sorted(records)]
-        # Context enriches only the search representation, never the quotation.
-        texts = ["\n".join(record[name] for name in fields) for record in self.records]
-        self.postings = _postings(texts)
-        self.vectors = _vectors(encode, texts)
-
-    def rank(self, query, vector, depth):
-        sparse = Counter()
-        for token in dict.fromkeys(_tokens(query)):
-            for i, score in self.postings.get(token, ()):
-                sparse[i] += score
-        dense = {i: math.sumprod(doc, vector) for i, doc in enumerate(self.vectors)}
-        votes = Counter()
-        _rrf(votes, sparse, depth)
-        _rrf(votes, dense, depth)
-        return votes
+def _search_text(record):
+    # Both channels use the same permission-limited projection. Keep the original intact.
+    fields = (("title", "version", "location", "audience", "text") if "text" in record
+              else ("title", "version", "terms"))
+    return "\n".join(record[name] for name in fields)
 
 
 class HybridIndex:
-    """Build once, then search within one permission class per request."""
+    """Rank approved excerpts and location hints together without per-type quotas."""
 
     def __init__(self, entries: list[dict], encode: Encoder):
-        groups = _snapshot(entries)  # Validate the entire input before any encoding.
+        records = _snapshot(entries)  # Validate the entire input before any encoding.
+        self._records = [records[key] for key in sorted(records)]
+        texts = [_search_text(row) for row in self._records]
         self._encode = encode
-        self._partitions = {}
-        for route, fields in (
-            ("body", ("title", "version", "location", "audience", "text")),
-            ("locate", ("title", "version", "terms")),
-        ):
-            if groups[route]:
-                self._partitions[route] = _Partition(groups[route], fields, encode)
+        self._postings = _postings(texts) if texts else {}
+        self._vectors = _vectors(encode, texts) if texts else []
 
-    def search(self, route: str, queries: list[str], limit: int = 20) -> list[dict]:
-        """Return unchanged candidate copies. The first query is the original."""
-        if route not in ("body", "locate"):
-            raise ValueError("Invalid retrieval route")
-        index = self._partitions.get(route)
-        if not index or limit <= 0 or not queries or not queries[0].strip():
-            return []
+    def search_all(self, queries: list[str], limit: int = 20) -> list[dict]:
+        """Return copies of the highest-ranked records across both kinds of evidence."""
         unique = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
-        vectors = _vectors(self._encode, unique, len(index.vectors[0]))
-        original, *rewrites = [
-            index.rank(query, vector, max(20, limit)) for query, vector in zip(unique, vectors)
-        ]
-        # 改写组与原问各一票。截取前为原问排名靠前的结果留出四分之一名额。
-        merged = original.copy()
-        for rewrite in rewrites:
-            for i, score in rewrite.items():
-                merged[i] += score / len(rewrites)
-        protected = set(sorted(original, key=lambda i: (-original[i], i))[:max(1, limit // 4)])
-        ranked = sorted(merged, key=lambda i: (-merged[i], -original[i], i))
-        remaining = [i for i in ranked if i not in protected][:limit - len(protected)]
-        selected = protected.union(remaining)
-        return [index.records[i].copy() for i in ranked if i in selected]
+        if not self._records or limit <= 0 or not unique:
+            return []
+        vectors = _vectors(self._encode, unique, len(self._vectors[0]))
+        votes = Counter()
+        for query, vector in zip(unique, vectors):
+            sparse = Counter()
+            for token in dict.fromkeys(_tokens(query)):
+                for i, score in self._postings.get(token, ()):
+                    sparse[i] += score
+            dense = {i: math.sumprod(doc, vector) for i, doc in enumerate(self._vectors)}
+            _rrf(votes, sparse)
+            _rrf(votes, dense)
+        ranked = sorted(votes, key=lambda i: (-votes[i], i))
+        return [self._records[i].copy() for i in ranked[:limit]]

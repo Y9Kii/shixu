@@ -58,7 +58,7 @@ class HostConfigTest(unittest.TestCase):
                         config.from_environment()
             load.assert_not_called()
 
-    def test_host_connects_both_indexes_and_verifier_without_calling_remote(self):
+    def test_host_connects_unified_index_and_verifier_without_calling_remote(self):
         encode = Mock(side_effect=lambda batch: [[1.0, 0.0] for _ in batch])
         with patch.object(config, "load_bge_encoder", return_value=encode), \
                 patch("backend.xiaoxu_flash.DeepSeekFlash") as flash:
@@ -66,8 +66,8 @@ class HostConfigTest(unittest.TestCase):
         flash.assert_called_once_with("synthetic-placeholder")
         flash.return_value.assert_not_called()
         self.assertIs(reader.complete, flash.return_value)
-        rows = reader.index.search("body", ["灯塔"]) + reader.index.search("locate", ["灯塔"])
-        self.assertEqual(rows, self.rows)
+        rows = reader.index.search_all(["灯塔"])
+        self.assertCountEqual(rows, self.rows)
         self.assertTrue(reader.verify([]))
         self.assertTrue(reader.verify(rows[::-1]))
 

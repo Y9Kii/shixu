@@ -36,15 +36,30 @@ function withoutExplanation(local: Reply): Reply {
 function parseReply(data: unknown, question: string, cloudContext?: Context): Reply {
   if (!data || typeof data !== "object") throw new Error(unavailable);
   const { kind, mode, text, sources, includeLocal } = data as Record<string, unknown>;
-  if (!Array.isArray(sources) || sources.length > 5 ||
-      sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
-    throw new Error(unavailable);
-  }
+  if (!Array.isArray(sources)) throw new Error(unavailable);
   // Rebuild local from the original question, never copy a server-provided result or query.
   const withLocal = (reply: Reply): Reply =>
     cloudContext && (includeLocal === true || kind === "mixed")
       ? { ...reply, local: localPart(question, cloudContext, true) }
       : reply;
+  if (mode === "model") {
+    if (!cloudContext || kind !== "answer" || !isText(text, 4096)) throw new Error(unavailable);
+    // Attached material may include excerpts and location-only entries. References in the prose are optional.
+    const materials = sources.map(source => {
+      if (typeof source?.title !== "string" || !source.title.trim() ||
+          typeof source.location !== "string" || !source.location.trim() ||
+          (source.excerpt !== undefined && typeof source.excerpt !== "string")) {
+        throw new Error(unavailable);
+      }
+      const { title, location, excerpt } = source;
+      return excerpt?.trim() ? { title, location, excerpt } : { title, location };
+    });
+    return withLocal({ kind, mode, text, sources: materials });
+  }
+  if (sources.length > 5 ||
+      sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
+    throw new Error(unavailable);
+  }
   if (mode === "synthesis") {
     if ((kind !== "answer" && !(cloudContext && kind === "mixed")) || !isText(text, 4096) || !sources.length ||
         sources.some(source => !isText(source.excerpt, 4096)) || !validCitations(text, sources.length)) {

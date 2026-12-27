@@ -25,6 +25,38 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const cloud = (q: string) => askXiaoxu(q, new AbortController().signal, context, { mode: "cloud" });
 
+it("云端 model 可直接回答，保留没有引用、可选编号和多版本混排的资料", async () => {
+  const plain = { kind: "answer", mode: "model", text: "𠀀".repeat(4096), sources: [] };
+  const materials = [
+    { title: "合成手册", location: "第一节", excerpt: "合成原文。" },
+    ...Array.from({ length: 10 }, (_, i) => ({ title: "示例说明 " + (2010 + i) + " 版", location: "第二节" })),
+  ];
+  const mixed = { ...plain, text: "这是没有编号的回答。", sources: materials };
+  const numbered = { ...mixed, text: "还可以选择性标注。[11]" };
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json(plain))
+    .mockResolvedValueOnce(Response.json(mixed))
+    .mockResolvedValueOnce(Response.json({ ...numbered, includeLocal: true, local: entry, question: "昨天吃了什么？" }));
+  vi.stubGlobal("fetch", fetch);
+  expect(await cloud("请直接说明。")).toEqual(plain);
+  expect(await cloud("可以比较不同版次吗？")).toEqual(mixed);
+  const local = await ask("今天热量多少？");
+  expect(await cloud("今天热量多少？再说说不同版次。")).toEqual({ ...numbered, local });
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("新模型协议仅限显式云端，仍检查文字长度与资料字段类型", async () => {
+  const model = { kind: "answer", mode: "model", text: "直接作答。", sources: [] };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(model));
+  vi.stubGlobal("fetch", fetch);
+  await expect(ask("普通问题")).rejects.toThrow("暂时没能查到资料");
+  for (const bad of [{ text: "长".repeat(4097) }, { text: [] }, { kind: "locate" },
+    { sources: null }, { sources: [null] }, { sources: [{ title: "无位置" }] }, { sources: [{ ...source, excerpt: {} }] }]) {
+    fetch.mockResolvedValueOnce(Response.json({ ...model, ...bad }));
+    await expect(cloud("普通问题")).rejects.toThrow("暂时没能查到资料");
+  }
+});
+
 it("云端模式只向同源发送当前确认的原问和模式，交给模型理解日期、通用安全和第一人称", async () => {
   const fetch = vi.fn(async () => Response.json(synthesis));
   vi.stubGlobal("fetch", fetch);

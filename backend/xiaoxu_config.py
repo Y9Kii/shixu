@@ -71,8 +71,7 @@ def _read_corpus(path):
             or data["allow_remote"] is not True
             or not isinstance(data["entries"], list) or not data["entries"]):
         raise ValueError("Expected an explicitly approved version 1 corpus")
-    groups = _snapshot(data["entries"])
-    approved = groups["body"] | groups["locate"]
+    approved = _snapshot(data["entries"])
 
     def verify(rows: list[dict]) -> bool:
         if not isinstance(rows, list) or any(

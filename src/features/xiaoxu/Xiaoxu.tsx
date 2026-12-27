@@ -23,18 +23,19 @@ type Status = "idle" | "pending" | "failed" | "cancelled";
 const limit = 300;
 const historyLimit = 6;
 
-function Sources({ sources, generated }: { sources: Reply["sources"]; generated?: boolean }) {
+function Sources({ sources, mode }: { sources: Reply["sources"]; mode?: Reply["mode"] }) {
   if (!sources.length) return null;
+  const label = mode === "model" ? "所附资料" : mode === "synthesis" ? "引用原文" : "来源";
   return <details className="xiaoxu-sources" onToggle={event => {
     if (event.currentTarget.open) event.currentTarget.scrollIntoView?.({ block: "nearest" });
   }}>
     <summary>
-      <BookOpen aria-hidden="true" />{generated ? "查看来源原文" : "查看来源"}（{sources.length}）<ChevronDown aria-hidden="true" />
+      <BookOpen aria-hidden="true" />查看{mode === "synthesis" ? "来源原文" : label}（{sources.length}）<ChevronDown aria-hidden="true" />
     </summary>
-    <ol className={generated ? "xiaoxu-citations" : undefined} role="list" aria-label={generated ? "引用原文" : "来源"}>
+    <ol className={mode ? "xiaoxu-citations" : undefined} role="list" aria-label={label}>
       {sources.map(({ title, location, excerpt }, index) => <li key={index}>
-        {generated && <span>[{index + 1}] </span>}<strong>{title}</strong>
-        <p>{location}</p>
+        {mode && <span>[{index + 1}] </span>}<strong>{title}</strong>
+        <p>{mode === "model" && <span>{excerpt ? "原文摘录" : "仅定位"} · </span>}{location}</p>
         {excerpt && <p>{excerpt}</p>}
       </li>)}
     </ol>
@@ -42,7 +43,6 @@ function Sources({ sources, generated }: { sources: Reply["sources"]; generated?
 }
 
 function Answer({ question, reply, cloud }: Turn) {
-  const generated = reply.mode === "synthesis";
   const local = reply.local;
   return <article className="xiaoxu-turn">
     <p className="xiaoxu-question"><span className="sr-only">你问</span>{question}</p>
@@ -51,14 +51,17 @@ function Answer({ question, reply, cloud }: Turn) {
       <p className="xiaoxu-answer">{local.text}</p>
       <Sources sources={local.sources} />
     </>}
-    {generated && <p className="xiaoxu-attribution">{cloud ? "DeepSeek " : "本机模型"}生成，请核对原文。</p>}
-    {local && !generated && <p className="xiaoxu-attribution">
+    {reply.mode === "model" && <p className="xiaoxu-attribution">
+      {reply.sources.length ? "DeepSeek 生成" : "DeepSeek 生成，未附资料。"}
+    </p>}
+    {reply.mode === "synthesis" && <p className="xiaoxu-attribution">{cloud ? "DeepSeek " : "本机模型"}生成，请核对原文。</p>}
+    {local && !reply.mode && <p className="xiaoxu-attribution">
       {reply.kind === "locate" ? "资料位置" : reply.kind === "safety" ? "安全提醒"
         : reply.kind === "clarify" ? "请补充信息" : "资料说明"}
     </p>}
     {reply.kind === "chat" && <p className="xiaoxu-attribution">DeepSeek 生成</p>}
     <p className="xiaoxu-answer"><span className="sr-only">小序回答</span>{reply.text}</p>
-    <Sources sources={reply.sources} generated={generated} />
+    <Sources sources={reply.sources} mode={reply.mode} />
   </article>;
 }
 
