@@ -91,3 +91,48 @@ def calculate(requests, question, cards):
         except (KeyError, ValueError, TypeError, ArithmeticError, InvalidOperation):
             continue
     return outputs
+
+
+def _expand_sources(args, refs, sources):
+    """Match only the question and declared sources. Every declared ID must be used."""
+    if (any(type(i) is not int or not 0 <= i < len(sources) for i in refs)
+            or len(set(refs)) != len(refs)):
+        return None
+
+    allowed = {0, *refs}
+    expanded = []
+    for arg in args:
+        matches = []
+        for i in allowed:
+            try:
+                _positive_number(arg, sources[i])
+            except (ValueError, TypeError, ArithmeticError):
+                continue
+            matches.append(i)
+        if len(matches) != 1:
+            return None
+        expanded.append(matches[0])
+    return expanded if set(refs).issubset(expanded) else None
+
+
+def calculate_requested(requests, question, cards):
+    """Accept an explicit empty refs list for question-only math. Never infer operands."""
+    if not isinstance(requests, list):
+        return []
+    sources = [question] + [card["text"] for card in cards]
+    normalized = []
+    for request in requests[:6]:
+        if not isinstance(request, dict):
+            continue
+        args, refs = request.get("args"), request.get("refs")
+        if (not isinstance(args, list) or not isinstance(refs, list)
+                or not 1 <= len(args) <= 8 or len(refs) > len(args)):
+            continue
+        # A complete mapping is binding, even when reordering it could yield a match.
+        if len(refs) < len(args):
+            refs = _expand_sources(args, refs, sources)
+            if refs is None:
+                continue
+            request = dict(request, refs=refs)
+        normalized.append(request)
+    return calculate(normalized, question, cards)

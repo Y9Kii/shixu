@@ -1,6 +1,7 @@
 """Synthetic tests for the opt-in planner. No external calls or model weights."""
 import json
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -12,7 +13,7 @@ from .xiaoxu_catalog import Catalog
 from .xiaoxu_cloud import _cards
 from .xiaoxu_flash import DeepSeekFlash
 from .xiaoxu_graph import KnowledgeGraph
-from .xiaoxu_math import calculate
+from .xiaoxu_math import calculate, calculate_requested
 from .xiaoxu_plan import PlannedReader, _merge, _plan
 from .xiaoxu_retrieval import HybridIndex
 
@@ -141,6 +142,15 @@ class PlannerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Catalog(self.rows, {}, hints)
 
+    def test_short_sources_only_used_for_review(self):
+        item = instruction("sum", [23, 12], [])
+        self.answers[0].update(math=[item])
+        self.answers[1].update(math=[item])
+        self.answers.append(dict(guidance="先核对单位"))
+        self.reader("23和12")
+        self.assertEqual(self.calls[1][1]["calculations"], [])
+        self.assertEqual(self.calls[2][1]["calculations"], [dict(item, refs=[0, 0], result="35")])
+
     def test_strategy_from_host(self):
         with TemporaryDirectory() as root:
             file = Path(root) / "synthetic.json"
@@ -172,3 +182,93 @@ class PlannerTest(unittest.TestCase):
         for stage in ("plan", "compose", "review"):
             with self.assertRaises(ValueError):
                 flash(stage, messages, 5)
+
+
+def source_sum(args, refs, op="sum"):
+    return dict(op=op, args=args, refs=refs)
+
+
+class SourceAdapterTest(unittest.TestCase):
+    def test_explicit_question_only(self):
+        for refs in ([], [0]):
+            req = source_sum([1200, "20.5"], refs)
+            q = "１,２００ 和 ２０.５"
+            cards = [{"text": "另表也是20.5"}]
+            self.assertEqual(calculate_requested([req], q, cards), [
+                dict(req, refs=[0, 0], result="1220.5")
+            ])
+            self.assertEqual(calculate([req], q, cards), [])
+
+    def test_one_card_can_supply_multiple_operands(self):
+        q, cards = "取45克", [{"text": "每100克含8克"}]
+        for refs in ([1], [1, 0], [0, 1]):
+            req = source_sum([8, 45, 100], refs, "scale")
+            before = deepcopy(req)
+            self.assertEqual(calculate_requested([req], q, cards), [
+                dict(req, refs=[1, 0, 1], result="3.6")
+            ])
+            self.assertEqual(req, before)
+        req = source_sum([8, 100], [1], "divide")
+        self.assertEqual(calculate_requested([req], q, cards), [
+            dict(req, refs=[1, 1], result="0.08")
+        ])
+
+    def test_multiple_declared_cards(self):
+        cards = [{"text": "40，另有5克"}, {"text": "7克"}]
+        req = source_sum([40, 7, 5, 2], [2, 1])
+        self.assertEqual(calculate_requested([req], "再加2", cards), [
+            dict(req, refs=[1, 2, 1, 0], result="54")
+        ])
+
+    def test_positional_refs_are_binding(self):
+        cards = [{"text": "7和3"}]
+        q = "3和9"
+        for refs in ([1, 0, 0], [1, 1, 0], [0, 1, 1], [1, 1, 1]):
+            req = source_sum([7, 3, 9], refs)
+            self.assertEqual(calculate_requested([req], q, cards), calculate([req], q, cards))
+        self.assertEqual(calculate_requested([source_sum([7, 9], [0, 1])], q, cards), [])
+
+    def test_ambiguity_unused_sources_and_missing_numbers(self):
+        q = "12和8另有1,000"
+        cards = [{"text": "7和8"}, {"text": "7和6"}, {"text": "3和5"}]
+        for args, refs in [
+            ([8, 12], [1]),          # question and declared card
+            ([7, 6, 12], [1, 2]),   # two declared cards
+            ([3, 5, 12], [1, 3]),   # unrelated card 1
+            ([3, 5, 6], [0, 3]),    # missing declared source for 6
+            ([3, 5, 3], [0, 3]),    # explicit 0 unused
+            ([3, 5, 12], [3, 3]),   # duplicate short list
+            ([3, 5], []),           # no right to scan unlisted cards
+            ([12, 1], []),          # part of a grouped number
+            ([12, 100], []),        # invented base
+            ([12, 7], [3]),         # wrong card
+            ([3, 5], [1, 2, 3]),
+        ]:
+            with self.subTest(args=args, refs=refs):
+                self.assertEqual(calculate_requested([source_sum(args, refs)], q, cards), [])
+
+    def test_no_default_source_or_invalid_reference(self):
+        requests = [None, "bad", {"op": "sum", "args": [4, 9]}]
+        for refs in (None, 0, "0", [False], [True], [-1], [1.0], ["1"], [2], [[]]):
+            requests.append(source_sum([4, 9], refs))
+        for req in requests:
+            with self.subTest(req=req):
+                self.assertEqual(calculate_requested([req], "4", [{"text": "9"}]), [])
+
+    def test_preserve_calculator_guards(self):
+        for req in [
+            source_sum([4, 0], [], "divide"), source_sum([4, 9], [], "net"),
+            source_sum([4, 9], [], "scale"), source_sum([4, 9], [], "eval"),
+            source_sum([True], []), source_sum(["4e0"], []), source_sum(["NaN"], []),
+            source_sum([4] * 9, []), source_sum([100000001], []),
+        ]:
+            with self.subTest(req=req):
+                self.assertEqual(calculate_requested([req], "1 4 9 0 100000001", []), [])
+
+    def test_limit_applies_before_filtering(self):
+        req = source_sum([2], [])
+        self.assertEqual(calculate_requested([None] * 6 + [req], "2", []), [])
+        self.assertEqual(calculate_requested([None] * 5 + [req] * 2, "2", []), [
+            dict(req, refs=[0], result="2")
+        ])
+        self.assertEqual(calculate_requested(req, "2", []), [])
