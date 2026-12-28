@@ -1,0 +1,11 @@
+# Separate build context. No application source, user data or model caches.
+**
+!docker/rag/corpus.json
+!docker/rag/requirements.txt
+!docker/rag/fetch.py
+!docker/rag/SOURCES.md
+!docker/rag/MODELS.md
+!docker/rag/licenses/Apache-2.0.txt
+!docker/rag/licenses/FlagEmbedding-MIT.txt
+!docker/rag/licenses/UniLM-MIT.txt
+!docker/rag/licenses/fairseq-MIT.txt

@@ -1,1 +1,2 @@
 docker/start-shixu.cmd text eol=crlf
+docker/rag/** text eol=lf

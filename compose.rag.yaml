@@ -1,0 +1,9 @@
+# Use with compose.yaml. Pass only the operator's runtime key to this service.
+services:
+  shixu:
+    image: ${SHIXU_RAG_IMAGE:-ghcr.io/y9kii/shixu:v1.5.1-rag}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.rag
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY in this shell}
