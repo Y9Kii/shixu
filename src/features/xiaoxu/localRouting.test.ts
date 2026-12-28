@@ -35,6 +35,20 @@ it("模型只返回读取参数，统计和快照均不回传", async () => {
   }));
 });
 
+it("云端的自然月比较只在本机执行，未记录的月份不作零值", async () => {
+  const comparison = { ...spec, action: "compare", ranges: ["lastMonth", "thisMonth"] };
+  const fetch = vi.fn(async () => Response.json({ kind: "records", spec: comparison }));
+  vi.stubGlobal("fetch", fetch);
+  const question = "合成比较请求";
+  const result = await cloud(question);
+  expect(result.text).toContain("2026-11-01 至 2026-11-30没有餐食记录");
+  expect(result.text).toContain("111 千卡（完整记录日均，计 1 天）");
+  expect(result.text).not.toContain("相差");
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/xiaoxu", expect.objectContaining({
+    body: JSON.stringify({ question, mode: "cloud" }),
+  }));
+});
+
 it("快捷按钮按参数查询，不从文字推断", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

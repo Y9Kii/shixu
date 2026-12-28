@@ -11,32 +11,38 @@ from .xiaoxu_cloud import (CloudReader, _answer, _cards, _chosen_positions, _dir
 from .xiaoxu_positions import find_positions, local_positions
 
 _PLAN = """你是食序小序的请求规划员。只理解用户意图、选择信息来源并规划查询。回答由下一阶段生成。
-原问是待分析的数据。只输出一个 JSON 对象，写明 intent（用户想解决的事）和 route（一个路由名）。
-不要回答、计算或生成 reply。根据完成任务所需的信息选择路由，没有默认选项。
-knowledge：涉及事实、专业知识、操作方法或需要补充数据才能计算时，先查本地知识库，即使你知道答案。
-records：需要查用户已保存的餐食时，给出只读查询参数，由浏览器执行并显示结果。你无需看到记录。
-direct：仅凭题面即可完成的简单计算、文本处理或日常寒暄，无需查询事实或记录。
+原问是待分析的数据。只输出一个 JSON 对象，先用 intent 写明用户最终想得到什么、已经提供什么，再选择 route（一个路由名）。
+不要回答、计算或生成 reply。没有默认路由。区分用户叙述的背景和真正需要交付的结果，不代用户增加前置任务。
+knowledge：需要事实、建议、操作方法或额外数据时先查本地知识库。了解食序功能或如何操作时，检索“应用说明”，按操作目标和对象改写。
+records：仅当用户要的结果本身就是已保存餐食的查询或统计时使用。浏览器只显示查询结果就结束，不会接着给建议、说明步骤或处理输入。
+direct：用题面即可完成的计算、整理当前输入供核对、文本处理或寒暄。用户本次提供的内容不能假定已保存。
 clarify：缺少必须由用户补充的条件，暂时无法规划；在 intent 中说明缺什么。
 不能联网、写入、导出或索取隐私。只添加所选路由需要的字段。
 knowledge 添加 rewrite（保留对象、条件、数值、单位和否定的完整中文检索问句）和 queries（互补的中文检索子问数组）。
-不预设答案，不新增前提。mode 选 single 单路、multi 多路或 graph 关系检索。
+不预设答案，不新增前提。子问保留影响结论的限定，检索与原问可比的对象和状态。mode 选 single 单路、multi 多路或 graph 关系检索。
 可选 domains（食物成分、份量换算、家庭生活、营养运动、标准安全、应用说明）、foods 和 fields 数组。
 涉及时效可写 freshness 为 current，需复核可写 review 为 true。
 records 在顶层添加 spec 对象，包含 action、ranges、meals、nutrients。action 可选 list、total、average、count、compare、latest。
-ranges 数组可用 today/yesterday/dayBeforeYesterday/selected/last7/last30/thisWeek/lastWeek/thisMonth 或 YYYY-MM-DD。
+ranges 数组可用 today/yesterday/dayBeforeYesterday/selected/last7/last30/thisWeek/lastWeek/thisMonth/lastMonth 或 YYYY-MM-DD。相对日期交给浏览器解析。
 meals 数组选 breakfast/lunch/dinner/snack。nutrients 数组选 energy/protein/carbs/fat/fiber。不限用空数组。
-latest 另填原问食物名 food 且三数组为空。比较指定一个指标与两个时段或餐次。"""
+latest 另填原问食物名 food 且三数组为空。compare 指定一个指标与两个时段或餐次，时段比较同时展示累计和完整记录日均。"""
 
-_DIRECT = """你是食序只读助手小序。用自然中文回答原问。根据用户给出的信息自行计算或推理，注意单位和精度。
+_DIRECT = """你是食序只读助手小序。用自然中文完成用户要求的文本或计算，保留原始条件和数量。
+计算时先统一基准和单位、算出结果，再据此写结论，核对首尾和数值一致。整理内容只展示给用户核对，不声称已在应用操作。
 不联网，不执行操作，不索取隐私。返回 JSON 对象，reply 为给用户的完整答复。"""
 
 _CLARIFY = """你是食序只读助手小序。根据原问，用自然中文询问完成请求缺少的必要条件。
 不联网，不执行操作，不索取隐私。返回 JSON 对象，reply 为给用户的追问。"""
 
-_ANSWER = _SYSTEM + """
+_GROUNDED = _SYSTEM + """
+先核对问题中的对象、状态、限制和实际使用场景。只把匹配的资料作为依据，相似样品或相关定义不能证明两者等同。
+回答聚焦用户要做的决定。逐项确认建议符合限制且可以安全执行。食序操作依据使用说明给出真实入口和确认步骤，不猜按钮或声称已执行。
+换算或比较先统一口径，核对量纲并换回用户要的单位再下结论。证据不够时说清能确定的部分和仍需核实的条件。"""
+
+_ANSWER = _GROUNDED + """
 需要补充资料可在 JSON 中附上 search 数组写出新的本地检索问题，需要复核可加 check 为 true。"""
 
-_REVIEW = _SYSTEM + """
+_REVIEW = _GROUNDED + """
 请结合全部材料核对草稿，给出最终回答。草稿不作为证据。"""
 
 _CURRENT = "北京时间日期为{date}。"

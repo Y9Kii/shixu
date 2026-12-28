@@ -4,8 +4,8 @@ import { targetsForDate } from "./recommendations";
 import { validDate } from "./validation";
 import type { CoreKey, MealRecord, Settings } from "./types";
 
-export function windowDates(end: string, days: 7 | 30) {
-  if (!validDate(end) || (days !== 7 && days !== 30)) throw Error("请选择有效日期与统计窗口");
+export function windowDates(end: string, days: 7 | 30 | 31) {
+  if (!validDate(end) || (days !== 7 && days !== 30 && days !== 31)) throw Error("请选择有效日期与统计窗口");
   const last = Date.parse(end+"T00:00:00Z");
   return Array.from({length:days},(_,i)=>{
     const date=new Date(last-(days-1-i)*86400000).toISOString().slice(0,10);
@@ -24,7 +24,7 @@ interface WindowTotal {
   completeDays:number;
   average:number|null;
 }
-export function summarizeWindow(records:MealRecord[],settings:Settings,end:string,days:7|30) {
+export function summarizeWindow(records:MealRecord[],settings:Settings,end:string,days:7|30|31) {
   const dates=windowDates(end,days);
   const groups=new Map<string,MealRecord[]>();
   for (const record of records) {
