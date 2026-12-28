@@ -52,6 +52,25 @@ def _ranker(score):
     return rerank
 
 
+def fuse_candidates(candidates, reranked, graph, question):
+    """Combine hybrid and cross-encoder ranks without comparing incompatible raw scores.
+
+    Avoid treating a long list of unrequested measurements as independent evidence.
+    Only rows returned by the reranker are eligible. Explicit subjects can coexist.
+    """
+    prior = {row["key"]: i for i, row in enumerate(candidates, 1)}
+    scores = {row["key"]: 1 / i + 1 / prior[row["key"]]
+              for i, row in enumerate(reranked, 1)}
+    ordered = sorted(reranked, key=lambda row: -scores[row["key"]])
+    repeats = 0
+    for row in ordered:
+        key = row["key"]
+        if graph.is_sample(key) and not graph.names_sample(question, key):
+            repeats += 1
+            scores[key] /= repeats
+    return sorted(ordered, key=lambda row: -scores[row["key"]])
+
+
 def load_reranker(path: str | Path):
     """Verify local mMARCO weights once and return a reusable CPU ranker."""
     directory = Path(path).absolute()
