@@ -17,7 +17,6 @@ interface Context {
 }
 
 const invalid = "请说明要查的日期、餐次和记录内容。";
-const tooLong = "营养统计每次最多支持 30 天。请指定不超过 30 天的起止日期。";
 
 function clarify(text: string): Reply {
   return { kind: "clarify", text, sources: [] };
@@ -54,7 +53,8 @@ function listMeals(rows: MealRecord[], withDate: boolean) {
 
 // Pre-filter so dates outside the requested period never enter the denominator.
 function summaryFor(context: Context, scope: RecordRange, rows: MealRecord[]) {
-  return summarizeWindow(rows, context.settings, scope.end, scope.days <= 7 ? 7 : 30);
+  const days = scope.days <= 7 ? 7 : scope.days === 31 ? 31 : 30;
+  return summarizeWindow(rows, context.settings, scope.end, days);
 }
 
 function describe(context: Context, scope: RecordRange, meal: MealType | undefined, keys: CoreKey[],
@@ -82,7 +82,6 @@ function describe(context: Context, scope: RecordRange, meal: MealType | undefin
     return answer(lines.join("\n"), location, "营养按已保存的食用量汇总，缺项不计作零。");
   }
 
-  if (scope.days > 30) return clarify(tooLong);
   const result = summaryFor(context, scope, rows);
   for (const key of keys) {
     const row = result.totals[key];
@@ -118,7 +117,6 @@ function compare(context: Context, scopes: RecordRange[], meals: MealType[], key
   }
   const entries = groups.map(({ scope, meal }) => savedIn(context, scope, meal));
   const location = groups.map(group => group.name).join("、");
-  if (groups.some(({ scope }, i) => scope.days > 30 && entries[i].length)) return clarify(tooLong);
   const summaries = groups.map(({ scope }, i) => entries[i].length
     ? summaryFor(context, scope, entries[i]) : null);
 

@@ -28,6 +28,10 @@ export function resolveRange(token: unknown, { today, selectedDate }: { today: s
     case "thisWeek": return span(today, weekday + 1, "本周截至今天");
     case "lastWeek": return span(shiftIsoDate(today, -weekday - 1), 7, "上周");
     case "thisMonth": return span(today, Number(today.slice(-2)), "本月截至今天");
+    case "lastMonth": {
+      const end = shiftIsoDate(today, -Number(today.slice(-2)));
+      return span(end, Number(end.slice(-2)), "上月");
+    }
     default: return validDate(token) ? span(token) : null;
   }
 }

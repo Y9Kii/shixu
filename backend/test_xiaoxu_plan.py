@@ -60,6 +60,27 @@ class PlannerTest(unittest.TestCase):
             self.assertEqual(self.reader("只读查询")["kind"], "unknown")
             self.assertEqual(len(self.calls), 1)
 
+    def test_calendar_comparison_is_local_and_never_resolved_by_the_server(self):
+        spec = dict(action="compare", ranges=["lastMonth", "thisMonth"], meals=[], nutrients=["fiber"])
+        self.answers = [dict(route="records", spec=spec)]
+        self.assertEqual(self.reader("比较两个自然月的纤维记录"), dict(kind="records", spec=spec))
+        self.assertEqual([stage for stage, _ in self.calls], ["plan"])
+        self.assertNotIn("retrieve", self.trace)
+
+    def test_operation_help_and_text_do_not_open_records(self):
+        question = "上周的餐次"
+        self.answers = [dict(route="knowledge", domains=["应用说明"], rewrite="食序餐次设置"),
+                        dict(reply="操作说明", sources=[1])]
+        self.assertEqual(self.reader(question)["text"], "操作说明")
+        self.assertEqual(self.trace["retrieve"]["target"], "食序餐次设置")
+        self.assertTrue(self.calls[-1][1]["cards"])
+        self.calls.clear()
+        self.trace.clear()
+        self.answers = [dict(route="direct"), dict(reply="整理结果")]
+        self.assertEqual(self.reader(question)["text"], "整理结果")
+        self.assertEqual(self.calls[-1][1]["cards"], [])
+        self.assertNotIn("retrieve", self.trace)
+
     def test_direct_and_scoped_fallback(self):
         reply = self.reader("材料里有什么")
         self.assertEqual(reply["kind"], "answer")

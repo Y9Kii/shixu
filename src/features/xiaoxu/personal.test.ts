@@ -148,12 +148,35 @@ test("按日期和餐次计数，支持跨闰日的明确起止，不列出无�
   expect(ask(query("list", ["lastWeek"]), ...rows)).toMatchObject({ kind: "answer", text: expect.stringContaining("没有餐食记录") });
 });
 
-test("本月超过统计窗口时不截掉第一天，不把空记录当成少了一天", () => {
+test("自然月统计保留第 31 天和月初，任意起止仍限 30 天", () => {
   const context = { today: "2028-03-31", selectedDate, records: [record(today, { energy: 100 })], settings: { dailyEnergyTarget: null } };
   const total = query("total", ["thisMonth"], ["energy"]);
-  expect(personalAnswer(total, context)).toMatchObject({ kind: "clarify", text: expect.stringContaining("30 天") });
+  expect(personalAnswer(total, context).text).toContain("已知累计 100 千卡");
+  expect(personalAnswer(query("total", [today, context.today], ["energy"]), context).kind).toBe("clarify");
   expect(personalAnswer(total, { ...context, records: [] }).kind).toBe("answer");
   expect(personalAnswer(query("count", ["thisMonth"]), context).text).toContain("已记录 1 天，未记录 30 天");
+});
+
+test("上月按自然月取闰日，比较只计指标完整的记录日", () => {
+  const spec = query("compare", ["thisMonth", "lastMonth"], ["protein"]);
+  const reply = ask(spec, record(today, { protein: 10 }), record(yesterday, { protein: 24 }),
+    record("2028-02-01", { protein: 12 }), record(selectedDate, {}), record("2028-01-31", { protein: 99 }));
+  expect(reply.text).toContain("2028-02-01 至 2028-02-29 18 克（完整记录日均，计 2 天）");
+  expect(reply.text).toContain("相差 8 克");
+  expect(reply.text).toContain("数据不全，只列已知小计");
+  const empty = ask(spec);
+  expect(empty.text).toContain("2028-02-01 至 2028-02-29没有餐食记录");
+  expect(empty.text).toContain("不能判断高低或差值");
+  expect(empty.text).not.toMatch(/0 克|相差|更高|更低/);
+});
+
+test("跨年上月含首尾两天，本月没有记录不作零比较", () => {
+  const context = { today: "2029-01-15", selectedDate, settings: { dailyEnergyTarget: null },
+    records: [record("2028-12-01", { energy: 100 }), record("2028-12-31", { energy: 300 })] };
+  const reply = personalAnswer(query("compare", ["lastMonth", "thisMonth"], ["energy"]), context);
+  expect(reply.text).toContain("2028-12-01 至 2028-12-31 200 千卡（完整记录日均，计 2 天）");
+  expect(reply.text).toContain("2029-01-01 至 2029-01-15没有餐食记录");
+  expect(reply.text).not.toMatch(/相差|更高|更低/);
 });
 
 test("并列指标分开计算，数值溢出时不返回无限值或擅自使用部分记录", () => {
