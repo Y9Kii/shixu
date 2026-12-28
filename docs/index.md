@@ -15,7 +15,7 @@
 
 ## 当前权威文档
 
-- [小序只读问答、来源和本机适配](architecture/小序问答.md)（开发中）
+- [小序只读问答、来源、本机模式与可选 DeepSeek 配置](architecture/小序问答.md)（开发中）
 - [个人营养库与历史恢复](../data/nutrition/大陆食材来源与隔离验证.md)
 - [食材称重、日期统计、常吃候选与回退复验](architecture/食材称重与历史查询.md)
 - [FastAPI、SQLite 与 v1 停写回退](architecture/fastapi-sqlite.md)

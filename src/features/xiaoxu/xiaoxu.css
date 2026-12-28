@@ -41,7 +41,8 @@
 .overlay-sheet.xiaoxu-sheet {
   container: xiaoxu / inline-size;
   display: grid;
-  grid-template: auto minmax(44px, 1fr) auto / minmax(0, 1fr);
+  /* Keep two 1.75-line-height rows readable when the composer grows at large text sizes. */
+  grid-template: auto minmax(max(44px, 3.5rem), 1fr) auto / minmax(0, 1fr);
   width: min(100%, 30rem);
   height: min(32rem, 84dvh, 100% - 12px);
   max-height: 100%;
@@ -161,6 +162,22 @@
 .xiaoxu-more { margin-top: 16px; }
 .xiaoxu-more > summary { margin-left: auto; }
 .xiaoxu-compose { padding-top: 12px; }
+.xiaoxu-cloud {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  font-size: .9375rem;
+  color: var(--sx-text-primary);
+}
+.xiaoxu-cloud input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--sx-brand-primary);
+}
+.xiaoxu-compose .xiaoxu-cloud + p:not(:empty) { margin: 0 0 8px; }
 .xiaoxu-caption {
   display: flex;
   justify-content: space-between;

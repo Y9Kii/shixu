@@ -81,7 +81,9 @@ def main():
         allowed = [origin, *args.origin]
         if not lan:
             allowed += [s.strip() for s in os.getenv("AI_ALLOWED_ORIGINS", "").split(",") if s.strip()]
+        from .xiaoxu_config import from_environment
         app = create_app(os.getenv("SHIXU_DB", ".shixu/data.sqlite"), allowed=allowed, nutrition=nutrition, phone=lan,
+                         xiaoxu_cloud=None if lan else from_environment(),
                          key=os.getenv("BIGMODEL_API_KEY", ""),
                          profile=os.getenv("DISH_PROMPT_PROFILE", "baseline"))
         if args.web:

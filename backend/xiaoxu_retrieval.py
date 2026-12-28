@@ -1,0 +1,121 @@
+"""In-memory candidate retrieval for a trusted host and its local encoder.
+
+The host supplies approved, complete semantic units and checks permissions again
+before use. Location records contain only metadata and independently written
+search terms. Never supply restricted text, even to construct the index.
+"""
+
+import math
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
+
+
+Encoder = Callable[[list[str]], Iterable[Iterable[float]]]
+_FIELDS = {"key", "title", "version", "location", "audience"}
+_WORDS = re.compile(r"([\u3400-\u9fff]+)|[a-z]+|\d+")
+
+
+def _tokens(text):
+    # 保留单字查询和相邻双字，不跨标点或字段拼接。
+    for match in _WORDS.finditer(unicodedata.normalize("NFKC", text).casefold()):
+        if chars := match[1]:
+            yield from chars
+            yield from (chars[i:i + 2] for i in range(len(chars) - 1))
+        else:
+            yield match[0]
+
+
+def _snapshot(entries):
+    seen = {}
+    for item in entries:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid retrieval record")
+        field = "text" if "text" in item else "terms"
+        if item.keys() != _FIELDS | {field} or any(
+            not isinstance(value, str) or (name != "audience" and not value.strip())
+            for name, value in item.items()
+        ):
+            raise ValueError("Invalid retrieval fields")
+        key = item["key"]
+        if key in seen and seen[key] != item:
+            raise ValueError("Conflicting retrieval key")
+        seen[key] = item.copy()
+    return seen
+
+
+def _vectors(encode, texts, dimension=None):
+    # Accept a two-dimensional array without requiring NumPy in the base app.
+    rows = []
+    for row in encode(texts):
+        values = tuple(map(float, row))
+        if dimension is None:
+            dimension = len(values)
+        length = math.hypot(*values)
+        if len(values) != dimension or not math.isfinite(length) or not length:
+            raise ValueError("Invalid retrieval vector")
+        rows.append(tuple(value / length for value in values))
+    if len(rows) != len(texts):
+        raise ValueError("Unexpected retrieval vector count")
+    return rows
+
+
+def _postings(texts):
+    """Precompute each token's BM25 contribution, k1=1.2 and b=0.75."""
+    counts = [Counter(_tokens(text)) for text in texts]
+    average = sum(count.total() for count in counts) / len(counts) or 1
+    df = Counter(term for count in counts for term in count)
+    idf = {term: math.log1p((len(counts) - n + 0.5) / (n + 0.5)) for term, n in df.items()}
+    postings = defaultdict(list)
+    for i, count in enumerate(counts):
+        k = 1.2 * (0.25 + 0.75 * count.total() / average)
+        for token, freq in count.items():
+            postings[token].append((i, idf[token] * freq * 2.2 / (freq + k)))
+    return dict(postings)
+
+
+def _rrf(votes, scores):
+    # Equal scores share a rank, regardless of record type or input order.
+    previous = None
+    for pos, index in enumerate(sorted(scores, key=scores.get, reverse=True), 1):
+        if scores[index] != previous:
+            previous, rank = scores[index], pos
+        votes[index] += 1 / (60 + rank)
+
+
+def _search_text(record):
+    # Both channels use the same permission-limited projection. Keep the original intact.
+    fields = (("title", "version", "location", "audience", "text") if "text" in record
+              else ("title", "version", "terms"))
+    return "\n".join(record[name] for name in fields)
+
+
+class HybridIndex:
+    """Rank approved excerpts and location hints together without per-type quotas."""
+
+    def __init__(self, entries: list[dict], encode: Encoder):
+        records = _snapshot(entries)  # Validate the entire input before any encoding.
+        self._records = [records[key] for key in sorted(records)]
+        texts = [_search_text(row) for row in self._records]
+        self._encode = encode
+        self._postings = _postings(texts) if texts else {}
+        self._vectors = _vectors(encode, texts) if texts else []
+
+    def search_all(self, queries: list[str], limit: int = 20) -> list[dict]:
+        """Return copies of the highest-ranked records across both kinds of evidence."""
+        unique = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
+        if not self._records or limit <= 0 or not unique:
+            return []
+        vectors = _vectors(self._encode, unique, len(self._vectors[0]))
+        votes = Counter()
+        for query, vector in zip(unique, vectors):
+            sparse = Counter()
+            for token in dict.fromkeys(_tokens(query)):
+                for i, score in self._postings.get(token, ()):
+                    sparse[i] += score
+            dense = {i: math.sumprod(doc, vector) for i, doc in enumerate(self._vectors)}
+            _rrf(votes, sparse)
+            _rrf(votes, dense)
+        ranked = sorted(votes, key=lambda i: (-votes[i], i))
+        return [self._records[i].copy() for i in ranked[:limit]]

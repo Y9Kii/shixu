@@ -23,6 +23,150 @@ const synthesis = {
 };
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+const cloud = (q: string) => askXiaoxu(q, new AbortController().signal, context, { mode: "cloud" });
+
+it("云端 model 可直接回答，保留没有引用、可选编号和多版本混排的资料", async () => {
+  const plain = { kind: "answer", mode: "model", text: "𠀀".repeat(4096), sources: [] };
+  const materials = [
+    { title: "合成手册", location: "第一节", excerpt: "合成原文。" },
+    ...Array.from({ length: 10 }, (_, i) => ({ title: "示例说明 " + (2010 + i) + " 版", location: "第二节" })),
+  ];
+  const mixed = { ...plain, text: "这是没有编号的回答。", sources: materials };
+  const numbered = { ...mixed, text: "还可以选择性标注。[11]" };
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json(plain))
+    .mockResolvedValueOnce(Response.json(mixed))
+    .mockResolvedValueOnce(Response.json({ ...numbered, includeLocal: true, local: entry, question: "昨天吃了什么？" }));
+  vi.stubGlobal("fetch", fetch);
+  expect(await cloud("请直接说明。")).toEqual(plain);
+  expect(await cloud("可以比较不同版次吗？")).toEqual(mixed);
+  const local = await ask("今天热量多少？");
+  expect(await cloud("今天热量多少？再说说不同版次。")).toEqual({ ...numbered, local });
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("新模型协议仅限显式云端，仍检查文字长度与资料字段类型", async () => {
+  const model = { kind: "answer", mode: "model", text: "直接作答。", sources: [] };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(model));
+  vi.stubGlobal("fetch", fetch);
+  await expect(ask("普通问题")).rejects.toThrow("暂时没能查到资料");
+  for (const bad of [{ text: "长".repeat(4097) }, { text: [] }, { kind: "locate" },
+    { sources: null }, { sources: [null] }, { sources: [{ title: "无位置" }] }, { sources: [{ ...source, excerpt: {} }] }]) {
+    fetch.mockResolvedValueOnce(Response.json({ ...model, ...bad }));
+    await expect(cloud("普通问题")).rejects.toThrow("暂时没能查到资料");
+  }
+});
+
+it("云端模式只向同源发送当前确认的原问和模式，交给模型理解日期、通用安全和第一人称", async () => {
+  const fetch = vi.fn(async () => Response.json(synthesis));
+  vi.stubGlobal("fetch", fetch);
+  const questions = ["我想知道过敏原怎么标？", "2026-01-03 生效的规范适用于哪些人？", "今天热量多少？", "治疗方案可以由标签决定吗？",
+    "我今天早餐是什么？", "我早餐吃了什么？", "我想知道早餐是必需的吗？"];
+  for (const q of questions) {
+    expect(await cloud(q)).toEqual(synthesis);
+    expect(fetch).toHaveBeenLastCalledWith("/api/xiaoxu", expect.objectContaining({
+      method: "POST", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+      body: JSON.stringify({ question: q, mode: "cloud" }),
+    }));
+  }
+  expect(fetch).toHaveBeenCalledTimes(questions.length);
+  expect((await ask("今天热量多少？", "cloud")).text).toContain("180 千卡");
+  expect(fetch).toHaveBeenCalledTimes(questions.length);
+});
+
+it("云端个人与混合问题只从原问在本机取数，忽略服务端指定日期、问题和伪造结果", async () => {
+  const personal = { kind: "personal", text: "查询昨天", sources: [], question: "昨天吃了什么？", local: entry };
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json(personal))
+    .mockResolvedValueOnce(Response.json(personal))
+    .mockResolvedValueOnce(Response.json({ ...synthesis, local: entry, includeLocal: true }))
+    .mockResolvedValueOnce(Response.json({ ...personal, kind: "mixed" }));
+  vi.stubGlobal("fetch", fetch);
+  const q = "今天吃了多少蛋白质？";
+  const local = await ask(q);
+  expect(await cloud(q)).toEqual(local);
+  expect((await cloud("你好")).kind).toBe("clarify");
+  expect(await cloud("什么是小计？今天吃了多少蛋白质？")).toEqual({ ...synthesis, local });
+  expect((await cloud("今天吃了多少蛋白质，什么是小计？")).text).toContain("12 克");
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("显式云端模式仍拒绝具体身份、身体、餐食与凭证披露", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  for (const q of ["电话 １３８ ００００ ００００", "测试地址 a@example.invalid", "账号密码：合成样本",
+    "我的体重是六十公斤", "身 高 175 cm", "我昨天吃了两只虚构面包", "早餐喝一杯虚构酸奶",
+    "我今天早餐是一碗粥", "我 的 晚 餐 是 虚构杂粮", "午餐：一份虚构饭团"]) {
+    expect((await cloud(q)).kind).toBe("clarify");
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([
+  { kind: "locate", text: "请查原文。", sources: [{ title: "合成手册", location: "第二章" }] },
+  { kind: "clarify", text: "想核对哪个版本？", sources: [] },
+  { kind: "safety", text: "无法保证食用安全。", sources: [] },
+])("混合结果 $kind 同时保留本机统计和原答复，只有显式布尔值可以请求本机统计", async reply => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ...reply, includeLocal: true, local: entry, question: "昨天吃了什么？" }))
+    .mockResolvedValueOnce(Response.json({ ...reply, includeLocal: "true", local: entry }));
+  vi.stubGlobal("fetch", fetch);
+  const local = await ask("今天热量多少？");
+  const q = "今天热量多少？再帮我查一下相关资料。";
+  expect(await cloud(q)).toEqual({ ...reply, local });
+  expect(await cloud(q)).toEqual(reply);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("云端混合提问查不到通用资料时保留本机结果，取消时不能展示迟到的统计", async () => {
+  const q = "今天吃了多少蛋白质，为什么只有小计？";
+  const controller = new AbortController();
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ...synthesis, includeLocal: true, text: "无来源" }))
+    .mockResolvedValueOnce(Response.json({ kind: "unknown", text: "无据", sources: [], includeLocal: true }))
+    .mockRejectedValueOnce(new Error("中断"))
+    .mockImplementationOnce(async () => { controller.abort(); return Response.json(synthesis); });
+  vi.stubGlobal("fetch", fetch);
+  for (let i = 0; i < 3; i++) {
+    const result = await cloud(q);
+    expect(result.text).toContain("12 克");
+    expect(result.text).toContain("没有足够的依据");
+    expect(result.sources.map(source => source.title)).toEqual(["本机饮食记录"]);
+  }
+  await expect(askXiaoxu(q, controller.signal, context, { mode: "cloud" })).rejects.toMatchObject({ name: "AbortError" });
+});
+
+it("云端等待满 30 秒后取消请求，不自动重发", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn((_url: string, { signal }: RequestInit) =>
+    new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason))));
+  vi.stubGlobal("fetch", fetch);
+  const result = expect(cloud("什么是小计？")).rejects.toThrow("暂时没能查到资料");
+  await vi.advanceTimersByTimeAsync(29999);
+  expect(fetch.mock.calls[0][1].signal?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await result;
+  expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("云端允许简短闲聊和同版多处定位，不接受跨标题、正文或附加字段", async () => {
+  const chat = { kind: "chat", text: "你好。", sources: [] };
+  const card = { title: "合成指引 2026 版", location: "第一节" };
+  const locate = { kind: "locate", text: "请查阅原文。", sources: Array.from({ length: 5 }, (_, i) =>
+    ({ ...card, location: "P" + i })) };
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(chat)).mockResolvedValueOnce(Response.json(locate));
+  vi.stubGlobal("fetch", fetch);
+  expect(await cloud("你好")).toEqual(chat);
+  expect(await cloud("去哪查？")).toEqual(locate);
+  for (const bad of [{ ...chat, sources: [card] }, { ...chat, text: "文".repeat(301) },
+    ...[[], [card, { ...card, title: "另一版" }], [source], [{ ...card, note: "正文" }], Array(6).fill(card)]
+      .map(sources => ({ ...locate, sources }))]) {
+    fetch.mockResolvedValueOnce(Response.json(bad));
+    await expect(cloud("去哪查？")).rejects.toThrow("暂时没能查到资料");
+  }
+});
+
 it("统计的简短追问只承接上一个明确条件，日期和营养项都可单独更换", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

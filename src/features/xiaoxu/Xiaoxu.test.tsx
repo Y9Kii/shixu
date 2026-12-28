@@ -22,6 +22,96 @@ async function start(ask: Ask) {
   return { user, unmount };
 }
 
+test("只有明确启用才显示选项，切换和重开都不会自动发送问题或上一轮内容", async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ cloud: true }))
+    .mockResolvedValueOnce(Response.json({ cloud: true }))
+    .mockResolvedValueOnce(Response.json({ cloud: "true" }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const ask = vi.fn<Ask>().mockResolvedValueOnce(answer).mockResolvedValue({
+      kind: "answer", mode: "synthesis", text: "示例。[1]", sources: answer.sources,
+    });
+    const { user } = await start(ask);
+    const check = () => screen.getByRole("checkbox", { name: /DeepSeek/ });
+    expect(check()).not.toBeChecked();
+    await user.click(button(question));
+    await user.click(check());
+    expect(ask).toHaveBeenCalledTimes(1);
+    const notice = /本次问题和获准的资料会发给 DeepSeek，可能计费。不附应用内餐史、档案或设置。请勿填写个人信息/;
+    expect(field()).toHaveAccessibleDescription(notice);
+    expect(check()).toHaveAccessibleDescription(notice);
+    await user.type(field(), "已知小计是什么？{Enter}");
+    expect(ask).toHaveBeenLastCalledWith("已知小计是什么？", expect.any(AbortSignal), { mode: "cloud" });
+    expect(screen.getByText(/DeepSeek 生成/)).toBeVisible();
+    await user.click(button("关闭"));
+    await user.click(button("小序"));
+    expect(check()).not.toBeChecked();
+    await user.type(field(), "再问一次{Enter}");
+    expect(ask).toHaveBeenLastCalledWith("再问一次", expect.any(AbortSignal), undefined);
+    await user.click(button("关闭"));
+    await user.click(button("小序"));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("DeepSeek 答复未附资料时明确说明，混合资料逐项区分摘录与定位", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
+  try {
+    const ask = vi.fn<Ask>().mockResolvedValueOnce({
+      kind: "answer", mode: "model", text: "自由回答。", sources: [],
+    }).mockResolvedValueOnce({
+      kind: "answer", mode: "model", text: "对比两版说明。", local: answer,
+      sources: [
+        { title: "合成手册 1 版", location: "第一章", excerpt: "摘录样本。" },
+        { title: "合成手册 2 版", location: "第二章" },
+      ],
+    });
+    const { user } = await start(ask);
+    await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
+    await user.type(field(), "请直接回答。{Enter}");
+    const log = within(screen.getByRole("log"));
+    expect(log.getByText("DeepSeek 生成，未附资料。")).toBeVisible();
+    expect(log.getByText("自由回答。")).toBeVisible();
+    expect(log.queryByText(/查看/)).toBeNull();
+    await user.type(field(), "今天热量多少？再说说不同版本。{Enter}");
+    expect(log.getByText("本机统计")).toBeVisible();
+    expect(log.getByText("DeepSeek 生成")).toBeVisible();
+    expect(log.getByText("对比两版说明。")).toBeVisible();
+    await user.click(log.getByText("查看所附资料（2）"));
+    const rows = within(log.getByRole("list", { name: "所附资料" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("合成手册 1 版原文摘录 · 第一章摘录样本。");
+    expect(rows[1]).toHaveTextContent("合成手册 2 版仅定位 · 第二章");
+    expect(log.getByText("示例记录")).not.toBeVisible();
+    await user.click(button("关闭"));
+    await user.click(button("小序"));
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByText("DeepSeek 生成，未附资料。")).toBeVisible();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test.each([
+  ["locate", "资料位置", "请查原文。"],
+  ["clarify", "请补充信息", "想核对哪个版本？"],
+  ["safety", "安全提醒", "无法保证食用安全。"],
+] as const)("混合答复 %s 的文字和本机统计分开展示", async (kind, label, text) => {
+  const sources = kind === "locate" ? [{ title: "合成手册", location: "第二章" }] : [];
+  const { user } = await start(vi.fn<Ask>().mockResolvedValue({ kind, text, sources, local: answer }));
+  await user.click(button(question));
+  const log = within(screen.getByRole("log"));
+  expect(log.getByText("本机统计")).toBeVisible();
+  expect(log.getByText(answer.text)).toBeVisible();
+  expect(log.getByText(label)).toBeVisible();
+  expect(log.getByText(text)).toBeVisible();
+  expect(log.queryByText(/模型生成|DeepSeek 生成/)).toBeNull();
+  if (kind === "locate") {
+    await user.click(log.getAllByText("查看来源（1）")[1]);
+    expect(log.getByText("第二章")).toBeVisible();
+    expect(log.getByText("示例记录")).not.toBeVisible();
+  }
+});
+
 test("suggestions, expandable evidence and a typed follow-up use the last successful question", async () => {
   const ask = vi.fn<Ask>().mockResolvedValueOnce(answer)
     .mockResolvedValue({ kind: "unknown", text: "没有可用的记录。", sources: [] });

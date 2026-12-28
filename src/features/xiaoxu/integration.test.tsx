@@ -9,7 +9,7 @@ it("从饮食进入小序查真实统计口径，退出再记餐，草稿页不�
   const repos = await createPreviewRepositories("partial");
   const original = await repos.repository.load();
   const user = userEvent.setup();
-  const fetch = vi.fn();
+  const fetch = vi.fn(async () => Response.json({ cloud: false }));
   vi.stubGlobal("fetch",fetch);
   try {
     render(<FitnessApp {...repos} today="2026-12-01" homeDesign="converged" coreDesign="editorial" />);
@@ -20,7 +20,9 @@ it("从饮食进入小序查真实统计口径，退出再记餐，草稿页不�
     const answer = await within(dialog).findByRole("log");
     expect(answer).toHaveTextContent("102.4 千卡");
     expect(answer).toHaveTextContent("已知小计");
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith("/api/xiaoxu/capabilities", expect.objectContaining({ method: "GET" }));
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", {name: "查看全部记录"}));
     await user.click(screen.getByRole("button",{name:"小序"}));
