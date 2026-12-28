@@ -96,13 +96,55 @@ def _rrf(votes, scores):
         votes[index] += 1 / (60 + rank)
 
 
-def _search_text(record, hints=None):
-    # Both channels use the same permission-limited projection. Keep the original intact.
-    fields = (("title", "version", "location", "audience", "text") if "text" in record
-              else ("title", "version", "terms"))
-    parts = [record[name] for name in fields]
+def _continuation(piece, following, lead):
+    """Keep local conditions at a boundary, and column labels across long tables."""
+    lines = piece.splitlines()
+    if "|" in lines[-1]:
+        if "|" not in following.partition("\n")[0]:
+            return ""
+        start = len(lines) - 1
+        while start and "|" in lines[start - 1]:
+            start -= 1
+        if not start and "|" in lead:
+            return lead
+        header = lines[start]
+        return header + "\n" if len(header) <= 120 else ""
+    previous = re.split(r"(?<=[。！？\n])", piece[:-1])[-1] + piece[-1]
+    return previous + "\n" if len(previous) <= 80 else piece[-32:] + "\n"
+
+
+def passages(text: str) -> list[str]:
+    """Local search windows only. The original card remains the unit of evidence."""
+    target = 288
+    rest, lead, out = text, "", []
+    while len(rest) > target:
+        # Prefer paragraph, sentence/row, then clause boundaries. Keep a minimum
+        # stride so repeated short lines cannot create an index row per line.
+        end = target
+        for breaks in (("\n\n",), "。！？\n", "；;，, "):
+            cut = max(rest.rfind(c, 0, target) + len(c) for c in breaks)
+            if cut >= target // 2:
+                end = cut
+                break
+        paragraph_end = rest[:end].endswith("\n\n")
+        piece, rest = rest[:end].strip(), rest[end:]
+        if piece:
+            out.append(lead + piece)
+        lead = "" if paragraph_end or not piece else _continuation(piece, rest.lstrip(), lead)
+    if rest.strip():
+        out.append(lead + rest)
+    return out
+
+
+def _search_text(record, hints=None, *, piece=None, number=0):
+    # The local description never becomes part of a candidate record or citation.
+    if "terms" in record:
+        return "\n".join(record[name] for name in ("title", "version", "terms"))
+    parts = [record[name] for name in ("title", "version", "location", "audience")]
+    parts.append(record["text"] if piece is None else piece)
     if hints and record["key"] in hints:
-        parts.append(hints[record["key"]])
+        context = hints[record["key"]]
+        parts.append(context if isinstance(context, str) else context[number])
     return "\n".join(parts)
 
 
@@ -112,15 +154,37 @@ class HybridIndex:
     def __init__(self, entries: list[dict], encode: Encoder, *, hints=None):
         records = _snapshot(entries)  # Validate the entire input before any encoding.
         self._records = [records[key] for key in sorted(records)]
-        texts = [_search_text(row, hints) for row in self._records]
+        self._owners, self._projections = [], {}
+        texts = []
+        for owner, row in enumerate(self._records):
+            units = passages(row["text"]) if "text" in row else [None]
+            local = [_search_text(row, hints, piece=unit, number=i) for i, unit in enumerate(units)]
+            self._projections[row["key"]] = (row, "\n".join(local))
+            self._owners.extend([owner] * len(units))
+            texts.extend(local)
         self._encode = encode
         self._postings = _postings(texts) if texts else {}
         self._vectors = _vectors(encode, texts) if texts else []
 
+    def ranking_text(self, row):
+        """Only local cross-encoders may read this projection. Never send it as evidence."""
+        original, text = self._projections[row["key"]]
+        if original != row:
+            raise ValueError("Retrieval record changed")
+        return text
+
+    def _best(self, scores):
+        # A long card gets only one vote per retrieval channel, even on repeated hits.
+        best = {}
+        for chunk, score in scores.items():
+            owner = self._owners[chunk]
+            best[owner] = max(score, best.get(owner, -math.inf))
+        return best
+
     def _ranks(self, queries, kind):
         if kind not in (None, "text", "terms"):
             raise ValueError("Invalid retrieval kind")
-        indices = [i for i, record in enumerate(self._records) if kind is None or kind in record]
+        indices = [i for i, owner in enumerate(self._owners) if kind is None or kind in self._records[owner]]
         unique = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
         if not indices or not unique:
             return []
@@ -130,10 +194,10 @@ class HybridIndex:
             sparse = Counter()
             for token in dict.fromkeys(_tokens(query)):
                 for i, score in self._postings.get(token, ()):
-                    if kind is None or kind in self._records[i]:
+                    if kind is None or kind in self._records[self._owners[i]]:
                         sparse[i] += score
             dense = {i: math.sumprod(self._vectors[i], vector) for i in indices}
-            lanes.append((sparse, dense))
+            lanes.append((self._best(sparse), self._best(dense)))
         return lanes
 
     def _top(self, votes, limit):

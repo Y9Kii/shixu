@@ -32,8 +32,10 @@ export function operationHelp(q: string, privateInput: boolean): Reply | null {
   if (/再记一次/.test(q) || (repeat.test(q) && meal.test(q))) topics.add("repeat");
   if (template.test(q) && (meal.test(q) || /常吃/.test(q))) topics.add("template");
   if (edit.test(q) && meal.test(q) && (!topics.size || /原记录|旧记录|编辑记录|历史记录/.test(q))) topics.add("edit");
+  // Splitting quantities is also ordinary arithmetic. Show the app guide
+  // only when the question refers to entering or reviewing a share.
   if (/本人份额|食用比例|整锅|整盘|合吃|分摊|多人分|均分|成品重量/.test(q) &&
-      /记|填|份额|分摊|比例|核对|算|选|分配/.test(q)) topics.add("share");
+      /食序|记|填|本人份额|核对|录入|选择/.test(q)) topics.add("share");
   if (privateInput && /怎么|如何|怎样|想|哪里/.test(q)) {
     if (/包装|每份|每百|每100|每包|半包|标签/.test(q) && /换算|记|填/.test(q)) topics.add("package");
     if (!topics.size && /补录|补记|怎么记|如何记|记录|录入/.test(q)) topics.add("create");

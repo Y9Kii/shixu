@@ -5,7 +5,7 @@ import { dailyNote } from "../nutrition/domain/nutrientCoverage";
 import { coreKeys, mealLabels, nutrientSpecs } from "../nutrition/domain/nutrientSpecs";
 import { sumDay } from "../nutrition/domain/sumDay";
 import type { CoreKey, MealRecord, MealType, Settings } from "../nutrition/domain/types";
-import { generalRequest, recall } from "./intent";
+import { generalRequest, intentText, recall } from "./intent";
 import { between, period, resolveRange, type RecordRange } from "./recordRange";
 import type { Reply } from "./types";
 
@@ -30,7 +30,9 @@ const meals: Record<string, MealType> = {
   晚餐: "dinner", 晚饭: "dinner", 加餐: "snack",
 };
 export const mealToken = new RegExp(Object.keys(meals).join("|"), "g");
-const otherTime = /上周|本周|这周|上个月|本月|这个月|星期|礼拜|最近|[\d一二两三四五六七八九十几]+[年月日号天周]/;
+// Keep unknown historical periods local. A bare duration or frequency in
+// a conversion or recommendation has no implied connection to the diary.
+const otherTime = /上个月|本月|这个月|最近|过去|(?:星期|礼拜|周)[一二三四五六日天]|[\d一二两三四五六七八九十几]+(?:月\d+日|号|[年月日天周]前)/;
 const owner = /我|本人|个人/;
 const time = new RegExp(period.source + "|" + otherTime.source);
 const fields = [...Object.keys(meals), "餐食", "饮食", "摄入量?", ...Object.values(nutrients).map(n => n.source)].join("|");
@@ -38,27 +40,32 @@ const recordScope = new RegExp(
   `^(?:(?:${owner.source})的?)?(?:(?:${time.source})的?)?(?:(?:${fields})(?:的?记录)?|记录)$`, "i",
 );
 const recordValue = new RegExp(`^(?:${fields})(?:是|为|有|吃|喝|[:=]|[0-9])`, "i");
-const exclude = /请?你?(?:先|暂时)?(?:别|不用|不要|无需|不必|不需要)(?:再)?(?:查[看询阅]?|看|读取|调取|统计|汇总|参考)/;
+const ownedScope = new RegExp(`(?:${owner.source})的?(?:${fields})`, "i");
+const exclude = /请?你?(?:先|暂时)?(?:别|不用|不要|无需|不必|不需要)(?:再)?(?:查[看询阅]?|看|读取|调取|统计|汇总|参考|访问|调用)/;
 
 /** Strip only a complete opt-out directive, never the word “不” inside a request. */
 export function requestedQuestion(question: string): string | null {
   const clauses = Array.from(question.matchAll(/[^，,。；;？?！!\n]+/g)).filter(part => part[0].trim());
-  const kept = clauses.filter(part => {
-    const text = part[0].normalize("NFKC").replace(/\s+/g, "");
+  const kept = [];
+  for (const part of clauses) {
+    const text = part[0].normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "");
     const command = exclude.exec(text);
-    if (!command) return true;
-    const end = command.index + command[0].length;
-    if (command.index !== 0 && end !== text.length) return true;
-    const scope = command.index === 0 ? text.slice(end) : text.slice(0, command.index);
-    // Excluding a topic in general is not an instruction about personal records.
-    return !recordScope.test(scope) || !(owner.test(scope) || time.test(scope) || scope.includes("记录"));
-  });
+    if (command && (owner.test(text) || time.test(text) || text.includes("记录"))) {
+      const end = command.index + command[0].length;
+      const scope = command.index === 0 ? text.slice(end) : text.slice(0, command.index);
+      if ((command.index === 0 || end === text.length) && recordScope.test(scope)) continue;
+      // An unclear exclusion must not fall through to a personal lookup.
+      if (text.includes("记录") || time.test(text) || ownedScope.test(text)) return null;
+    }
+    kept.push(part);
+  }
   if (kept.length === clauses.length) return question;
   // Don't concatenate fragments or treat an elliptical personal follow-up as a public question.
   if (kept.length !== 1) return null;
   const part = kept[0];
-  const text = part[0].normalize("NFKC").replace(/\s+/g, "");
-  if (time.test(text) || owner.test(text) || text.includes("记录") || recordValue.test(text) ||
+  const text = intentText(part[0]);
+  if (!text || time.test(text) || (owner.test(text) && !generalRequest(text)) ||
+      text.includes("记录") || recordValue.test(text) || recall.test(text) ||
       recordScope.test(text.replace(/^那|呢$/g, ""))) return null;
   const end = part.index + part[0].length;
   return question.slice(part.index, end + (/[？?。！!]/.test(question.charAt(end)) ? 1 : 0)).trim();
@@ -241,7 +248,7 @@ function latestEntry(q: string, context: Context): Reply | null {
 
 /** Only the supplied, already loaded snapshot is read. Never infer a portion or a date. */
 export function personalAnswer(question: string, context: Context): Reply | null {
-  const q = question.normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "");
+  const q = intentText(question);
   const recent = latestEntry(q, context);
   if (recent) return recent;
   if (generalRequest(q)) return null;
@@ -252,9 +259,9 @@ export function personalAnswer(question: string, context: Context): Reply | null
   const hasDate = dates.length > 0 || otherTime.test(q);
   const check = recall.test(q) || /查|看看|统计|汇总|记录|记没记|有没有记|记了|记过/.test(q);
   const categories = (q.match(mealToken) ?? []).map(name => meals[name]);
-  if (!hasDate && !actual && !/我的(?:摄入|热量|蛋白质|碳水|脂肪|膳食纤维)/.test(q)
-      && !(check && (owner.test(q) || list))) return null;
   const summary = recall.test(q) || /(?:平均|累计|合计|总共|一共|统计|汇总|日均)/.test(q);
+  if (!hasDate && !actual && !/我的(?:摄入|热量|蛋白质|碳水|脂肪|膳食纤维)/.test(q)
+      && !((check || summary) && (owner.test(q) || list))) return null;
   if (recall.test(q) && !dates.length && !context.records.length)
     return clarify("本机还没有餐食记录，无法从历史中查找或汇总。");
   if (!list && !keys.length && !actual && !summary && !categories.length && !/记录|摄入|营养|多少餐|几条|几餐|几顿/.test(q)) return null;

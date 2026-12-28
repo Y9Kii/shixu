@@ -131,12 +131,12 @@ def from_environment():
         except ValueError:
             raise ValueError(f"Invalid source metadata or content at entry {number}") from None
     graph = KnowledgeGraph(entries, relations, measurements)
+    index = HybridIndex(entries, load_bge_encoder(directory), hints=catalog.hints)
     if strategy == "hybrid":
         def rerank(question, rows, limit=5):
             return rows[:limit]
     else:
-        rerank = load_reranker(weights)
-    index = HybridIndex(entries, load_bge_encoder(directory), hints=catalog.hints)
+        rerank = load_reranker(weights, projection=index.ranking_text)
     if not verify(entries):
         raise ValueError("Corpus changed during indexing")
 

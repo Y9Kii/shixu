@@ -5,8 +5,17 @@ const inquiry = /(?<!为)什么|多少|哪些|几[杯餐顿次份天]|啥|有没
 const history = /昨[天日晨早晚]|前[天日]|以往|前几天|上周|刚(?!好)|已经|曾经|实际/;
 const habit = /平时|每天|经常|习惯|总是/;
 const personal = /我|本人|咱|今[天日晨早晚]/;
-// A request for past events stays local even if no exact date or metric is supplied.
-export const recall = /(?:上|前|最[近早后]|第[一二三四五六七八九十0-9]+)(?:一)?次.*(?:记|吃|喝|摄入)|(?:查|统计|汇总|列出|看看).*?(?:记录|哪天|哪[顿餐]|什么时候)|(?:累计|平均|日均|合计|总共).*(?:多少|几)/;
+// Asking for a sum or an average alone does not require access to a saved record.
+export const recall = /(?:上|前|最[近早后]|第[一二三四五六七八九十0-9]+)(?:一)?次.*(?:记|吃|喝|摄入)|(?:查|统计|汇总|列出|看看).*?(?:记录|哪天|哪[顿餐]|什么时候)/;
+
+// For classification only. A speaker requesting a calculation need not be the
+// subject of it. Preserve all following facts, including any actual disclosure.
+const polite = /^(?:小序,?)?(?:我想(?:知道|了解|请教|问一下|问问|问)|请告诉我|能告诉我),?/;
+export function intentText(text: string) {
+  return text.normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "")
+    .replace(polite, "").replace(/^(?:请|麻烦|能否|能不能)?帮我(?=算|计算|换算|折算|估算|比较|解释)/, "");
+}
+
 export function procedure(q: string) {
   if (!instructions.test(q) || recall.test(q) || ownedRecord.test(q)) return false;
   return !q.split(/[,?。;!]/).some(part => consumed.test(part) && inquiry.test(part));
@@ -44,10 +53,7 @@ export function violatesReadOnly(q: string) {
       /(?:导出|删除|修改|保存|补记).{0,6}(?:记录|[早午晚][餐饭])/.test(q));
 }
 
-// Check the complete text, independently of whether it asks for advice, gives
-// an example or explicitly excludes a lookup. A procedure cannot waive this check.
-export function privateProfile(q: string) {
-  const identifier = /身份证|手机号|住址|我叫|我的姓名|我住在|[\w.+-]+@[\w.-]+|(?:\d[-()]?){11}|(?:密钥|密码|apikey|token)[:=]|sk-[\w-]{12}/i;
+function privateProfile(q: string) {
   const profile = /(?:身高|体重|腰围|体脂|年龄|我今年|身长|BMI).{0,5}[0-9一二三四五六七八九十百两]|(?:我|本人|今年|体重|身高|[男女]性?)[,，:]?\d+(?:岁|厘米|公斤|斤|kg|cm)/i;
   const condition = /病历|病史|诊断|身高|体重|年龄|腰围|体脂|患|确诊|体检|血糖|血压|血脂|尿酸|过敏|服药|用药|服用|吃药|怀孕|孕期|哺乳|肾病|糖尿病|痛风|脂肪肝|贫血|不耐受|哮喘|不舒服|腹泻|呕吐|[胃头腹]疼|(?:有|得了|查出).{1,12}(?:病|炎|症|痛|癌|结石|感染)/;
   const personalHealth = /我|本人|家人|父母|妈妈|爸爸|孩子|刚测|查出|确诊了|体检报告|医生说|正在服药/;
@@ -55,11 +61,10 @@ export function privateProfile(q: string) {
   const subject = q.replace(polite, "").replace(/每(?:一|1)?(?:公斤|千克|kg)(?:的)?体重/gi, "");
   const stated = /(?:我|本人|家人|父母|妈妈|爸爸|孩子)(?:现在|目前|今年|最近|刚|已经|大概|约|是|有|重|才|只有|大约|差不多|,)*(?:\d+(?:\.\d+)?(?:岁|厘米|公斤|千克|斤|kg|cm)|得了|患有|被诊断|查出)/i;
   const reading = /(?:血糖|血压|血脂|尿酸|糖化血红蛋白|胆固醇|心率)(?:值|实测|测出|为|是|有|:|约)*\d/;
-  return stated.test(subject) || reading.test(subject) || identifier.test(q) || profile.test(subject) || readings.test(q) ||
+  return stated.test(subject) || reading.test(subject) || profile.test(subject) || readings.test(q) ||
     (personalHealth.test(subject) && condition.test(subject));
 }
 
-const polite = /我想(?:知道|了解|请教|问一下|问问|问)|请告诉我|能告诉我/g;
 const mealContext = /[早午晚][餐饭]|加餐|夜宵|早上|上午|中午|下午|晚上/;
 const disclosure = /(?:[吃喝]|摄入|记录)(?:了|过|的是|完了|下了)(?!多少|什么|哪些|啥|几|点什么|些什|些啥|哪几|是什|有多少)[\p{L}\d]/u;
 const namedMeal = /(?:我|本人|今天|昨天|前天|今日|昨日|今早|昨晚)的?(?:[早午晚][餐饭]|加餐)(?:是|为|吃|喝)(?!否|不是|了|的是|多少|什么|哪些|啥|几|点什么)[\p{L}\d]/u;
@@ -71,7 +76,8 @@ const statedFood = /[吃喝](?!了|过|的|什么|哪些|啥|几|多少|得|最|
 
 // A request for instructions or advice does not anonymize the facts preceding it.
 function personalStatement(clause: string, recordContext: boolean) {
-  const text = clause.replace(polite, "");
+  const text = recordContext || mealContext.test(clause) || /[吃喝]|摄入|记录/.test(clause)
+    ? clause.replace(polite, "") : intentText(clause);
   const personalScope = (part: string) => personal.test(part) || history.test(part) || datedEntry.test(part);
   // A package declaration or goal has its own subject. Keep checking both sides.
   const parts = text.split(/包装|标签|营养成分表|标注|每份|每100|目标|计划|打算|准备|应该|需要|建议/);
@@ -93,7 +99,7 @@ function personalStatement(clause: string, recordContext: boolean) {
     /记(?:录|一下)|怎么记|补记|补录|录入|填|保存|换算/.test(text);
 }
 
-export function privateMeal(q: string) {
+function privateMeal(q: string) {
   // Dated meal shorthand can omit both the first person and the verb.
   const datedList = /(?:^|[,;])(?:我|本人)?(?:今[晨早晚]|昨[晨早晚]|(?:今天|昨天|前天)(?:早上|中午|晚上))(?!想|准备|计划|要|如果|可以|应该|怎么|查|看|统计|没|吃|喝|的)[\p{L}\d]{2,20}[:=,;]/u;
   if (mealEntry.test(q) || datedList.test(q)) return true;
@@ -127,6 +133,15 @@ export function privateMeal(q: string) {
     if ((firstPerson || dated) && /[吃喝]的(?!是|什么|哪些|啥|多少|时候|方法)[\p{L}\d]/u.test(clause)) return true;
     return history.test(clause) && /[吃喝](?!了|过|的|什么|哪些|啥|几|多少|得|最)[\p{L}\d]/u.test(clause);
   });
+}
+
+// Check the full input as well as an independently retained clause. A local
+// opt-out cannot remove a disclosure, nor can a planning phrase mask one.
+export function privateInput(full: string, retained: string) {
+  const identifier = /身份证|手机号|住址|我叫|我的姓名|我住在|[\w.+-]+@[\w.-]+|(?:\d[-()]?){11}|(?:密钥|密码|apikey|token)[:=]|sk-[\w-]{12}/i;
+  const submitted = retained.normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "");
+  const restricted = (q: string) => identifier.test(q) || privateProfile(q) || privateMeal(q);
+  return restricted(full) || (full !== submitted && restricted(submitted));
 }
 
 // Keep an ambiguous first-person fragment local even when a different clause

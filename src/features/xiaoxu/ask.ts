@@ -1,4 +1,4 @@
-import { ambiguousRecord, generalRequest, privateMeal, privateProfile, procedure, violatesReadOnly } from "./intent";
+import { ambiguousRecord, generalRequest, intentText, privateInput, procedure, violatesReadOnly } from "./intent";
 import { operationHelp } from "./operationHelp";
 import { mealToken, period, personalAnswer, requestedQuestion } from "./personal";
 import type { AskOptions, Reply, SearchMode } from "./types";
@@ -138,26 +138,27 @@ export async function askXiaoxu(
   const mode = typeof options === "object" ? options.mode : undefined;
   const q = requestedQuestion(original);
   if (!q) return { kind: "clarify", text: "没有查询个人记录。请单独说明想问的通用问题。", sources: [] };
-  const compact = q.normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "");
+  const compact = intentText(q);
+  const recordsAllowed = q === original;
   const full = original.normalize("NFKC").replace(/[\s\p{Cf}]+/gu, "");
   if (violatesReadOnly(full)) {
     return { kind: "unknown", text: "小序只读。查看或修改餐食，请使用饮食记录里的操作。", sources: [] };
   }
+  if (!compact) return { kind: "clarify", text: "你想了解什么？", sources: [] };
   if (!mode && /过敏|致敏|保证安全|交叉接触|诊断|确诊|治疗|用药|处方|药量|停药/.test(compact)) {
     return { kind: "safety", text: "我不能凭饮食记录或标签保证食用安全，也不能作诊断或给出治疗方案。", sources: [] };
   }
   // Privacy decides whether a request may leave the browser. It never grants
   // permission to write, and does not prevent answering an operation locally.
-  const profile = privateProfile(full) || (q !== original && privateProfile(compact));
-  const disclosed = privateMeal(full) || (q !== original && privateMeal(compact));
-  const help = operationHelp(compact, disclosed || profile);
+  const restricted = privateInput(full, q);
+  const help = operationHelp(compact, restricted);
   const previous = typeof options === "string" ? options : options?.previous;
-  if (q === original && previous) {
+  if (recordsAllowed && previous) {
     const follow = followUp(q, previous, context);
     if (follow) return follow;
   }
   // The legacy, offline service receives a fixed question, never the personal clause.
-  const mixed = !mode && !profile && !disclosed && !help &&
+  const mixed = recordsAllowed && !mode && !restricted && !help &&
     q.match(/^(.+?)[，,？?。]\s*(?:为什么|为啥|怎么|什么是|为何)(.*)$/u);
   if (mixed) {
     const local = personalAnswer(mixed[1], context);
@@ -178,18 +179,18 @@ export async function askXiaoxu(
       return { ...local, text: local.text + "\n后半个问题还没有足够的依据。" };
     }
   }
-  const local = personalLookup(q, context);
+  const local = recordsAllowed ? personalLookup(q, context) : null;
   if (local?.kind === "answer" && !help) return local;
   const parts = q.split(/[，,？?。；;！!\n]/u).map(part => part.trim()).filter(Boolean);
-  if (parts.length > 1) {
+  if (recordsAllowed && parts.length > 1) {
     // Keep an independent calculation on screen, even for mixed private requests.
     const personal = parts.map(part => personalLookup(part, context)).filter(part => part !== null);
     const answers = personal.filter(reply => reply.kind === "answer");
-    if (answers.length === 1 && (personal.length === 1 || help || disclosed || profile)) {
+    if (answers.length === 1 && (personal.length === 1 || help || restricted)) {
       if (help) return { ...help, local: answers[0] };
       return { ...answers[0], text: answers[0].text + "\n其他问题请去掉个人信息后单独问。" };
     }
-    if (help && personal.length === 1 && personal[0].kind === "clarify" && !procedure(compact) && !disclosed) {
+    if (help && personal.length === 1 && personal[0].kind === "clarify" && !procedure(compact) && !restricted) {
       return { kind: "clarify", text: personal[0].text + "\n" + help.text, sources: help.sources };
     }
     if (!help && personal.length && !procedure(compact) && !local) {
@@ -197,12 +198,17 @@ export async function askXiaoxu(
     }
   }
   if (help) return help;
-  if (profile || disclosed) {
+  if (restricted) {
     return { kind: "clarify", text: "请去掉个人信息或用餐细节再提问。", sources: [] };
   }
   if (local) return local;
   if (ambiguousRecord(compact)) {
     return { kind: "clarify", text: "请把个人记录和其他问题分开问。", sources: [] };
+  }
+  // Guides missing from the browser can still use the built-in app manual.
+  // Never send a transformed intent string, a record or a follow-up context.
+  if (mode && procedure(compact) && /食序|记一餐|饮食记录|餐食记录|编辑记录|补录|补记|删除记录/.test(compact)) {
+    return lookup(q, signal);
   }
   if (mode) return lookup(q, signal, mode);
   // Retain unsupported personal requests locally. The retriever does not
