@@ -67,7 +67,9 @@ def _read_corpus(path):
     digest = hashlib.sha256(raw).digest()
     data = json.loads(raw, object_pairs_hook=_unique_fields)
     if (not isinstance(data, dict) or type(data.get('version')) is not int
-            or data["version"] != 2 or data.keys() - {"measurements"} != {"version", "allow_remote", "entries", "relations"}
+            or data["version"] != 2 or data.keys() - {"measurements", "allow_remote_positions"} != {"version", "allow_remote", "entries", "relations"}
+            or type(data.get("allow_remote_positions", False)) is not bool
+            or (data.get("allow_remote_positions") and not data.get("allow_remote"))
             or not isinstance(data.get("measurements", {}), dict)
             or type(data["allow_remote"]) is not bool or not isinstance(data["relations"], list)
             or not isinstance(data["entries"], list) or not data["entries"]):
@@ -91,7 +93,8 @@ def _read_corpus(path):
         except OSError:
             return False
 
-    return entries, verify, data["allow_remote"], data["relations"], data.get("measurements", {})
+    return (entries, verify, data["allow_remote"], data["relations"], data.get("measurements", {}),
+            data.get("allow_remote_positions", False))
 
 
 def from_environment():
@@ -99,7 +102,7 @@ def from_environment():
     source = os.getenv("SHIXU_XIAOXU_CORPUS")
     if not source:
         return None
-    entries, verify, remote, relations, measurements = _read_corpus(Path(source).absolute())
+    entries, verify, remote, relations, measurements, remote_positions = _read_corpus(Path(source).absolute())
     directory = os.getenv("SHIXU_XIAOXU_ENCODER", "").strip()
     weights = os.getenv("SHIXU_XIAOXU_RERANKER", "").strip()
     key = os.getenv("DEEPSEEK_API_KEY", "").strip() if remote else None
@@ -123,4 +126,4 @@ def from_environment():
         raise ValueError("Corpus changed during indexing")
 
     return CloudReader(index, verify, DeepSeekFlash(key) if remote else None,
-                       graph=graph, rerank=rerank)
+                       graph=graph, rerank=rerank, remote_positions=remote_positions)

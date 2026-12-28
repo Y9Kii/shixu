@@ -92,7 +92,7 @@ def _search_text(record):
 
 
 class HybridIndex:
-    """Rank approved excerpts and location hints together without per-type quotas."""
+    """Share one encoding and postings index across mixed or typed searches."""
 
     def __init__(self, entries: list[dict], encode: Encoder):
         records = _snapshot(entries)  # Validate the entire input before any encoding.
@@ -102,10 +102,13 @@ class HybridIndex:
         self._postings = _postings(texts) if texts else {}
         self._vectors = _vectors(encode, texts) if texts else []
 
-    def search_all(self, queries: list[str], limit: int = 20) -> list[dict]:
-        """Return copies of the highest-ranked records across both kinds of evidence."""
+    def search_all(self, queries: list[str], limit: int = 20, *, kind=None) -> list[dict]:
+        """Limit the ranking domain before fusion, never after the top-k cut."""
+        if kind not in (None, "text", "terms"):
+            raise ValueError("Invalid retrieval kind")
+        indices = [i for i, record in enumerate(self._records) if kind is None or kind in record]
         unique = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
-        if not self._records or limit <= 0 or not unique:
+        if not indices or limit <= 0 or not unique:
             return []
         vectors = _vectors(self._encode, unique, len(self._vectors[0]))
         votes = Counter()
@@ -113,8 +116,9 @@ class HybridIndex:
             sparse = Counter()
             for token in dict.fromkeys(_tokens(query)):
                 for i, score in self._postings.get(token, ()):
-                    sparse[i] += score
-            dense = {i: math.sumprod(doc, vector) for i, doc in enumerate(self._vectors)}
+                    if kind is None or kind in self._records[i]:
+                        sparse[i] += score
+            dense = {i: math.sumprod(self._vectors[i], vector) for i in indices}
             _rrf(votes, sparse)
             _rrf(votes, dense)
         ranked = sorted(votes, key=lambda i: (-votes[i], i))

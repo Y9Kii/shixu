@@ -18,23 +18,36 @@ function validCitations(text: string, count: number) {
 
 function parseReply(data: unknown, requested?: SearchMode): Reply {
   if (!data || typeof data !== "object") throw new Error(unavailable);
-  const { kind, mode, text, sources } = data as Record<string, unknown>;
+  const { kind, mode, text, sources, positions, guidance } = data as Record<string, unknown>;
   if (!Array.isArray(sources) || sources.length > 5 ||
       sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
     throw new Error(unavailable);
   }
   const hasExcerpts = sources.length > 0 && sources.every(source =>
     isText(source.excerpt, 4096) && Object.keys(source).length === 3);
+  // Positions are navigation aids, independent of the cited excerpts.
+  const extra: Pick<Reply, "positions"> = {};
+  if (positions !== undefined) {
+    if (!requested || !Array.isArray(positions) || !positions.length || positions.length > 5 ||
+        positions.some(p => !p || !isText(p.title, 80) || !isText(p.location, 120) ||
+          Object.keys(p).length !== 2)) throw new Error(unavailable);
+    extra.positions = positions;
+  }
+  if (guidance !== undefined && (mode !== "model" || !isText(guidance, 4096))) throw new Error(unavailable);
   // Only an explicitly requested generator may answer, with a complete citation map.
   if (mode === "model" || mode === "synthesis") {
     if (kind !== "answer" || requested !== (mode === "model" ? "cloud" : undefined) ||
         !isText(text, 4096) || !hasExcerpts || !validCitations(text, sources.length)) {
       throw new Error(unavailable);
     }
-    return { kind, mode, text, sources };
+    if (mode === "model" && guidance !== undefined) return { kind, mode, text, sources, ...extra, guidance };
+    return { kind, mode, text, sources, ...extra };
   }
+  if (requested === "cloud" && kind === "guidance" && mode === undefined &&
+      isText(text, 4096) && !sources.length) return { kind, text, sources: [], ...extra };
   if (mode !== undefined || !isText(text, 300)) throw new Error(unavailable);
-  if (requested === "library" && kind === "library" && hasExcerpts) return { kind, text, sources };
+  if (requested === "library" && kind === "library" && hasExcerpts) return { kind, text, sources, ...extra };
+  if (positions !== undefined) throw new Error(unavailable);
   if (!requested && kind === "answer" && sources.length === 1 && sources[0].excerpt === text) {
     return { kind, text, sources };
   }

@@ -150,7 +150,9 @@
 .xiaoxu-feed summary::-webkit-details-marker { display: none; }
 .xiaoxu-feed summary svg { width: 16px; height: 16px; }
 .xiaoxu-feed details[open] > summary svg:last-child { transform: rotate(180deg); }
-.xiaoxu-sources ol {
+.xiaoxu-positions, .xiaoxu-guidance { margin-top: 8px; }
+.xiaoxu-positions > p + p { margin-bottom: 8px; }
+.xiaoxu-sources :is(ol, ul) {
   margin: 0;
   padding-inline-start: 1.5em;
   font-size: .875rem;

@@ -45,7 +45,9 @@ function Sources({ sources, mode, library }: {
 }
 
 function Answer({ question, reply, mode }: Turn) {
+  const positionHintId = useId();
   const local = reply.local;
+  const positions = reply.kind === "locate" ? reply.sources : reply.positions;
   return <article className="xiaoxu-turn">
     <p className="xiaoxu-question"><span className="sr-only">你问</span>{question}</p>
     {local && <>
@@ -56,14 +58,28 @@ function Answer({ question, reply, mode }: Turn) {
     {reply.mode === "model" && <p className="xiaoxu-attribution">DeepSeek 生成，请核对引用资料。</p>}
     {reply.mode === "synthesis" && <p className="xiaoxu-attribution">本机模型生成，请核对原文。</p>}
     {reply.kind === "library" && <p className="xiaoxu-attribution">本机检索，未调用生成模型。</p>}
-    {reply.kind === "locate" && <p className="xiaoxu-attribution">资料位置</p>}
+    {reply.kind === "guidance" && <p className="xiaoxu-attribution">资料不足，以下为 DeepSeek 的核实建议。</p>}
     {mode && reply.kind === "answer" && !reply.mode && <p className="xiaoxu-attribution">本机统计</p>}
     {local && !reply.mode && reply.kind !== "locate" && <p className="xiaoxu-attribution">
       {reply.kind === "safety" ? "安全提醒"
         : reply.kind === "clarify" ? "请补充信息" : "资料说明"}
     </p>}
     <p className="xiaoxu-answer"><span className="sr-only">小序回答</span>{reply.text}</p>
-    <Sources sources={reply.sources} mode={reply.mode} library={reply.kind === "library"} />
+    {reply.kind !== "locate" && <Sources sources={reply.sources} mode={reply.mode} library={reply.kind === "library"} />}
+    {reply.mode === "model" && reply.guidance && <div className="xiaoxu-guidance" role="note" aria-label="补充建议">
+      <p className="xiaoxu-attribution">DeepSeek 补充建议，需另行核实。</p>
+      <p className="xiaoxu-answer">{reply.guidance}</p>
+    </div>}
+    {positions && <div className="xiaoxu-sources xiaoxu-positions">
+      <p className="xiaoxu-attribution">资料位置</p>
+      <p className="xiaoxu-attribution" id={positionHintId}>位置仅供查阅，条文及适用条件请核对相应版本原文。</p>
+      <ul role="list" aria-label="资料位置" aria-describedby={positionHintId}>
+        {positions.map(({ title, location }, index) => <li key={index}>
+          <strong>{title}</strong>
+          <p>{location}</p>
+        </li>)}
+      </ul>
+    </div>}
   </article>;
 }
 
@@ -137,7 +153,8 @@ export function Xiaoxu({ ask }: {
     const controller = new AbortController();
     request.current = controller;
     if (presets.current) presets.current.open = false;
-    feed.current?.focus({ preventScroll: true });
+    // At large text sizes the composer can scroll the entire conversation out of view.
+    feed.current?.focus();
     setDraft(value);
     setStatus("pending");
     try {
@@ -201,7 +218,7 @@ export function Xiaoxu({ ask }: {
               onChange={event => setCloud(event.target.checked)} />
             本次对话使用 DeepSeek
           </label>
-          {cloud && <p id={noticeId}>仅在查到依据时，将原问、精选片段和出处发给 DeepSeek，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。</p>}
+          {cloud && <p id={noticeId}>原问、最多五条获准片段和出处将发给 DeepSeek，按需附定位索引。资料不足时也会调用，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。</p>}
         </>}
         <div className="xiaoxu-caption">
           <label htmlFor={questionId}>{hasAnswers ? "继续提问" : "你的问题"}</label>

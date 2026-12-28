@@ -14,6 +14,7 @@ const answer: Reply = {
 };
 const button = (name: string) => screen.getByRole("button", { name });
 const field = () => screen.getByRole("textbox");
+const positionHint = "位置仅供查阅，条文及适用条件请核对相应版本原文。";
 
 async function start(ask: Ask) {
   const user = userEvent.setup();
@@ -38,7 +39,7 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
     await user.click(button(question));
     await user.click(check());
     expect(ask).toHaveBeenCalledTimes(1);
-    const notice = /仅在查到依据时，将原问、精选片段和出处发给 DeepSeek，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息/;
+    const notice = /原问、最多五条获准片段和出处将发给 DeepSeek，按需附定位索引。资料不足时也会调用，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。/;
     expect(field()).toHaveAccessibleDescription(notice);
     expect(check()).toHaveAccessibleDescription(notice);
     await user.type(field(), "已知小计是什么？{Enter}");
@@ -78,7 +79,9 @@ test("云端模式中无据、仅定位与本机统计不标模型生成，引�
     expect(log.queryByText(/查看/)).toBeNull();
     await user.type(field(), "在哪里查？{Enter}");
     expect(log.getByText("资料位置")).toBeVisible();
-    await user.click(log.getByText("查看来源（1）"));
+    expect(log.getByRole("list", { name: "资料位置" })).toBeVisible();
+    expect(log.getByRole("list", { name: "资料位置" })).toHaveAccessibleDescription(positionHint);
+    expect(log.getByText(positionHint)).toBeVisible();
     expect(log.getByText("第三章")).toBeVisible();
     await user.type(field(), "今天热量多少？{Enter}");
     expect(log.getByText("本机统计")).toBeVisible();
@@ -98,6 +101,46 @@ test("云端模式中无据、仅定位与本机统计不标模型生成，引�
   } finally { vi.unstubAllGlobals(); }
 });
 
+test("缺证时展示具体核实建议，资料位置直接可读且独立于引用编号", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
+  try {
+    const ask = vi.fn<Ask>().mockResolvedValueOnce({
+      kind: "guidance", text: "你使用的是哪一版？请先看封面日期。", sources: [],
+      positions: [{ title: "合成目录", location: "附录甲" }],
+    }).mockResolvedValueOnce({
+      kind: "answer", mode: "model", text: "按年度列出附录。[1]",
+      guidance: "还需核实年份。\n<em>请看封面。</em>",
+      sources: [{ title: "合成索引", location: "第一章", excerpt: "按年度编排。" }],
+      positions: [{ title: "合成手册", location: "附录乙" }],
+    });
+    const { user } = await start(ask);
+    await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
+    await user.type(field(), "哪一页？{Enter}");
+    const log = within(screen.getByRole("log"));
+    expect(log.getByText("资料不足，以下为 DeepSeek 的核实建议。")).toBeVisible();
+    expect(log.getByText("你使用的是哪一版？请先看封面日期。")).toBeVisible();
+    expect(log.queryByText(/DeepSeek 生成|查看引用资料/)).toBeNull();
+    expect(log.queryByRole("note")).toBeNull();
+    expect(log.getByText("附录甲")).toBeVisible();
+    await user.type(field(), "附录怎样排序？{Enter}");
+    const positions = log.getAllByRole("list", { name: "资料位置" });
+    expect(positions.map(list => list.textContent)).toEqual(["合成目录附录甲", "合成手册附录乙"]);
+    for (const list of positions) expect(list).toHaveAccessibleDescription(positionHint);
+    expect(log.getByText("附录乙")).toBeVisible();
+    expect(log.getByText("按年度编排。")).not.toBeVisible();
+    const note = log.getByRole("note", { name: "补充建议" });
+    expect(note).toBeVisible();
+    expect(note).toHaveTextContent("DeepSeek 补充建议，需另行核实。");
+    expect(note.textContent).toContain("还需核实年份。\n<em>请看封面。</em>");
+    expect(note).not.toHaveTextContent(/按年度列出附录|附录乙/);
+    await user.click(log.getByText("查看引用资料（1）"));
+    expect(log.getByRole("list", { name: "引用资料" })).toHaveTextContent("[1] 合成索引第一章按年度编排。");
+    expect(log.getByRole("list", { name: "引用资料" })).not.toHaveTextContent("核实年份");
+    expect(note).toBeVisible();
+    expect(log.getByText("附录乙")).toBeVisible();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 test("本机资料模式展示片段与出处，不出现云端选项，资料可折叠", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ library: true, cloud: false })));
   try {
@@ -105,6 +148,7 @@ test("本机资料模式展示片段与出处，不出现云端选项，资料�
       kind: "library", text: "以下为本机资料片段。", sources: [
         { title: "示例读物", location: "第一章", excerpt: "本机合成片段。\n<em>纯文本</em>" },
       ],
+      positions: [{ title: "示例手册", location: "附表三" }],
     });
     const { user } = await start(ask);
     expect(screen.queryByRole("checkbox")).toBeNull();
@@ -118,6 +162,8 @@ test("本机资料模式展示片段与出处，不出现云端选项，资料�
     expect(log.getByText(/本机合成片段/).textContent).toContain("<em>纯文本</em>");
     await user.click(log.getByText("查看本机资料片段（1）"));
     expect(log.getByText(/本机合成片段/)).not.toBeVisible();
+    expect(log.getByText("附表三")).toBeVisible();
+    expect(log.getByRole("list", { name: "资料位置" })).toHaveAccessibleDescription(positionHint);
     expect(screen.queryByText(/DeepSeek/)).toBeNull();
   } finally { vi.unstubAllGlobals(); }
 });
@@ -150,7 +196,7 @@ test.each([
   expect(log.getByText(text)).toBeVisible();
   expect(log.queryByText(/模型生成|DeepSeek 生成/)).toBeNull();
   if (kind === "locate") {
-    await user.click(log.getAllByText("查看来源（1）")[1]);
+    expect(log.getAllByText("查看来源（1）")).toHaveLength(1);
     expect(log.getByText("第二章")).toBeVisible();
     expect(log.getByText("示例记录")).not.toBeVisible();
   }

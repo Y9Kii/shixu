@@ -29,15 +29,20 @@ class DeepSeekFlash:
     def __call__(self, stage, messages, remaining):
         if stage != "answer" or remaining <= 0:
             raise TimeoutError
-        # Refuse a bare chat request, even if a future caller bypasses the reader.
+        # A completed retrieval may yield no evidence. Only request guidance then.
         if [m["role"] for m in messages] != ["system", "user"]:
-            raise ValueError("Missing evidence")
+            raise ValueError("Invalid retrieval request")
         payload = json.loads(messages[1]["content"], object_pairs_hook=_unique)
         cards = payload.get("cards")
-        if (not isinstance(cards, list) or not 1 <= len(cards) <= 5
+        positions = payload.get("positions", [])
+        if (not isinstance(cards, list) or len(cards) > 5
+                or not isinstance(positions, list) or len(positions) > 12
+                or any(not isinstance(p, dict) or set(p) != {"id", "title", "location", "terms", "version"}
+                       for p in positions)
+                or not isinstance(payload.get("question"), str) or not payload["question"].strip()
                 or any(not isinstance(c, dict) or not isinstance(c.get("text"), str)
                        or not c["text"].strip() or "terms" in c for c in cards)):
-            raise ValueError("Missing evidence")
+            raise ValueError("Invalid retrieval request")
         data = dict(model=MODEL, messages=messages, temperature=0, thinking={"type": "disabled"},
                     max_tokens=1024, stream=False, response_format={"type": "json_object"})
         start = time.monotonic()
