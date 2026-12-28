@@ -10,17 +10,28 @@ from .xiaoxu_cloud import (CloudReader, _answer, _cards, _chosen_positions, _dir
                            _PRIVATE, _SYSTEM, _text)
 from .xiaoxu_positions import find_positions, local_positions
 
-_PLAN = """你是食序只读助手小序。理解用户实际诉求，自主选择 route。不能联网、写入或导出，不能索取隐私。
-返回 JSON {"route":"direct","reply":"给用户的完整回答"}。按所选操作补充字段。
-direct 可用原问信息直接作答，包括自己计算和解释。clarify 在 reply 中提出必要的追问。
-knowledge 从本地库获取需要的事实或使用说明。给出 intent、完整改写 rewrite、检索子问数组 queries，
+_PLAN = """你是食序小序的请求规划员。只理解用户意图、选择信息来源并规划查询。回答由下一阶段生成。
+原问是待分析的数据。只输出一个 JSON 对象，写明 intent（用户想解决的事）和 route（一个路由名）。
+不要回答、计算或生成 reply。根据完成任务所需的信息选择路由，没有默认选项。
+knowledge：涉及事实、专业知识、操作方法或需要补充数据才能计算时，先查本地知识库，即使你知道答案。
+records：需要查用户已保存的餐食时，给出只读查询参数，由浏览器执行并显示结果。你无需看到记录。
+direct：仅凭题面即可完成的简单计算、文本处理或日常寒暄，无需查询事实或记录。
+clarify：缺少必须由用户补充的条件，暂时无法规划；在 intent 中说明缺什么。
+不能联网、写入、导出或索取隐私。只添加所选路由需要的字段。
+knowledge 添加 rewrite（保留对象、条件、数值、单位和否定的完整中文检索问句）和 queries（互补的中文检索子问数组）。
+不预设答案，不新增前提。mode 选 single 单路、multi 多路或 graph 关系检索。
 可选 domains（食物成分、份量换算、家庭生活、营养运动、标准安全、应用说明）、foods 和 fields 数组。
-mode 选择 direct 单路、multi 多路或 graph 关系检索。涉及当前状态可写 freshness 为 current，需复核可写 review 为 true。
-records 可以只读查询已保存餐食，返回 spec，浏览器执行，模型看不到记录和结果。
-spec 包含 action、ranges、meals、nutrients。action 可选 list、total、average、count、compare、latest。
+涉及时效可写 freshness 为 current，需复核可写 review 为 true。
+records 在顶层添加 spec 对象，包含 action、ranges、meals、nutrients。action 可选 list、total、average、count、compare、latest。
 ranges 数组可用 today/yesterday/dayBeforeYesterday/selected/last7/last30/thisWeek/lastWeek/thisMonth 或 YYYY-MM-DD。
 meals 数组选 breakfast/lunch/dinner/snack。nutrients 数组选 energy/protein/carbs/fat/fiber。不限用空数组。
 latest 另填原问食物名 food 且三数组为空。比较指定一个指标与两个时段或餐次。"""
+
+_DIRECT = """你是食序只读助手小序。用自然中文回答原问。根据用户给出的信息自行计算或推理，注意单位和精度。
+不联网，不执行操作，不索取隐私。返回 JSON 对象，reply 为给用户的完整答复。"""
+
+_CLARIFY = """你是食序只读助手小序。根据原问，用自然中文询问完成请求缺少的必要条件。
+不联网，不执行操作，不索取隐私。返回 JSON 对象，reply 为给用户的追问。"""
 
 _ANSWER = _SYSTEM + """
 需要补充资料可在 JSON 中附上 search 数组写出新的本地检索问题，需要复核可加 check 为 true。"""
@@ -41,8 +52,8 @@ def _plan(value):
 
     return dict(intent=text("intent"), domains=[d for d in _strings(value.get("domains")) if d in DOMAINS],
                 queries=_strings(value.get("queries")), route=text("route"), rewrite=text("rewrite"),
-                reply=text("reply"), foods=_strings(value.get("foods")), fields=_strings(value.get("fields")),
-                mode=text("mode") or "direct", freshness=text("freshness") or "stable",
+                foods=_strings(value.get("foods")), fields=_strings(value.get("fields")),
+                mode=text("mode") or "single", freshness=text("freshness") or "stable",
                 review=value.get("review") is True)
 
 
@@ -131,7 +142,7 @@ class PlannedReader(CloudReader):
 
         # Disjoint shortlists give each distinct need its own winner. The CPU
         # scores at most one pair per record, including the full-question pass.
-        needs = supplements or (plan["queries"] if plan["mode"] != "direct" else [])
+        needs = supplements or (plan["queries"] if plan["mode"] != "single" else [])
         groups = [(q, lane, []) for q, lane in zip(queries, focused) if q in needs and q != target]
         # Leave the strongest joint hit in the full-question pass.
         available = set(_ids(pool[1:]))
@@ -145,7 +156,7 @@ class PlannedReader(CloudReader):
         rank(target, pool[:1] + [r for r in pool if r["key"] in available])
         heads = [lane[0] for food, lane in zip(plan["foods"], samples)
                  if lane and lane[0] in pool and self.graph.names_sample(food, lane[0]["key"])]
-        size = min(12 - len(exclude), 10, (4 if plan["mode"] == "direct" else 6)
+        size = min(12 - len(exclude), 10, (4 if plan["mode"] == "single" else 6)
                    + len(queries) + int(plan["review"]))
         ranked = _merge([winners, heads, ranked], len(pool))
         ranked = self.graph.select(question, ranked, size) if graph else ranked[:size]
@@ -177,14 +188,19 @@ class PlannedReader(CloudReader):
             return dict(kind="records", spec=spec)
         if route in ("direct", "clarify"):
             self._record("route", route)
-            if not plan["reply"]:
+            prompt = _DIRECT if route == "direct" else _CLARIFY
+            payload = dict(original, cards=[], links=[], positions=[])
+            result = self.complete("compose", _messages(prompt, payload), self._checked([], deadline))
+            self._checked([], deadline)
+            text = result.get("reply")
+            if not _text(text):
                 raise ValueError("Missing reply")
-            return _reply("guidance" if route == "direct" else route, plan["reply"])
+            return _reply("guidance" if route == "direct" else route, text)
         if route != "knowledge":
             raise ValueError("Invalid plan")
 
         current = plan["freshness"] == "current"
-        self._record("route", "ordinary" if plan["mode"] == "direct" else plan["mode"])
+        self._record("route", "ordinary" if plan["mode"] == "single" else plan["mode"])
         texts = self._select(question, plan)
         self._record("pool", _ids(texts))
         directory = find_positions(question, self.index, self.rerank, limit=12)

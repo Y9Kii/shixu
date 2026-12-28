@@ -54,7 +54,7 @@ class PlannerTest(unittest.TestCase):
 
     def test_invalid_or_write_plan_never_falls_through_to_retrieval(self):
         for invalid in [dict(route="write"), dict(route="records", spec={"write": True}),
-                        dict(route="records", spec={"food": "虚构名称"}), dict(route="direct")]:
+                        dict(route="records", spec={"food": "虚构名称"}), dict(reply="没有路由")]:
             self.calls.clear()
             self.answers[0] = invalid
             self.assertEqual(self.reader("只读查询")["kind"], "unknown")
@@ -123,12 +123,32 @@ class PlannerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Catalog(self.rows, {}, hints)
 
-    def test_direct_answers_are_not_parsed_as_calculator_requests(self):
+    def test_direct_answers_are_composed_separately_and_not_parsed_as_calculator_requests(self):
         text = "三组，每组十二个，就是三十六个。\n" + "[说明]" * 60
-        self.answers = [dict(route="direct", reply=text)]
+        self.answers = [dict(route="direct", intent="合计", reply="规划阶段的文字不能当作回答"), dict(reply=text)]
         self.assertEqual(self.reader("三组各有十二个")["text"], text)
-        self.assertEqual(self.calls, [("plan", dict(question="三组各有十二个"))])
+        self.assertEqual(self.calls, [("plan", dict(question="三组各有十二个")),
+                                      ("compose", dict(question="三组各有十二个", cards=[], links=[], positions=[]))])
+        self.assertNotIn("reply", self.trace["plan"])
         self.assertNotIn("retrieve", self.trace)
+
+    def test_same_question_follows_model_choice_including_clarification(self):
+        question = "按这个份量呢"
+        self.answers = [dict(route="clarify", intent="缺少份量"), dict(reply="方便说明份量吗？")]
+        self.assertEqual(self.reader(question), dict(kind="clarify", text="方便说明份量吗？", sources=[]))
+        self.assertEqual([x[0] for x in self.calls], ["plan", "compose"])
+        self.assertNotIn("retrieve", self.trace)
+        self.calls.clear()
+        self.answers = [dict(route="knowledge", mode="single", rewrite="份量说明", queries=["份量"]),
+                        dict(reply="来自资料", sources=[1])]
+        self.assertEqual(self.reader(question)["kind"], "answer")
+        self.assertEqual(self.trace["retrieve"]["target"], "份量说明")
+        self.assertTrue(self.calls[1][1]["cards"])
+
+    def test_no_fallback_to_planner_prose_when_generation_fails(self):
+        self.answers = [dict(route="direct", reply="规划阶段内容"), {}]
+        self.assertEqual(self.reader("问题")["kind"], "unknown")
+        self.assertEqual([x[0] for x in self.calls], ["plan", "compose"])
 
     def test_answer_without_prose_fragments(self):
         self.answers[1] = dict(reply="完整答复", sources=[1, 2, 3, 4, 5, 6, 7])
