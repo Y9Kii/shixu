@@ -161,14 +161,32 @@ class PlannerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Catalog(self.rows, {}, hints)
 
-    def test_short_sources_only_used_for_review(self):
+    def test_short_sources_bind_once_across_plan_and_review(self):
         item = instruction("sum", [23, 12], [])
         self.answers[0].update(math=[item])
         self.answers[1].update(math=[item])
         self.answers.append(dict(guidance="先核对单位"))
         self.reader("23和12")
-        self.assertEqual(self.calls[1][1]["calculations"], [])
-        self.assertEqual(self.calls[2][1]["calculations"], [dict(item, refs=[0, 0], result="35")])
+        for _, payload in self.calls[1:]:
+            self.assertEqual(payload["calculations"], [dict(item, refs=[0, 0], result="35")])
+
+    def test_direct_uses_question_as_sole_source(self):
+        for refs in ([], [0], [0, 0]):
+            with self.subTest(refs=refs):
+                self.calls.clear()
+                item = instruction("sum", [23, 12], refs)
+                self.answers = [dict(route="direct", math=[item]), dict(guidance="合计35")]
+                self.assertEqual(self.reader("23和12相加")["text"], "合计35")
+                self.assertEqual(self.calls[1][1]["calculations"], [dict(item, refs=[0, 0], result="35")])
+                self.assertNotIn("retrieve", self.trace)
+
+    def test_missing_operand_never_yields_a_partial_direct_answer(self):
+        valid = instruction("sum", [23, 12], [])
+        for other in (instruction("sum", [23, 99], []), instruction("sum", [23, 12], [1])):
+            self.calls.clear()
+            self.answers = [dict(route="direct", math=[valid, other])]
+            self.assertEqual(self.reader("23和12")["kind"], "unknown")
+            self.assertEqual(len(self.calls), 1)
 
     def test_strategy_from_host(self):
         with TemporaryDirectory() as root:
