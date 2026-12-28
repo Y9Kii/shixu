@@ -2,13 +2,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, CircleHelp, Package, Sprout, Utensils } from "lucide-react";
 import { BottomSheet } from "../../shared/BottomSheet";
 import { availableMode } from "./ask";
-import { isLocalGuide } from "./operationHelp";
 import type { AskOptions, Reply, SearchMode } from "./types";
 import "./xiaoxu.css";
 
 const examples = [
-  ["今天吃了多少蛋白质？", Utensils],
-  ["近7天的热量怎么样？", CalendarDays],
+  ["今天吃了多少蛋白质？", Utensils, { ranges: ["today"], nutrients: ["protein"] }],
+  ["近7天的热量怎么样？", CalendarDays, { ranges: ["last7"], nutrients: ["energy"] }],
   ["缺项为什么不能算零？", CircleHelp],
   ["包装上每份怎么换算？", Package],
 ] as const;
@@ -48,7 +47,7 @@ function Sources({ sources, mode, library }: {
 function Answer({ question, reply, mode }: Turn) {
   const positionHintId = useId();
   const local = reply.local;
-  const guide = isLocalGuide(reply);
+  const guide = !reply.mode && reply.sources[0]?.title === "食序使用说明";
   const positions = reply.kind === "locate" ? reply.sources : reply.positions;
   return <article className="xiaoxu-turn">
     <p className="xiaoxu-question"><span className="sr-only">你问</span>{question}</p>
@@ -60,7 +59,7 @@ function Answer({ question, reply, mode }: Turn) {
     {reply.mode === "model" && <p className="xiaoxu-attribution">DeepSeek 生成，请核对引用资料。</p>}
     {reply.mode === "synthesis" && <p className="xiaoxu-attribution">本机模型生成，请核对原文。</p>}
     {reply.kind === "library" && <p className="xiaoxu-attribution">本机检索，未调用生成模型。</p>}
-    {reply.kind === "guidance" && <p className="xiaoxu-attribution">资料不足，以下为 DeepSeek 的核实建议。</p>}
+    {reply.kind === "guidance" && <p className="xiaoxu-attribution">DeepSeek 回复，请核对。</p>}
     {guide && <p className="xiaoxu-attribution">本机说明</p>}
     {mode && !guide && reply.kind === "answer" && !reply.mode && <p className="xiaoxu-attribution">本机统计</p>}
     {local && !guide && !reply.mode && reply.kind !== "locate" && <p className="xiaoxu-attribution">
@@ -150,7 +149,7 @@ export function Xiaoxu({ ask }: {
     setStatus("cancelled");
   }
 
-  async function send(value: string) {
+  async function send(value: string, preset?: AskOptions) {
     const question = value.trim();
     if (!question || Array.from(value).length > limit || request.current) return;
     const controller = new AbortController();
@@ -161,13 +160,8 @@ export function Xiaoxu({ ask }: {
     setDraft(value);
     setStatus("pending");
     try {
-      const previous = turns.at(-1);
       const mode: SearchMode | undefined = cloud ? "cloud" : library ? "library" : undefined;
-      const previousLocal = previous?.mode === mode && previous?.reply.kind === "answer" &&
-        !previous.reply.mode && !isLocalGuide(previous.reply);
-      const options: AskOptions | undefined = mode
-        ? previousLocal ? { mode, previous: previous.question } : { mode }
-        : previous?.mode ? undefined : previous?.question;
+      const options = preset ?? (mode ? { mode } : undefined);
       const reply = await ask(question, controller.signal, options);
       if (controller.signal.aborted) return;
       setTurns(previous => [
@@ -184,8 +178,10 @@ export function Xiaoxu({ ask }: {
   }
 
   const suggestions = <div className="xiaoxu-suggestions">
-    {(cloud ? examples.slice(2) : examples).map(([question, Icon]) => <button key={question} type="button"
-      disabled={pending} onClick={() => void send(question)}>
+    {(cloud ? examples.slice(2) : examples).map(([question, Icon, shortcut]) => <button key={question} type="button"
+      disabled={pending} onClick={() => void send(question, shortcut ? {
+        local: { action: "total", ranges: [...shortcut.ranges], meals: [], nutrients: [...shortcut.nutrients] },
+      } : undefined)}>
       <Icon aria-hidden="true" /><span>{question}</span><ArrowUpRight aria-hidden="true" />
     </button>)}
   </div>;
@@ -199,9 +195,9 @@ export function Xiaoxu({ ask }: {
       onClose={() => { cancel(); setCloud(false); setAvailable(undefined); setOpen(false); }}>
       <div className="xiaoxu-feed" ref={feed} role="region" aria-label="小序对话" tabIndex={0}>
         {!hasAnswers && <>
-          <p className="xiaoxu-intro">{cloud ? "先在本机查资料，不联网搜索。个人记录由本机统计。"
-            : library ? "记录在本机统计。通用问题可查阅本机资料。"
-            : "记录在本机统计。通用问题会发给食序服务，请别填个人信息。"}</p>
+          <p className="xiaoxu-intro">{cloud ? "DeepSeek 理解本次问题，个人记录只在本机统计。"
+            : library ? "使用快捷按钮查统计，输入文字查本机资料。"
+            : "使用快捷按钮查统计。输入的问题会发给食序服务，请勿填写个人信息。"}</p>
           {suggestions}
         </>}
         <div role="log" aria-label="最近的问答">
@@ -222,7 +218,7 @@ export function Xiaoxu({ ask }: {
               onChange={event => setCloud(event.target.checked)} />
             本次对话使用 DeepSeek
           </label>
-          {cloud && <p id={noticeId}>每题最多调用 DeepSeek 3 次，可能分别计费。发送通用原问或独立子句、累计最多十二条不同的获准片段和出处，按需附定位索引、本题中间推算和待复核草稿。资料不足时也可能调用。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。</p>}
+          {cloud && <p id={noticeId}>每题最多调用 DeepSeek 3 次，可能分别计费。会发送当前输入全文，包括你填写的用餐细节。按需发送最多十二条获准资料及出处、定位索引、本题推算和草稿。不联网搜索。已保存的餐食、档案、设置和对话历史不上传。请勿填写身份信息、病史或密钥。</p>}
         </>}
         <div className="xiaoxu-caption">
           <label htmlFor={questionId}>{hasAnswers ? "继续提问" : "你的问题"}</label>

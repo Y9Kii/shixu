@@ -42,20 +42,10 @@ class KnowledgeGraphTest(unittest.TestCase):
         self.assertEqual([r["key"] for r in result], ["A", "0", "1", "B", "C"])
         self.assertEqual(graph.select("只有一个对象灰云号", ranked), ranked[:5])
 
-    def test_route_by_structure_and_graph_distance_instead_of_length(self):
-        for question in (
-            "灰云号停靠星沙港吗？", "请用通俗易懂的语言简要介绍灰云号的停靠地点。",
-            "2024版每100克星豆含多少星粉？", "GB 9999-2026 在哪里查？", "月轮线是什么？",
-            "星豆属于哪种食材？", "星粉比例是多少？", "星粉的百分比是多少？",
-        ):
-            with self.subTest(question=question):
-                self.assertFalse(self.graph.is_complex(question))
-        for question in (
-            "灰云号到蓝站", "低雾高光", "月豆和星豆哪个好？", "云谷与月豆能一起用吗？",
-            "每100g和每30g", "2022、2025版", "V1 对 V2", "停哪里，几点走？",
-        ):
-            with self.subTest(question=question):
-                self.assertTrue(self.graph.is_complex(question))
+    def test_graph_endpoints_use_actual_entities_only(self):
+        for text in ("请对比两种版本", "2022、2025版", "每100g和每30g", "灰云号和灰云号"):
+            self.assertFalse(self.graph.has_endpoints(text))
+        self.assertTrue(self.graph.has_endpoints("灰云号到蓝站"))
 
     def test_hybrid_seed_finds_bridge_then_terminal_mention(self):
         index = HybridIndex(self.rows, lambda texts: [[1.0] for _ in texts])
@@ -85,8 +75,8 @@ class KnowledgeGraphTest(unittest.TestCase):
         self.assertEqual(self.graph.expand(question, self.rows), ([], []))
 
     def test_alias_normalization_and_identifier_boundary(self):
-        self.assertTrue(self.graph.is_complex("ｓＸ－１到蓝站"))
-        self.assertFalse(self.graph.is_complex("SX-10到蓝站"))
+        self.assertTrue(self.graph.has_endpoints("ｓＸ－１到蓝站"))
+        self.assertFalse(self.graph.has_endpoints("SX-10到蓝站"))
         self.assertEqual(self.graph.expand("SX-10", []), ([], []))
         self.assertEqual(self.graph.expand("ｓＸ－１", [], limit=1)[0], self.rows[:1])
 
@@ -94,7 +84,7 @@ class KnowledgeGraphTest(unittest.TestCase):
         rows = [*self.rows, _row("E", "星沙基地位于蓝松站附近。"),
                 _row("F", "月轮线和灰云号分别绘在图的两角。")]
         graph = KnowledgeGraph(rows, [*self.edges, _edge("E", "星沙", "基地", "蓝松站")])
-        self.assertFalse(graph.is_complex("星沙港在哪里？"))
+        self.assertFalse(graph.has_endpoints("星沙港在哪里？"))
         paths = graph.paths("月轮线与灰云号", [rows[0], rows[2], rows[5]])
         self.assertEqual({frozenset(_keys(p)) for p in paths},
                          {frozenset("AF"), frozenset("CF")})

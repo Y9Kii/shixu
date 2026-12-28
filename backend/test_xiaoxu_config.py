@@ -69,7 +69,9 @@ class HostConfigTest(unittest.TestCase):
         with patch.object(config, "load_bge_encoder", return_value=encode), \
                 patch("backend.xiaoxu_flash.DeepSeekFlash") as flash:
             reader = config.from_environment()
-        flash.assert_called_once_with("synthetic-placeholder")
+        flash.assert_called_once_with("synthetic-placeholder", planned=True)
+        self.addCleanup(reader.catalog.close)
+        self.assertTrue(reader.use_cross)
         flash.return_value.assert_not_called()
         self.assertIs(reader.complete, flash.return_value)
         self.assertFalse(reader.remote_positions)

@@ -90,9 +90,14 @@ class CloudReaderTest(unittest.TestCase):
         self.assertEqual(result["mode"], "model")
         self.assertEqual(result["text"], "蓝线通往灯塔。[1]")
         self.assertEqual(result["sources"][0]["excerpt"], _ROWS[0]["text"])
-        self.assertEqual(self.trace["route"], "ordinary")
+        self.assertEqual(self.trace["route"], "library")
         handler.assert_called_once()
         self.assertEqual(usage.call_args.args[:2], ("answer", {"prompt_tokens": 10, "total_tokens": 20}))
+
+    def test_sensitive_inputs_are_never_passed_to_a_remote_reader(self):
+        for text in ("我的体重是六十公斤", "身 高 175 cm", "我叫某人", "密 码：伪造凭证"):
+            self.assertEqual(self.reader(text)["kind"], "clarify")
+        self.complete.assert_not_called()
 
     def test_graph_bridges_are_reranked_and_only_selected_ids_are_sent(self):
         self.index.search_all.side_effect = lambda *a, **k: [] if k["kind"] == "terms" else [_ROWS[0]]
@@ -100,7 +105,7 @@ class CloudReaderTest(unittest.TestCase):
         self.complete.return_value = {"claims": [{"text": "灯塔在蓝线终点附近，毗邻港口。",
             "supports": [{"id": 2, "quote": "灯塔毗邻港口"}, {"id": 1, "quote": "蓝线通往灯塔"}]}]}
         result = self.reader(question)
-        self.assertEqual(self.trace["route"], "graph")
+        self.assertEqual(self.trace["route"], "library")
         self.assertEqual(self.trace["pool"], ["private-A"])
         self.assertEqual(self.trace["selected"], ["private-A", "private-B"])
         self.rank.assert_called_once_with(question, _ROWS, limit=2)
@@ -188,10 +193,10 @@ class CloudReaderTest(unittest.TestCase):
         payload = json.loads(self.complete.call_args.args[1][-1]["content"])
         self.assertEqual(payload["cards"], cloud._cards([samples[1]]))
         self.reader("银星豆的星尘有多少？")
-        self.assertEqual(self.trace["route"], "ordinary")
+        self.assertEqual(self.trace["route"], "library")
         self.assertEqual(self.trace["selected"], ["a"])
         self.reader("银星豆的星尘和金星豆的月尘分别有多少？")
-        self.assertEqual(self.trace["route"], "graph")
+        self.assertEqual(self.trace["route"], "library")
         self.assertEqual(self.trace["selected"], ["a", "b"])
 
     def test_edition_year_unit_spelling_and_audience_no_longer_cancel_an_answer(self):

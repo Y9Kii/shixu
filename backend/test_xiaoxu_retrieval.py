@@ -44,11 +44,19 @@ class HybridIndexTest(unittest.TestCase):
                 encode.assert_not_called()
 
     def test_only_approved_context_is_encoded_once_for_the_whole_index(self):
-        body = _record("internal-body", text="先看图例。\n" + "绕过蓝点。" * 120 + "仅限白天。")
+        sentence = "绕过蓝点。"
+        body = _record("internal-body", text="先看图例。\n" + sentence * 120 + "仅限白天。")
         locator = _record("internal-locator", terms="自拟词 蓝点")
         encode = Mock(side_effect=_constant)
         index = HybridIndex([locator, body, body], encode)
-        encode.assert_called_once_with(["虚构星图\nV3\n附图\n游客\n" + body["text"], "虚构星图\nV3\n自拟词 蓝点"])
+        # The 288-character windows break at sentences and repeat the preceding sentence.
+        header = "虚构星图\nV3\n附图\n游客\n"
+        encode.assert_called_once_with([
+            header + "先看图例。\n" + sentence * 56,
+            header + sentence + "\n" + sentence * 57,
+            header + sentence + "\n" + sentence * 7 + "仅限白天。",
+            "虚构星图\nV3\n自拟词 蓝点",
+        ])
         self.assertCountEqual(index.search_all(["蓝点"]), [body, locator])
         self.assertEqual(encode.call_count, 2)
 

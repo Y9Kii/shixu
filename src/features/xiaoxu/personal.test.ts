@@ -15,8 +15,12 @@ function record(date: string, facts: Partial<Record<CoreKey, number>>, changes: 
   return { id: date + input.name, input, consumed: normalizeIntake(input), revision: 1, createdAt: "", updatedAt: "" };
 }
 
-function ask(question: string, ...records: MealRecord[]) {
-  return personalAnswer(question, { today, selectedDate, records, settings: { dailyEnergyTarget: null } });
+function query(action: string, ranges: string[], nutrients: string[] = [], meals: string[] = []) {
+  return { action, ranges, nutrients, meals };
+}
+
+function ask(spec: unknown, ...records: MealRecord[]) {
+  return personalAnswer(spec, { today, selectedDate, records, settings: { dailyEnergyTarget: null } });
 }
 
 test("用当天已保存的食用量而非标注值或页面选中日，全程只读不联网", () => {
@@ -26,10 +30,10 @@ test("用当天已保存的食用量而非标注值或页面选中日，全程�
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   try {
-    const result = ask("今天吃了多少蛋白质？", meal, other);
-    expect(result?.text).toContain("蛋白质 12.8 克");
-    expect(result?.sources[0].location).toContain(today);
-    expect(ask("这天热量如何", meal, other)?.text).toContain("热量 123 千卡");
+    const result = ask(query("total", ["today"], ["protein"]), meal, other);
+    expect(result.text).toContain("蛋白质 12.8 克");
+    expect(result.sources[0].location).toContain(today);
+    expect(ask(query("total", ["selected"], ["energy"]), meal, other).text).toContain("热量 123 千卡");
     expect(fetch).not.toHaveBeenCalled();
     expect([meal, other]).toEqual(before);
   } finally {
@@ -41,24 +45,24 @@ test("闰日的餐次和餐名只来自指定日，按餐次筛选不借用全�
   const breakfast = record(yesterday, { protein: 6 }, { name: "早餐", mealType: "breakfast", items: [newFoodItem("虚构甲")] });
   const lunch = record(yesterday, { protein: 17 }, { name: "虚构乙" });
   const rows = [breakfast, lunch, record(today, { protein: 80 }, { name: "虚构丙" })];
-  const result = ask("昨天我吃了什么", ...rows);
-  expect(result?.text).toContain(yesterday);
-  expect(result?.text).toContain("早餐 · 虚构甲");
-  expect(result?.text).toContain("午餐 · 虚构乙");
-  expect(result?.text).not.toContain("虚构丙");
-  expect(ask("昨天早餐蛋白质多少克？", ...rows)?.text).toContain("蛋白质 6 克");
-  expect(ask("昨天晚餐热量多少", ...rows)?.text).toContain("没有餐食记录");
+  const result = ask(query("list", ["yesterday"]), ...rows);
+  expect(result.text).toContain(yesterday);
+  expect(result.text).toContain("早餐 · 虚构甲");
+  expect(result.text).toContain("午餐 · 虚构乙");
+  expect(result.text).not.toContain("虚构丙");
+  expect(ask(query("total", ["yesterday"], ["protein"], ["breakfast"]), ...rows).text).toContain("蛋白质 6 克");
+  expect(ask(query("total", ["yesterday"], ["energy"], ["dinner"]), ...rows).text).toContain("没有餐食记录");
 });
 
 test("分开未记录、未知、已知零值、微小正数、部分和估算", () => {
   const meal = record(today, { protein: 0, carbs: 0.02 });
   meal.consumed.protein.source = "estimate";
-  expect(ask("今天吃了什么")?.text).toContain("没有餐食记录");
-  expect(ask("近7天的热量怎么样？")?.text).toContain("没有餐食记录");
-  expect(ask("我的脂肪摄入量是多少？", meal)?.kind).toBe("clarify");
-  expect(ask("今天的脂肪", meal)?.text).toContain("脂肪 未知");
-  expect(ask("今天的碳水", meal)?.text).toContain("不足 0.1 克");
-  expect(ask("今天的蛋白质", meal, record(today, {}, { name: "未知餐" }))?.text)
+  expect(ask(query("list", ["today"])).text).toContain("没有餐食记录");
+  expect(ask(query("total", ["last7"], ["energy"])).text).toContain("没有餐食记录");
+  expect(ask(query("total", [], ["fat"]), meal).kind).toBe("clarify");
+  expect(ask(query("total", ["today"], ["fat"]), meal).text).toContain("脂肪 未知");
+  expect(ask(query("total", ["today"], ["carbs"]), meal).text).toContain("不足 0.1 克");
+  expect(ask(query("total", ["today"], ["protein"]), meal, record(today, {}, { name: "未知餐" })).text)
     .toContain("蛋白质 0 克（已知小计 · 含估算）");
 });
 
@@ -68,21 +72,21 @@ test("近 7 天包含今天及第七天，日均仅使用该项完整的记录�
   partial.consumed.energy.source = "estimate";
   const first = record("2028-02-24", { energy: 400, protein: 15 });
   const outside = record("2028-02-23", { energy: 100 });
-  const result = ask("近 7 天的热量怎么样？", partial, first, outside);
-  expect(result?.sources[0].location).toBe("2028-02-24 至 2028-03-01");
-  expect(result?.text).toContain("已记录 2 天，未记录 5 天");
-  expect(result?.text).toContain("已知累计 600 千卡（含估算），1 天数据不全");
-  expect(result?.text).toContain("完整记录日均 400 千卡（1 天）");
-  expect(ask("最近一周蛋白质", partial, first)?.text).toContain("完整记录日均 11 克（2 天）");
+  const result = ask(query("average", ["last7"], ["energy"]), partial, first, outside);
+  expect(result.sources[0].location).toBe("2028-02-24 至 2028-03-01");
+  expect(result.text).toContain("已记录 2 天，未记录 5 天");
+  expect(result.text).toContain("已知累计 600 千卡（含估算），1 天数据不全");
+  expect(result.text).toContain("完整记录日均 400 千卡（1 天）");
+  expect(ask(query("average", ["last7"], ["protein"]), partial, first).text).toContain("完整记录日均 11 克（2 天）");
 });
 
 test("近 30 天按独立天数算日均，完整日估算在累计和日均都标记", () => {
   const meal = record(selectedDate, { carbs: 20 });
   meal.consumed.carbs.source = "estimate";
-  const result = ask("近30天的日均碳水", meal, record(today, { carbs: 30 }), record(today, { carbs: 10 }, { name: "加餐" }));
-  expect(result?.sources[0].location).toBe("2028-02-01 至 2028-03-01");
-  expect(result?.text).toContain("碳水已知累计 60 克（含估算）");
-  expect(result?.text).toContain("完整记录日均 30 克（2 天，含估算）");
+  const result = ask(query("average", ["last30"], ["carbs"]), meal, record(today, { carbs: 30 }), record(today, { carbs: 10 }, { name: "加餐" }));
+  expect(result.sources[0].location).toBe("2028-02-01 至 2028-03-01");
+  expect(result.text).toContain("碳水已知累计 60 克（含估算）");
+  expect(result.text).toContain("完整记录日均 30 克（2 天，含估算）");
 });
 
 test("仅微量不冒充零，跨天未知单独标记，未记餐日不算缺项", () => {
@@ -98,48 +102,96 @@ test("仅微量不冒充零，跨天未知单独标记，未记餐日不算缺�
   });
   if (preview.status !== "ready") throw Error("测试样品未通过核对");
   const trace = record(today, {}, { items: [{ ...newFoodItem("虚构甲"), quantity, label: preview.label }] });
-  expect(ask("今天的膳食纤维", trace)?.text).toContain("膳食纤维 微量。");
-  expect(ask("近七天纤维", trace)?.text).not.toContain("另有缺项");
-  const result = ask("近七天纤维", trace, record(yesterday, {}));
-  expect(result?.text).toContain("微量（另有缺项）");
-  expect(result?.text).toContain("无法算日均");
-  expect(ask("今天纤维", trace, record(today, { fiber: 1 }))?.text).toContain("另含微量");
+  expect(ask(query("total", ["today"], ["fiber"]), trace).text).toContain("膳食纤维 微量。");
+  expect(ask(query("average", ["last7"], ["fiber"]), trace).text).not.toContain("另有缺项");
+  const result = ask(query("average", ["last7"], ["fiber"]), trace, record(yesterday, {}));
+  expect(result.text).toContain("微量（另有缺项）");
+  expect(result.text).toContain("无法算日均");
+  expect(ask(query("total", ["today"], ["fiber"]), trace, record(today, { fiber: 1 })).text).toContain("另含微量");
 });
 
-test.each([
-  "上周热量多少？", "上一周吃了什么？", "我吃了多少蛋白质", "近 7 天的早餐热量",
-  "今天和昨天的热量差多少", "昨天上午热量", "今天这碗面吃了多少蛋白质", "2028-02-31吃了什么", "今天摄入了多少钠",
-])("不把不支持或不明确的查询换成整日或滚动统计 %s", question => {
-  expect(ask(question, record(today, { energy: 450 }))?.kind).toBe("clarify");
-});
-
-test.each([
-  "历史统计里的完整记录日均怎么算？", "缺项为什么不能算零？", "包装上每份怎么换算？",
-  "我吃了半包，包装上每份怎么换算？", "吃了半包怎么填？", "我一天要摄入多少蛋白质？",
-  "如何查看近 7 天的热量？", "今天该吃多少蛋白质？", "我每天需要多少蛋白质", "怎么记录昨天的早餐？",
-])("普通知识或使用问题交还上层检索 %s", question => {
-  expect(ask(question, record(today, { energy: 450 }))).toBeNull();
-});
-
-test("混合问题仅回答记录，不推断摄入充足", () => {
-  const result = ask("小序，我今天吃了多少蛋白质，够了吗？", record(today, { protein: 15 }));
-  expect(result?.text).toContain("蛋白质 15 克");
-  expect(result?.text).toContain("无法据此判断摄入是否充足");
-});
-
-test("数值溢出时不返回无限值或擅自使用部分记录", () => {
-  const a = record(today, { energy: Number.MAX_VALUE });
-  expect(ask("今天热量", a, { ...a, id: "other" })?.kind).toBe("unknown");
-});
-
-test("单项供能不展示整餐热量，明确并列时才分项回答", () => {
-  const meal = record(today, { energy: 600, protein: 10 });
-  for (const q of ["今天蛋白质的热量是多少？", "今天吃的蛋白质有多少千卡？"]) {
-    const result = ask(q, meal);
-    expect(result?.kind).toBe("clarify");
-    expect(result?.text).not.toContain("600");
+test("拒绝问句、缺失字段、越界和矛盾的查询，校验前不读取记录", () => {
+  const valid = query("total", ["today"], ["energy"]);
+  const latest = query("latest", []);
+  const read = vi.fn(() => [record(today, { energy: 450 })]);
+  for (const spec of [
+    null, "今天吃了多少热量", {}, { action: "list", ranges: ["today"] }, { ...valid, action: "delete" },
+    { ...valid, ranges: "today" }, { ...valid, meals: [null] }, { ...valid, nutrients: [{}] },
+    { ...valid, food: "虚构甲" }, { ...valid, filter: "任意过滤" }, { ...valid, meals: ["toString"] },
+    { ...valid, ranges: ["2028-02-31"] }, { ...valid, ranges: ["2028-2-29"] }, { ...valid, ranges: ["今天"] },
+    { ...valid, ranges: ["last7", "today"] }, { ...valid, ranges: ["today", "yesterday"] },
+    { ...valid, ranges: ["today", "today", "today"] }, { ...valid, ranges: ["2028-01-01", "today"] },
+    { ...valid, meals: ["lunch", "snack"] }, { ...valid, nutrients: ["energy", "energy"] },
+    { ...valid, nutrients: ["protein", "sodium"] }, { ...valid, nutrients: [] },
+    { ...valid, action: "count" }, query("average", []), query("compare", ["today"], ["energy"]),
+    query("compare", ["today", today], ["energy"]), query("compare", ["today", "yesterday"], ["fat", "fiber"]),
+    query("compare", ["today"], ["energy"], ["breakfast", "lunch", "snack"]),
+    latest, { ...latest, food: " \u200b " }, { ...latest, food: "虚构甲", ranges: ["today"] },
+  ]) {
+    const reply = personalAnswer(spec, { today, selectedDate, get records() { return read(); }, settings: { dailyEnergyTarget: null } });
+    expect(reply, JSON.stringify(spec)).toMatchObject({ kind: "clarify", sources: [] });
   }
-  const reply = ask("今天热量和蛋白质各是多少？", meal);
-  expect(reply?.text).toContain("热量 600 千卡");
-  expect(reply?.text).toContain("蛋白质 10 克");
+  expect(read).not.toHaveBeenCalled();
+});
+
+test("按日期和餐次计数，支持跨闰日的明确起止，不列出无关餐食", () => {
+  const rows = [
+    record("2028-02-28", { energy: 100 }, { name: "虚构甲" }), record(yesterday, { energy: 70 }),
+    record(yesterday, { energy: 10 }), record(today, { energy: 500 }, { mealType: "snack" }),
+  ];
+  const result = ask(query("count", ["dayBeforeYesterday", yesterday]), ...rows);
+  expect(result.text).toContain("2028-02-28 至 2028-02-29");
+  expect(result.text).toContain("共 3 条记录，覆盖 2 个餐次");
+  expect(result.text).not.toMatch(/虚构甲|热量/);
+  expect(ask(query("total", ["thisWeek"], ["energy"], ["lunch"]), ...rows).text).toContain("已知累计 180 千卡");
+  expect(ask(query("total", ["thisMonth"], ["energy"]), ...rows).text).toContain("已知累计 500 千卡");
+  expect(ask(query("list", ["lastWeek"]), ...rows)).toMatchObject({ kind: "answer", text: expect.stringContaining("没有餐食记录") });
+});
+
+test("本月超过统计窗口时不截掉第一天，不把空记录当成少了一天", () => {
+  const context = { today: "2028-03-31", selectedDate, records: [record(today, { energy: 100 })], settings: { dailyEnergyTarget: null } };
+  const total = query("total", ["thisMonth"], ["energy"]);
+  expect(personalAnswer(total, context)).toMatchObject({ kind: "clarify", text: expect.stringContaining("30 天") });
+  expect(personalAnswer(total, { ...context, records: [] }).kind).toBe("answer");
+  expect(personalAnswer(query("count", ["thisMonth"]), context).text).toContain("已记录 1 天，未记录 30 天");
+});
+
+test("并列指标分开计算，数值溢出时不返回无限值或擅自使用部分记录", () => {
+  const reply = ask(query("total", ["today"], ["energy", "protein"]), record(today, { energy: 600, protein: 10 }));
+  expect(reply.text).toContain("热量 600 千卡");
+  expect(reply.text).toContain("蛋白质 10 克");
+  const a = record(today, { energy: Number.MAX_VALUE });
+  expect(ask(query("total", ["today"], ["energy"]), a, { ...a, id: "other" }).kind).toBe("unknown");
+});
+
+test("比较日期和餐次时按参数顺序配对，缺项和缺餐不算零", () => {
+  const rows = [record(yesterday, { energy: 103 }), record(today, { energy: 111, protein: 8 }),
+    record(today, { energy: 62, protein: 0 }, { mealType: "breakfast" })];
+  const paired = ask(query("compare", ["yesterday", "today"], ["energy"], ["lunch", "breakfast"]), ...rows);
+  expect(paired.text).toContain("相差 41 千卡");
+  expect(ask(query("compare", ["today"], ["protein"], ["breakfast", "lunch"]), ...rows).text).toContain("相差 8 克");
+  const week = ask(query("compare", ["thisWeek", "thisMonth"], ["energy"]), ...rows);
+  expect(week.text).toContain("已知累计");
+  expect(week.text).toContain("完整记录日均");
+  expect(week.text).toContain("相差 35 千卡");
+  for (const spec of [query("compare", ["today", "yesterday"], ["protein"]),
+    query("compare", ["today"], ["energy"], ["lunch", "dinner"])]) {
+    const reply = ask(spec, ...rows);
+    expect(reply.text).toContain("不能判断高低或差值");
+    expect(reply.text).not.toMatch(/相差|更高|更低/);
+  }
+});
+
+test("最近一次按完整餐名或食物名查询，忽略未来日期，不用录入时间猜同日先后", () => {
+  const rows = [record(yesterday, {}, { name: "虚构甲", mealType: "snack" }),
+    record(today, {}, { name: "虚构甲", mealType: "breakfast" }),
+    record(today, {}, { items: [newFoodItem("虚构甲")] }),
+    record("2028-03-02", {}, { name: "虚构甲", mealType: "dinner" })];
+  const latest = { ...query("latest", []), food: "虚构甲" };
+  const reply = ask(latest, ...rows);
+  expect(reply.text).toContain(today);
+  expect(reply.text).toContain("早餐、午餐");
+  expect(reply.text).not.toMatch(/晚餐|加餐/);
+  expect(ask({ ...latest, food: "虚构" }, ...rows).text).toContain("没有完全匹配");
+  expect(ask(latest)).toMatchObject({ kind: "answer", text: expect.stringContaining("没有餐食记录") });
 });

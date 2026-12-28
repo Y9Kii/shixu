@@ -140,11 +140,11 @@ def from_environment():
     if not verify(entries):
         raise ValueError("Corpus changed during indexing")
 
-    if strategy and remote:
+    if remote:
         from .xiaoxu_plan import PlannedReader
         return PlannedReader(index, verify, DeepSeekFlash(key, planned=True), graph=graph,
                              rerank=rerank, remote_positions=remote_positions,
-                             catalog=catalog, use_cross=strategy == "cross")
+                             catalog=catalog, use_cross=strategy != "hybrid")
     catalog.close()
-    return CloudReader(index, verify, DeepSeekFlash(key) if remote else None,
+    return CloudReader(index, verify, None,
                        graph=graph, rerank=rerank, remote_positions=remote_positions)

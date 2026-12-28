@@ -22,7 +22,7 @@ it("本机资料入口先在浏览器查个人统计，通用问题只把本次�
     const dialog = within(await screen.findByRole("dialog", { name: "问问小序" }));
     await dialog.findByText("仅查本机资料，不调用生成模型。");
     const input = dialog.getByRole("textbox");
-    await user.type(input, "今天热量多少？{Enter}");
+    await user.click(dialog.getByRole("button", { name: "近7天的热量怎么样？" }));
     expect(dialog.getByRole("log")).toHaveTextContent("102.4 千卡");
     expect(fetch).toHaveBeenCalledTimes(1);
     await user.type(input, "什么是已知小计？{Enter}");
@@ -47,7 +47,7 @@ it("从饮食进入小序查真实统计口径，退出再记餐，草稿页不�
     const button = await screen.findByRole("button", {name: "小序"});
     await user.click(button);
     const dialog = await screen.findByRole("dialog",{name:"问问小序"});
-    await user.type(within(dialog).getByRole("textbox"), "今天热量多少？{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "近7天的热量怎么样？" }));
     const answer = await within(dialog).findByRole("log");
     expect(answer).toHaveTextContent("102.4 千卡");
     expect(answer).toHaveTextContent("已知小计");
