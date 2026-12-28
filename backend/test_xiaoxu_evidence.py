@@ -14,18 +14,13 @@ def doc(key):
 class EvidenceTests(unittest.TestCase):
     def test_derivation_without_document_id_stays_uncited(self):
         calc = "按所给条件，十二个一组，三组一共三十六个。"
-        reply = _answer(dict(claims=[dict(text=calc, supports=[])]), [])
+        reply = _answer(dict(reply=calc), [])
         self.assertEqual(reply, dict(kind="guidance", text=calc, sources=[]))
 
     def test_no_invented_citation_or_loss_of_independent_ideas(self):
-        data = dict(claims=[
-            dict(text="请先核实数量。", supports=[dict(id=20)]),
-            dict(text="甲的长度为三厘米。", supports=[dict(id=1)]),
-            dict(text="共三十六个。"),
-        ], guidance="请先核实数量。")
-        result = _answer(data, [doc("甲")])
-        self.assertEqual(result["text"], "甲的长度为三厘米。[1]")
-        self.assertEqual(result["guidance"], "请先核实数量。\n共三十六个。")
+        text = "请先核实数量。甲的长度为三厘米。共三十六个。"
+        result = _answer(dict(reply=text, sources=[20, 1, 1]), [doc("甲")])
+        self.assertEqual(result["text"], text)
         self.assertEqual(len(result["sources"]), 1)
 
     def test_hybrid_and_cross_encoder_both_influence_selection(self):
