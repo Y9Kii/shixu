@@ -16,6 +16,16 @@ def _constant(texts):
 
 
 class HybridIndexTest(unittest.TestCase):
+    def test_spoken_digits_match_quoted_codes_without_changing_evidence(self):
+        prose = _record("A", text="星图第 6 页，角度 8.6")
+        symbol = _record("B", text="图例符号「６」")
+        code = _record("C", text="区域代码 “38”")
+        index = HybridIndex([prose, symbol, code], _constant)
+        self.assertEqual(index.search_all(["六"], 1), [symbol])
+        self.assertEqual(index.search_all(["三八"], 1), [code])
+        self.assertEqual(index.search_all(["38"], 1), [code])
+        self.assertEqual(index.search_all(["八"], 1), [code])
+
     def test_validate_all_records_before_encoding(self):
         body = _record("A", text="合成说明")
         for invalid in (

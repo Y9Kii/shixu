@@ -1,4 +1,4 @@
-import { personalAnswer } from "./personal";
+import { personalAnswer, requestedQuestion } from "./personal";
 import type { AskOptions, Reply, SearchMode } from "./types";
 
 type Context = Parameters<typeof personalAnswer>[1];
@@ -142,16 +142,18 @@ export async function askXiaoxu(
   question: string, signal: AbortSignal, context: Context, options?: AskOptions,
 ): Promise<Reply> {
   signal.throwIfAborted();
-  const q = question.trim();
-  if (!q || Array.from(q).length > 300) {
+  const original = question.trim();
+  if (!original || Array.from(original).length > 300) {
     return { kind: "clarify", text: "请用 1 到 300 个字描述一个问题。", sources: [] };
   }
+  const q = typeof options === "object" ? requestedQuestion(original) : original;
+  if (!q) return { kind: "clarify", text: "没有查询个人记录。请单独说明想问的通用问题。", sources: [] };
   const compact = q.normalize("NFKC").replace(/\s+/g, "");
   if (typeof options === "object") {
-    if (privateDetails(compact)) {
+    if (privateDetails(compact) || (q !== original && privateDetails(original.normalize("NFKC").replace(/\s+/g, "")))) {
       return { kind: "clarify", text: "请去掉个人信息或用餐细节再提问。", sources: [] };
     }
-    if (options.previous) {
+    if (q === original && options.previous) {
       const follow = followUp(q, options.previous, context);
       if (follow) return follow;
     }

@@ -61,9 +61,21 @@ def _vectors(encode, texts, dimension=None):
     return rows
 
 
+_DIGIT_NAMES = str.maketrans("0123456789", "零一二三四五六七八九")
+_QUOTED_DIGITS = re.compile(r"""[“「『‘"']\s*([0-9]+)\s*[”」』’"']""")
+
+
+def _index_tokens(text):
+    yield from _tokens(text)
+    # A quoted digit string can name a symbol or code. Index its spoken form
+    # without converting measurements, page numbers or the evidence itself.
+    for digits in _QUOTED_DIGITS.findall(unicodedata.normalize("NFKC", text)):
+        yield from _tokens(digits.translate(_DIGIT_NAMES))
+
+
 def _postings(texts):
     """Precompute each token's BM25 contribution, k1=1.2 and b=0.75."""
-    counts = [Counter(_tokens(text)) for text in texts]
+    counts = [Counter(_index_tokens(text)) for text in texts]
     average = sum(count.total() for count in counts) / len(counts) or 1
     df = Counter(term for count in counts for term in count)
     idf = {term: math.log1p((len(counts) - n + 0.5) / (n + 0.5)) for term, n in df.items()}
