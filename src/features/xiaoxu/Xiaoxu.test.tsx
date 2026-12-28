@@ -39,7 +39,7 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
     await user.click(button(question));
     await user.click(check());
     expect(ask).toHaveBeenCalledTimes(1);
-    const notice = /原问、最多五条获准片段和出处将发给 DeepSeek，按需附定位索引。资料不足时也会调用，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。/;
+    const notice = /每题最多调用 DeepSeek 3 次，可能分别计费。发送通用原问或独立子句、累计最多十二条不同的获准片段和出处，按需附定位索引、本题中间推算和待复核草稿。资料不足时也可能调用。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。/;
     expect(field()).toHaveAccessibleDescription(notice);
     expect(check()).toHaveAccessibleDescription(notice);
     await user.type(field(), "已知小计是什么？{Enter}");
@@ -54,6 +54,24 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
     await user.click(button("小序"));
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(3);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test("本机说明与统计分别标注，操作指引不作为下一次统计的上下文", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
+  try {
+    const ask = vi.fn<Ask>().mockResolvedValueOnce({
+      kind: "answer", text: "点「再记一次」。", sources: [{ title: "食序使用说明", location: "饮食记录" }],
+    }).mockResolvedValueOnce(answer);
+    const { user } = await start(ask);
+    await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
+    await user.type(field(), "昨天的午餐怎么复制？{Enter}");
+    const log = within(screen.getByRole("log"));
+    expect(log.getByText("本机说明")).toBeVisible();
+    expect(log.queryByText(/本机统计|DeepSeek 生成/)).toBeNull();
+    await user.type(field(), "今天热量多少？{Enter}");
+    expect(ask).toHaveBeenLastCalledWith("今天热量多少？", expect.any(AbortSignal), { mode: "cloud" });
+    expect(log.getByText("本机统计")).toBeVisible();
   } finally { vi.unstubAllGlobals(); }
 });
 

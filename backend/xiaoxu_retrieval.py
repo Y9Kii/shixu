@@ -96,34 +96,36 @@ def _rrf(votes, scores):
         votes[index] += 1 / (60 + rank)
 
 
-def _search_text(record):
+def _search_text(record, hints=None):
     # Both channels use the same permission-limited projection. Keep the original intact.
     fields = (("title", "version", "location", "audience", "text") if "text" in record
               else ("title", "version", "terms"))
-    return "\n".join(record[name] for name in fields)
+    parts = [record[name] for name in fields]
+    if hints and record["key"] in hints:
+        parts.append(hints[record["key"]])
+    return "\n".join(parts)
 
 
 class HybridIndex:
     """Share one encoding and postings index across mixed or typed searches."""
 
-    def __init__(self, entries: list[dict], encode: Encoder):
+    def __init__(self, entries: list[dict], encode: Encoder, *, hints=None):
         records = _snapshot(entries)  # Validate the entire input before any encoding.
         self._records = [records[key] for key in sorted(records)]
-        texts = [_search_text(row) for row in self._records]
+        texts = [_search_text(row, hints) for row in self._records]
         self._encode = encode
         self._postings = _postings(texts) if texts else {}
         self._vectors = _vectors(encode, texts) if texts else []
 
-    def search_all(self, queries: list[str], limit: int = 20, *, kind=None) -> list[dict]:
-        """Limit the ranking domain before fusion, never after the top-k cut."""
+    def _ranks(self, queries, kind):
         if kind not in (None, "text", "terms"):
             raise ValueError("Invalid retrieval kind")
         indices = [i for i, record in enumerate(self._records) if kind is None or kind in record]
         unique = list(dict.fromkeys(q.strip() for q in queries if q.strip()))
-        if not indices or limit <= 0 or not unique:
+        if not indices or not unique:
             return []
         vectors = _vectors(self._encode, unique, len(self._vectors[0]))
-        votes = Counter()
+        lanes = []
         for query, vector in zip(unique, vectors):
             sparse = Counter()
             for token in dict.fromkeys(_tokens(query)):
@@ -131,7 +133,33 @@ class HybridIndex:
                     if kind is None or kind in self._records[i]:
                         sparse[i] += score
             dense = {i: math.sumprod(self._vectors[i], vector) for i in indices}
+            lanes.append((sparse, dense))
+        return lanes
+
+    def _top(self, votes, limit):
+        ids = sorted(votes, key=lambda i: (-votes[i], i))
+        return [self._records[i].copy() for i in ids[:limit]]
+
+    def search_all(self, queries: list[str], limit: int = 20, *, kind=None) -> list[dict]:
+        """Limit the ranking domain before fusion, never after the top-k cut."""
+        if limit <= 0:
+            return []
+        votes = Counter()
+        for sparse, dense in self._ranks(queries, kind):
             _rrf(votes, sparse)
             _rrf(votes, dense)
-        ranked = sorted(votes, key=lambda i: (-votes[i], i))
-        return [self._records[i].copy() for i in ranked[:limit]]
+        return self._top(votes, limit)
+
+    def lanes(self, queries, scope, limit=20):
+        """One encoding per unique query. Keep both unfiltered and domain-specific ranks."""
+        combined = Counter()
+        focused = []
+        for sparse, dense in self._ranks(queries, "text"):
+            channel = Counter()
+            for scores in (sparse, dense):
+                _rrf(combined, scores)
+                if scope:
+                    scores = {i: v for i, v in scores.items() if self._records[i]["key"] in scope}
+                _rrf(channel, scores)
+            focused.append(self._top(channel, limit))
+        return self._top(combined, limit), focused

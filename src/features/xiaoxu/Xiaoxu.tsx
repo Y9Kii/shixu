@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, CircleHelp, Package, Sprout, Utensils } from "lucide-react";
 import { BottomSheet } from "../../shared/BottomSheet";
 import { availableMode } from "./ask";
+import { isLocalGuide } from "./operationHelp";
 import type { AskOptions, Reply, SearchMode } from "./types";
 import "./xiaoxu.css";
 
@@ -47,6 +48,7 @@ function Sources({ sources, mode, library }: {
 function Answer({ question, reply, mode }: Turn) {
   const positionHintId = useId();
   const local = reply.local;
+  const guide = isLocalGuide(reply);
   const positions = reply.kind === "locate" ? reply.sources : reply.positions;
   return <article className="xiaoxu-turn">
     <p className="xiaoxu-question"><span className="sr-only">你问</span>{question}</p>
@@ -59,8 +61,9 @@ function Answer({ question, reply, mode }: Turn) {
     {reply.mode === "synthesis" && <p className="xiaoxu-attribution">本机模型生成，请核对原文。</p>}
     {reply.kind === "library" && <p className="xiaoxu-attribution">本机检索，未调用生成模型。</p>}
     {reply.kind === "guidance" && <p className="xiaoxu-attribution">资料不足，以下为 DeepSeek 的核实建议。</p>}
-    {mode && reply.kind === "answer" && !reply.mode && <p className="xiaoxu-attribution">本机统计</p>}
-    {local && !reply.mode && reply.kind !== "locate" && <p className="xiaoxu-attribution">
+    {guide && <p className="xiaoxu-attribution">本机说明</p>}
+    {mode && !guide && reply.kind === "answer" && !reply.mode && <p className="xiaoxu-attribution">本机统计</p>}
+    {local && !guide && !reply.mode && reply.kind !== "locate" && <p className="xiaoxu-attribution">
       {reply.kind === "safety" ? "安全提醒"
         : reply.kind === "clarify" ? "请补充信息" : "资料说明"}
     </p>}
@@ -160,7 +163,8 @@ export function Xiaoxu({ ask }: {
     try {
       const previous = turns.at(-1);
       const mode: SearchMode | undefined = cloud ? "cloud" : library ? "library" : undefined;
-      const previousLocal = previous?.mode === mode && previous?.reply.kind === "answer" && !previous.reply.mode;
+      const previousLocal = previous?.mode === mode && previous?.reply.kind === "answer" &&
+        !previous.reply.mode && !isLocalGuide(previous.reply);
       const options: AskOptions | undefined = mode
         ? previousLocal ? { mode, previous: previous.question } : { mode }
         : previous?.mode ? undefined : previous?.question;
@@ -218,7 +222,7 @@ export function Xiaoxu({ ask }: {
               onChange={event => setCloud(event.target.checked)} />
             本次对话使用 DeepSeek
           </label>
-          {cloud && <p id={noticeId}>原问、最多五条获准片段和出处将发给 DeepSeek，按需附定位索引。资料不足时也会调用，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。</p>}
+          {cloud && <p id={noticeId}>每题最多调用 DeepSeek 3 次，可能分别计费。发送通用原问或独立子句、累计最多十二条不同的获准片段和出处，按需附定位索引、本题中间推算和待复核草稿。资料不足时也可能调用。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。</p>}
         </>}
         <div className="xiaoxu-caption">
           <label htmlFor={questionId}>{hasAnswers ? "继续提问" : "你的问题"}</label>

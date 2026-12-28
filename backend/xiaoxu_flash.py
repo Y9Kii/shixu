@@ -19,7 +19,8 @@ def _unique(items):
 
 
 class DeepSeekFlash:
-    def __init__(self, key, *, usage=None, transport=None):
+    def __init__(self, key, *, usage=None, transport=None, planned=False):
+        self._planned = planned
         if not key or not key.strip() or not key.isascii() or not key.isprintable():
             raise ValueError("需要已配置的服务端密钥")
         self._key = key.strip()
@@ -27,15 +28,18 @@ class DeepSeekFlash:
         self._transport = transport
 
     def __call__(self, stage, messages, remaining):
-        if stage != "answer" or remaining <= 0:
+        stages = ("plan", "compose", "review") if self._planned else ("answer",)
+        if stage not in stages or remaining <= 0:
             raise TimeoutError
-        # A completed retrieval may yield no evidence. Only request guidance then.
+        # Only the trusted reader can supply messages. Never include a search plugin.
         if [m["role"] for m in messages] != ["system", "user"]:
             raise ValueError("Invalid retrieval request")
         payload = json.loads(messages[1]["content"], object_pairs_hook=_unique)
-        cards = payload.get("cards")
+        if stage == "plan" and set(payload) != {"question"}:
+            raise ValueError("Planning only consumes a question")
+        cards = [] if stage == "plan" else payload.get("cards")
         positions = payload.get("positions", [])
-        if (not isinstance(cards, list) or len(cards) > 5
+        if (not isinstance(cards, list) or len(cards) > (12 if self._planned else 5)
                 or not isinstance(positions, list) or len(positions) > 12
                 or any(not isinstance(p, dict) or set(p) != {"id", "title", "location", "terms", "version"}
                        for p in positions)
@@ -47,7 +51,7 @@ class DeepSeekFlash:
                     max_tokens=1024, stream=False, response_format={"type": "json_object"})
         start = time.monotonic()
         try:
-            # At most one request per question. A response timeout is not grounds to submit twice.
+            # At most one request per stage. A response timeout is not grounds to submit twice.
             with httpx.Client(transport=self._transport, trust_env=False, follow_redirects=False,
                               timeout=remaining) as client:
                 response = client.post(_ENDPOINT, headers={"Authorization": "Bearer " + self._key}, json=data)
