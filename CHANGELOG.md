@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-28
+
+[安装、验证与回退](docs/releases/1.5.1.md) · [完整变更](https://github.com/Y9Kii/shixu/compare/v1.5.0...v1.5.1)
+
+- Docker 轻量版继续使用 `latest`。新增 `rag` 镜像，内置公开资料、向量模型与交叉编码重排，部署者只需提供自己的 DeepSeek API Key。
+- 提供[来源登记](docker/rag/SOURCES.md)、[模型许可](docker/rag/MODELS.md)和断网容器验证。国标仅含自拟定位，不随包分发标准原文。小序资料不用于记餐营养计算。
+- 记录库和备份格式不变。切换镜像时保留项目名、原卷并先核对备份。
+
 ## [1.5.0] - 2026-12-28
 
 [本版说明、验证与回退](docs/releases/1.5.0.md) · [完整变更](https://github.com/Y9Kii/shixu/compare/v1.4.0...v1.5.0)

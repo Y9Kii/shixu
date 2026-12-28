@@ -18,7 +18,7 @@ jobs:
   image:
     name: Build, reload and verify offline OCR
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -73,12 +73,55 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
+      - name: Extend the tested image with the public RAG bundle
+        run: |
+          set -euo pipefail
+          echo "9f8757ef22efabe9f85f41e21699c54bd4de52ba1a7a7ec00c1ea81f08130859  docker/rag/corpus.json" | sha256sum -c -
+          docker build -f docker/Dockerfile.rag -t shixu:rag-local .
+          test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' shixu:rag-local)" = "$GITHUB_SHA"
+          docker save shixu:rag-local | gzip -1 > shixu-rag-linux-amd64.tar.gz
+          sha256sum shixu-rag-linux-amd64.tar.gz > RAG-SHA256SUMS
+          docker image rm shixu:rag-local
+          docker load -i shixu-rag-linux-amd64.tar.gz
+      - name: Verify the RAG container offline with real CPU models and simulated Flash
+        env:
+          DEEPSEEK_API_KEY: test-only-not-a-real-key
+          SHIXU_RAG_IMAGE: shixu:rag-local
+        run: |
+          set -euo pipefail
+          docker compose -f compose.yaml -f compose.rag.yaml config --quiet
+          if timeout 20 docker run --rm --network none shixu:rag-local >missing-key.log 2>&1; then exit 1; fi
+          grep -q 'Set DEEPSEEK_API_KEY' missing-key.log
+          docker run -d --name shixu-rag --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m \
+            --cap-drop ALL --security-opt no-new-privileges -e DEEPSEEK_API_KEY shixu:rag-local
+          trap 'docker logs --tail 40 shixu-rag; docker rm -fv shixu-rag' EXIT
+          for i in {1..180}; do
+            state=$(docker inspect -f '{{.State.Status}}:{{.State.Health.Status}}' shixu-rag)
+            case "$state" in
+              running:healthy) break ;;
+              running:starting) sleep 2 ;;
+              *) exit 1 ;;
+            esac
+          done
+          test "$state" = running:healthy
+          docker exec shixu-rag sh -ec 'test "$(id -u)" != 0 && test -s /usr/share/doc/shixu/rag/SOURCES.md && test ! -e /srv/shixu/corpus.json'
+          docker exec -i shixu-rag python -B - < docker/test-rag.py
+      - if: github.event_name == 'release' && !github.event.release.prerelease
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shixu-rag-linux-amd64
+          path: |
+            shixu-rag-linux-amd64.tar.gz
+            RAG-SHA256SUMS
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
 
   publish:
     needs: image
     if: github.event_name == 'release' && !github.event.release.prerelease && github.repository == 'Y9Kii/shixu'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     permissions:
       contents: read
       actions: read
@@ -96,13 +139,23 @@ jobs:
           sha256sum -c SHA256SUMS
           docker load -i shixu-linux-amd64.tar.gz
           test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' shixu:local)" = "$GITHUB_SHA"
-      - name: Push the tested archive to GHCR
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n shixu-rag-linux-amd64
+          sha256sum -c RAG-SHA256SUMS
+          docker load -i shixu-rag-linux-amd64.tar.gz
+          test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' shixu:rag-local)" = "$GITHUB_SHA"
+      - name: Push both tested archives to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for tag in "$GITHUB_REF_NAME" "sha-$GITHUB_SHA" latest; do
-            docker tag shixu:local "ghcr.io/y9kii/shixu:$tag"
-            docker push "ghcr.io/y9kii/shixu:$tag"
+          push_image() {
+            docker tag "shixu:$1" "ghcr.io/y9kii/shixu:$2"
+            docker push "ghcr.io/y9kii/shixu:$2"
+          }
+          for tag in "$GITHUB_REF_NAME" "sha-$GITHUB_SHA"; do
+            push_image local "$tag"
+            push_image rag-local "${tag}-rag"
           done
+          push_image rag-local rag
+          push_image local latest

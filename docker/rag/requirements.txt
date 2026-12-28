@@ -1,0 +1,5 @@
+# CPython 3.13, Linux/amd64. Use the official CPU wheel, not CUDA packages.
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl#sha256=fc57e4c0ab24a187090e631e778c9519cdd3ed2ebf8950444e3daa8648ee2595
+transformers==5.27.1
+tokenizers==0.23.3
+numpy==2.5.1

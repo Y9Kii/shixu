@@ -18,6 +18,10 @@
 
 其他开发依赖遵循各安装包的原许可；分发额外依赖、修改字体或替换素材时，应一并检查并保留对应声明。MIT授权不改变外部模型提供商的API服务条款，也不提供其密钥或付费额度。
 
+## 小序 RAG 版
+
+[公开知识清单及来源](docker/rag/SOURCES.md)包含 USDA FoodData Central 公开样品、行政文件和项目自行整理的事实说明及定位。仅用于只读问答。历史食材目录与本清单分开管理。RAG 版含[向量模型和重排器的上游说明及许可](docker/rag/MODELS.md)，镜像内位于 `/usr/share/doc/shixu/rag/`。Python 包保留各自的授权文件。用户自行向 DeepSeek 申请密钥并承担用量费用。
+
 ## 独立浏览器OCR实验
 
 experiments/browser-ocr为独立包，依赖不进入产品根package。SDK/OpenCV发布包声明Apache-2.0，ONNX Runtime Web声明MIT；以各安装包完整版权、NOTICE及许可为准。上游为[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)、[OpenCV.js打包项目](https://github.com/TechStark/opencv-js)、[ONNX Runtime](https://github.com/microsoft/onnxruntime)。固定版本见该目录package-lock.json。

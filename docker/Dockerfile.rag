@@ -1,0 +1,19 @@
+# Extend the exact lightweight image built and tested from the same commit.
+FROM shixu:local
+USER root
+RUN --mount=type=bind,source=docker/rag/requirements.txt,target=/tmp/requirements.txt \
+    python -m pip install --no-cache-dir --only-binary=:all: -r /tmp/requirements.txt && python -m pip check
+RUN --mount=type=bind,source=docker/rag/fetch.py,target=/tmp/fetch.py \
+    python - < /tmp/fetch.py
+COPY docker/rag/licenses/ /usr/share/doc/shixu/rag/licenses/
+COPY docker/rag/MODELS.md docker/rag/SOURCES.md /usr/share/doc/shixu/rag/
+COPY docker/rag/corpus.json /opt/shixu/corpus.json
+ENV SHIXU_XIAOXU_CORPUS=/opt/shixu/corpus.json \
+    SHIXU_XIAOXU_ENCODER=/opt/shixu/bge \
+    SHIXU_XIAOXU_RERANKER=/opt/shixu/rerank \
+    SHIXU_XIAOXU_PLANNING=cross \
+    HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 HF_HOME=/tmp/hf \
+    TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
+USER www-data
+HEALTHCHECK --start-period=5m --interval=10s --timeout=4s --retries=6 CMD wget -q -O /dev/null http://127.0.0.1/api/ai-status || exit 1
+ENTRYPOINT ["/bin/sh", "-ec", ": \"${DEEPSEEK_API_KEY:?Set DEEPSEEK_API_KEY at runtime for the RAG image}\"; exec python entry.py"]

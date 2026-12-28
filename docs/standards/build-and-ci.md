@@ -2,6 +2,10 @@
 
 ## Docker 镜像
 
+自 v1.5.1 起，默认 Dockerfile 继续产出轻量版。第二个[构建文件](../../docker/Dockerfile.rag)使用[独立白名单](../../docker/Dockerfile.rag.dockerignore)，基于已验证的本地轻量镜像，安装 CPU 依赖、校验模型文件和公开清单。密钥仅在启动时注入。镜像差异、同卷升级和本机构建见 [README](../../README.md#docker-即用版)。
+
+CI 重载两版归档。RAG 版禁用外部网络，检查缺密钥退出、完整启动及服务能力，再用[合成服务响应](../../docker/test-rag.py)核对真实编码、召回、重排和来源。仅正式发布时短期保存并校验 RAG 归档，用同一份镜像推送 `v版本-rag`、`sha-完整提交-rag` 与 `rag`。轻量版的三个标签不变。
+
 从 v1.3.0 起，使用[对应版本的镜像或源码](../../README.md#docker-即用版)。历史镜像和旧安装归档仍含当时的参考目录。发布前检查镜像层及导出内容，确认未带入旧库和个人资料。
 
 **端口与数据**　默认只绑定回环地址。可设置 SHIXU_PORT 更换端口。固定 Compose 项目名和 records 持久卷，严禁删除卷或只换镜像回退数据。旧浏览器需先导出，见[数据库迁移和停写回退](../architecture/fastapi-sqlite.md)。
