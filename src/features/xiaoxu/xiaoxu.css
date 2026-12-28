@@ -177,7 +177,7 @@
   height: 20px;
   accent-color: var(--sx-brand-primary);
 }
-.xiaoxu-compose .xiaoxu-cloud + p:not(:empty) { margin: 0 0 8px; }
+.xiaoxu-compose > p:not([role]):not(:empty) { margin: 0 0 8px; }
 .xiaoxu-caption {
   display: flex;
   justify-content: space-between;

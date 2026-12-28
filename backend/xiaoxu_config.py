@@ -66,12 +66,18 @@ def _read_corpus(path):
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).digest()
     data = json.loads(raw, object_pairs_hook=_unique_fields)
-    if (not isinstance(data, dict) or data.keys() != {"version", "allow_remote", "entries"}
-            or type(data["version"]) is not int or data["version"] != 1
-            or data["allow_remote"] is not True
+    if (not isinstance(data, dict) or type(data.get('version')) is not int
+            or data["version"] != 2 or data.keys() - {"measurements"} != {"version", "allow_remote", "entries", "relations"}
+            or not isinstance(data.get("measurements", {}), dict)
+            or type(data["allow_remote"]) is not bool or not isinstance(data["relations"], list)
             or not isinstance(data["entries"], list) or not data["entries"]):
-        raise ValueError("Expected an explicitly approved version 1 corpus")
-    approved = _snapshot(data["entries"])
+        raise ValueError("Expected a version 2 corpus with explicit permissions")
+    from .xiaoxu_cloud import _HELP
+
+    entries = [*data["entries"], *_HELP]
+    approved = _snapshot(entries)
+    if len(approved) != len(entries):
+        raise ValueError("Duplicate or reserved key")
 
     def verify(rows: list[dict]) -> bool:
         if not isinstance(rows, list) or any(
@@ -85,7 +91,7 @@ def _read_corpus(path):
         except OSError:
             return False
 
-    return data["entries"], verify
+    return entries, verify, data["allow_remote"], data["relations"], data.get("measurements", {})
 
 
 def from_environment():
@@ -93,13 +99,16 @@ def from_environment():
     source = os.getenv("SHIXU_XIAOXU_CORPUS")
     if not source:
         return None
-    entries, verify = _read_corpus(Path(source).absolute())
+    entries, verify, remote, relations, measurements = _read_corpus(Path(source).absolute())
     directory = os.getenv("SHIXU_XIAOXU_ENCODER", "").strip()
-    key = os.getenv("DEEPSEEK_API_KEY", "").strip()
-    if not directory or not key:
-        raise ValueError("Configure SHIXU_XIAOXU_ENCODER and DEEPSEEK_API_KEY")
+    weights = os.getenv("SHIXU_XIAOXU_RERANKER", "").strip()
+    key = os.getenv("DEEPSEEK_API_KEY", "").strip() if remote else None
+    if not directory or not weights or (remote and not key):
+        raise ValueError("Configure local encoder, reranker and a server key for remote use")
     from .xiaoxu_cloud import CloudReader, _cards
     from .xiaoxu_flash import DeepSeekFlash
+    from .xiaoxu_graph import KnowledgeGraph
+    from .xiaoxu_rerank import load_reranker
 
     # Fail during configuration, before loading a model or exposing a partial index.
     for number, item in enumerate(entries, 1):
@@ -107,8 +116,11 @@ def from_environment():
             _cards([item])
         except ValueError:
             raise ValueError(f"Invalid source metadata or content at entry {number}") from None
+    graph = KnowledgeGraph(entries, relations, measurements)
+    rerank = load_reranker(weights)
     index = HybridIndex(entries, load_bge_encoder(directory))
     if not verify(entries):
         raise ValueError("Corpus changed during indexing")
 
-    return CloudReader(index, verify, DeepSeekFlash(key))
+    return CloudReader(index, verify, DeepSeekFlash(key) if remote else None,
+                       graph=graph, rerank=rerank)

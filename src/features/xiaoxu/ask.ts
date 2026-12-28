@@ -1,5 +1,5 @@
 import { personalAnswer } from "./personal";
-import type { AskOptions, Reply } from "./types";
+import type { AskOptions, Reply, SearchMode } from "./types";
 
 type Context = Parameters<typeof personalAnswer>[1];
 const unavailable = "暂时没能查到资料，请稍后重试。你的记餐记录没有变化。";
@@ -16,85 +16,53 @@ function validCitations(text: string, count: number) {
     cited.size === count && [...cited].every(index => index <= count);
 }
 
-function localPart(question: string, context: Context, mixed: boolean): Reply {
-  // Only parse text the user entered. The server cannot choose a date, record or operation.
-  if (mixed) {
-    const parts = question.split(/[，,？?。；;\n]/u).map(part => part.trim()).filter(Boolean);
-    if (parts.length > 1) {
-      const results = parts.map(part => personalAnswer(part, context)).filter(part => part !== null);
-      if (results.length === 1) return results[0];
-    }
-  }
-  return personalAnswer(question, context) ??
-    { kind: "clarify", text: "请单独说明想查的日期和营养项，例如“今天的热量多少？”", sources: [] };
-}
-
-function withoutExplanation(local: Reply): Reply {
-  return { ...local, text: local.text + "\n通用问题暂时没有足够的依据。" };
-}
-
-function parseReply(data: unknown, question: string, cloudContext?: Context): Reply {
+function parseReply(data: unknown, requested?: SearchMode): Reply {
   if (!data || typeof data !== "object") throw new Error(unavailable);
-  const { kind, mode, text, sources, includeLocal } = data as Record<string, unknown>;
-  if (!Array.isArray(sources)) throw new Error(unavailable);
-  // Rebuild local from the original question, never copy a server-provided result or query.
-  const withLocal = (reply: Reply): Reply =>
-    cloudContext && (includeLocal === true || kind === "mixed")
-      ? { ...reply, local: localPart(question, cloudContext, true) }
-      : reply;
-  if (mode === "model") {
-    if (!cloudContext || kind !== "answer" || !isText(text, 4096)) throw new Error(unavailable);
-    // Attached material may include excerpts and location-only entries. References in the prose are optional.
-    const materials = sources.map(source => {
-      if (typeof source?.title !== "string" || !source.title.trim() ||
-          typeof source.location !== "string" || !source.location.trim() ||
-          (source.excerpt !== undefined && typeof source.excerpt !== "string")) {
-        throw new Error(unavailable);
-      }
-      const { title, location, excerpt } = source;
-      return excerpt?.trim() ? { title, location, excerpt } : { title, location };
-    });
-    return withLocal({ kind, mode, text, sources: materials });
-  }
-  if (sources.length > 5 ||
+  const { kind, mode, text, sources } = data as Record<string, unknown>;
+  if (!Array.isArray(sources) || sources.length > 5 ||
       sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
     throw new Error(unavailable);
   }
-  if (mode === "synthesis") {
-    if ((kind !== "answer" && !(cloudContext && kind === "mixed")) || !isText(text, 4096) || !sources.length ||
-        sources.some(source => !isText(source.excerpt, 4096)) || !validCitations(text, sources.length)) {
+  const hasExcerpts = sources.length > 0 && sources.every(source =>
+    isText(source.excerpt, 4096) && Object.keys(source).length === 3);
+  // Only an explicitly requested generator may answer, with a complete citation map.
+  if (mode === "model" || mode === "synthesis") {
+    if (kind !== "answer" || requested !== (mode === "model" ? "cloud" : undefined) ||
+        !isText(text, 4096) || !hasExcerpts || !validCitations(text, sources.length)) {
       throw new Error(unavailable);
     }
-    return withLocal({ kind: "answer", mode, text, sources });
-  }
-  if (cloudContext && mode === undefined && !sources.length) {
-    if (kind === "personal") return localPart(question, cloudContext, false);
-    if (kind === "mixed" || (kind === "unknown" && includeLocal === true)) {
-      return withoutExplanation(localPart(question, cloudContext, true));
-    }
+    return { kind, mode, text, sources };
   }
   if (mode !== undefined || !isText(text, 300)) throw new Error(unavailable);
-  if (kind === "answer" && sources.length === 1 && sources[0].excerpt === text) return withLocal({ kind, text, sources });
+  if (requested === "library" && kind === "library" && hasExcerpts) return { kind, text, sources };
+  if (!requested && kind === "answer" && sources.length === 1 && sources[0].excerpt === text) {
+    return { kind, text, sources };
+  }
   if (kind === "locate" && sources.length && sources.every(source =>
-    source.title === sources[0].title && Object.keys(source).length === 2)) return withLocal({ kind, text, sources });
-  if (cloudContext && kind === "chat" && !sources.length) return { kind, text, sources };
-  if ((kind === "clarify" || kind === "unknown" || kind === "safety") && !sources.length) return withLocal({ kind, text, sources });
+    Object.keys(source).length === 2 && (requested || source.title === sources[0].title))) {
+    return { kind, text, sources };
+  }
+  if ((kind === "clarify" || kind === "unknown" || kind === "safety") && !sources.length) {
+    return { kind, text, sources };
+  }
   throw new Error(unavailable);
 }
 
-export async function cloudAvailable(signal: AbortSignal): Promise<boolean> {
+export async function availableMode(signal: AbortSignal): Promise<SearchMode | undefined> {
   try {
     const response = await fetch("/api/xiaoxu/capabilities", {
       method: "GET", signal, cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
     });
-    return response.ok && response.headers.get("content-type")?.includes("application/json") === true &&
-      (await response.json())?.cloud === true;
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
+    const data = await response.json();
+    if (data?.cloud === false && data.library === true) return "library";
+    if (data?.cloud === true && (data.library === undefined || data.library === false)) return "cloud";
   } catch {
-    return false;
+    // The original offline service remains available when no capability can be verified.
   }
 }
 
-async function lookup(question: string, signal: AbortSignal, cloudContext?: Context): Promise<Reply> {
+async function lookup(question: string, signal: AbortSignal, mode?: SearchMode): Promise<Reply> {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal.throwIfAborted();
@@ -105,14 +73,14 @@ async function lookup(question: string, signal: AbortSignal, cloudContext?: Cont
       method: "POST", cache: "no-store", redirect: "error", signal: controller.signal,
       headers: { "Content-Type": "application/json" },
       referrerPolicy: "no-referrer",
-      body: JSON.stringify(cloudContext ? { question, mode: "cloud" } : { question }),
+      body: JSON.stringify({ question, mode }),
     });
     if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(unavailable);
     }
     const data: unknown = await response.json();
     controller.signal.throwIfAborted();
-    return parseReply(data, question, cloudContext);
+    return parseReply(data, mode);
   } catch {
     signal.throwIfAborted();
     throw new Error(unavailable);
@@ -151,6 +119,12 @@ function privateDetails(compact: string) {
     meal.test(value) || namedMeal.test(value) || mealEntry.test(value);
 }
 
+function personalLookup(question: string, context: Context) {
+  // Publication dates are not record filters. Leave the actual search question intact.
+  const withoutEdition = question.replace(/\d{4}\s*(?:年|[-/年]\d{1,2}[-/月]\d{1,2}日?)\s*(?=版|发布|修订|生效|实施)/g, "");
+  return personalAnswer(withoutEdition, context);
+}
+
 export async function askXiaoxu(
   question: string, signal: AbortSignal, context: Context, options?: AskOptions,
 ): Promise<Reply> {
@@ -160,19 +134,32 @@ export async function askXiaoxu(
     return { kind: "clarify", text: "请用 1 到 300 个字描述一个问题。", sources: [] };
   }
   const compact = q.normalize("NFKC").replace(/\s+/g, "");
-  if (typeof options === "object" && options.mode === "cloud") {
+  if (typeof options === "object") {
     if (privateDetails(compact)) {
-      return { kind: "clarify", text: "请去掉个人信息或用餐细节再发送，或关闭 DeepSeek 在本机提问。", sources: [] };
+      return { kind: "clarify", text: "请去掉个人信息或用餐细节再提问。", sources: [] };
     }
-    try {
-      return await lookup(q, signal, context);
-    } catch (error) {
-      signal.throwIfAborted();
-      // On transport failure or invalid citations, preserve an unambiguous local statistic.
-      const local = localPart(q, context, true);
-      if (local.kind === "answer" && /[，,？?。；;\n]\s*\S/u.test(q)) return withoutExplanation(local);
-      throw error;
+    if (options.previous) {
+      const follow = followUp(q, options.previous, context);
+      if (follow) return follow;
     }
+    const local = personalLookup(q, context);
+    if (local?.kind === "answer") return local;
+    // Keep a mixed question on device even when the personal clause comes last.
+    const parts = q.split(/[，,？?。；;\n]/u).map(part => part.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      const personal = parts.map(part => personalLookup(part, context)).filter(part => part !== null);
+      if (personal.length === 1 && personal[0].kind === "answer") {
+        return { ...personal[0], text: personal[0].text + "\n其他问题请去掉个人信息后单独问。" };
+      }
+      if (personal.length) {
+        return { kind: "clarify", text: "请把个人记录和其他问题分开问。", sources: [] };
+      }
+    }
+    if (local) return local;
+    if (/(?:我|本人)(?:的|今天|昨天|前天|最近){0,2}(?:餐食|饮食|早餐|午餐|晚餐|记录|摄入|吃|喝)/.test(compact)) {
+      return { kind: "clarify", text: "请把个人记录和其他问题分开问。", sources: [] };
+    }
+    return lookup(q, signal, options.mode);
   }
   if (/过敏|致敏|保证安全|交叉接触|诊断|确诊|治疗|用药|处方|药量|停药/.test(compact)) {
     return { kind: "safety", text: "我不能凭饮食记录或标签保证食用安全，也不能作诊断或给出治疗方案。", sources: [] };

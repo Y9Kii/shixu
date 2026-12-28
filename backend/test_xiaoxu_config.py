@@ -19,11 +19,14 @@ class HostConfigTest(unittest.TestCase):
         self.path = root / "synthetic.json"
         self.settings = {"SHIXU_XIAOXU_CORPUS": str(self.path),
                          "SHIXU_XIAOXU_ENCODER": str(root),
+                         "SHIXU_XIAOXU_RERANKER": str(root),
                          "DEEPSEEK_API_KEY": "synthetic-placeholder"}
         self.getenv = self.enterContext(patch.object(config.os, "getenv", side_effect=self.settings.get))
         meta = dict(title="虚构航线", version="修订版", location="路线图", audience="学员")
         self.rows = [dict(meta, key="A", text="蓝线通往灯塔。"), dict(meta, key="B", terms="灯塔")]
-        self.corpus = dict(version=1, allow_remote=True, entries=self.rows)
+        self.corpus = dict(version=2, allow_remote=True, entries=self.rows, relations=[])
+        self.rerank = self.enterContext(patch("backend.xiaoxu_rerank.load_reranker",
+                                             return_value=lambda question, rows, limit: rows[:limit]))
         self.path.write_text(json.dumps(self.corpus), encoding="utf-8")
 
     def test_default_does_not_read_other_settings_or_load_models(self):
@@ -35,8 +38,9 @@ class HostConfigTest(unittest.TestCase):
     def test_refuse_unapproved_or_malformed_corpus_before_loading_encoder(self):
         invalid = [
             {"version": 1, "entries": self.rows},
-            dict(self.corpus, version=True), dict(self.corpus, version=2),
-            dict(self.corpus, allow_remote=1), dict(self.corpus, allow_remote=False),
+            dict(self.corpus, version=True), dict(self.corpus, version=1),
+            dict(self.corpus, allow_remote=1), dict(self.corpus, relations=[{}]),
+            dict(self.corpus, relations=None), dict(self.corpus, entries=self.rows * 2),
             dict(self.corpus, unexpected="extra"), dict(self.corpus, entries=[]),
             dict(self.corpus, entries=[self.rows[0], dict(self.rows[1], text="混放")]),
             dict(self.corpus, entries=[dict(self.rows[0], title="很长" * 50)]),
@@ -52,7 +56,7 @@ class HostConfigTest(unittest.TestCase):
 
     def test_explicit_config_needs_both_local_encoder_and_dedicated_key(self):
         with patch.object(config, "load_bge_encoder") as load:
-            for name in ("SHIXU_XIAOXU_ENCODER", "DEEPSEEK_API_KEY"):
+            for name in ("SHIXU_XIAOXU_ENCODER", "SHIXU_XIAOXU_RERANKER", "DEEPSEEK_API_KEY"):
                 with patch.dict(self.settings, {name: " "}):
                     with self.assertRaises(ValueError):
                         config.from_environment()
@@ -67,12 +71,13 @@ class HostConfigTest(unittest.TestCase):
         flash.return_value.assert_not_called()
         self.assertIs(reader.complete, flash.return_value)
         rows = reader.index.search_all(["灯塔"])
-        self.assertCountEqual(rows, self.rows)
+        self.assertCountEqual([row for row in rows if not row["key"].startswith("APP-")], self.rows)
+        self.rerank.assert_called_once()
         self.assertTrue(reader.verify([]))
         self.assertTrue(reader.verify(rows[::-1]))
 
     def test_verify_requires_original_bytes_and_exact_rows_including_metadata(self):
-        rows, verify = config._read_corpus(self.path)
+        rows, verify, _, _, _ = config._read_corpus(self.path)
         for change in ({"text": "后改"}, {"location": "附表"}, {"key": "other"}, {"key": []}):
             self.assertFalse(verify([dict(rows[0], **change)]))
         self.assertFalse(verify([{"key": "A"}]))
@@ -85,6 +90,16 @@ class HostConfigTest(unittest.TestCase):
         self.assertTrue(verify(rows))
         self.path.unlink()
         self.assertFalse(verify([]))
+
+    def test_local_library_keeps_private_data_offline_even_if_a_key_exists(self):
+        self.path.write_text(json.dumps(dict(self.corpus, allow_remote=False)), encoding="utf-8")
+        with patch.object(config, "load_bge_encoder", return_value=lambda batch: [[1] for _ in batch]), \
+                patch("backend.xiaoxu_flash.DeepSeekFlash") as flash:
+            reader = config.from_environment()
+        self.assertTrue(reader.local_only)
+        self.assertIsNone(reader.complete)
+        flash.assert_not_called()
+        self.assertNotIn(call("DEEPSEEK_API_KEY", ""), self.getenv.call_args_list)
 
     def test_detect_revocation_during_startup(self):
         def encode(batch):
@@ -157,6 +172,18 @@ class CloudApiTest(unittest.TestCase):
         self.assertEqual(response.headers["Cache-Control"], "no-store")
         self.assertEqual(response.json(), cloud.return_value)
         cloud.assert_called_once_with(self.question)
+
+    def test_local_library_and_remote_mode_are_mutually_exclusive(self):
+        library = Mock(local_only=True, return_value=dict(kind="unknown", text="无资料", sources=[]))
+        client = self.client(xiaoxu_cloud=library)
+        self.assertEqual(client.get(self.endpoint + "/capabilities").json(), {"cloud": False, "library": True})
+        query = {"question": self.question, "mode": "library"}
+        self.assertEqual(client.post(self.endpoint, json=query).json(), library.return_value)
+        self.assertEqual(client.post(self.endpoint, json=dict(query, mode="cloud")).status_code, 503)
+        library.assert_called_once_with(self.question)
+        remote = Mock()
+        self.assertEqual(self.client(xiaoxu_cloud=remote).post(self.endpoint, json=query).status_code, 503)
+        remote.assert_not_called()
 
     def test_unconfigured_and_phone_clients_cannot_activate_cloud(self):
         cloud = Mock()

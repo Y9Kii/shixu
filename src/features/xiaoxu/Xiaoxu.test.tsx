@@ -30,7 +30,7 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
   vi.stubGlobal("fetch", fetch);
   try {
     const ask = vi.fn<Ask>().mockResolvedValueOnce(answer).mockResolvedValue({
-      kind: "answer", mode: "synthesis", text: "示例。[1]", sources: answer.sources,
+      kind: "answer", mode: "model", text: "示例。[1]", sources: answer.sources,
     });
     const { user } = await start(ask);
     const check = () => screen.getByRole("checkbox", { name: /DeepSeek/ });
@@ -38,7 +38,7 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
     await user.click(button(question));
     await user.click(check());
     expect(ask).toHaveBeenCalledTimes(1);
-    const notice = /本次问题和获准的资料会发给 DeepSeek，可能计费。不附应用内餐史、档案或设置。请勿填写个人信息/;
+    const notice = /仅在查到依据时，将原问、精选片段和出处发给 DeepSeek，可能计费。不联网搜索，不附餐史、档案或设置。请勿填写个人信息/;
     expect(field()).toHaveAccessibleDescription(notice);
     expect(check()).toHaveAccessibleDescription(notice);
     await user.type(field(), "已知小计是什么？{Enter}");
@@ -56,40 +56,84 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("DeepSeek 答复未附资料时明确说明，混合资料逐项区分摘录与定位", async () => {
+test("云端模式中无据、仅定位与本机统计不标模型生成，引用编号对应资料片段", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
   try {
     const ask = vi.fn<Ask>().mockResolvedValueOnce({
-      kind: "answer", mode: "model", text: "自由回答。", sources: [],
+      kind: "unknown", text: "未找到足够的资料。", sources: [],
     }).mockResolvedValueOnce({
-      kind: "answer", mode: "model", text: "对比两版说明。", local: answer,
+      kind: "locate", text: "请查原文。", sources: [{ title: "合成手册", location: "第三章" }],
+    }).mockResolvedValueOnce(answer).mockResolvedValueOnce({
+      kind: "answer", mode: "model", text: "对比两版说明。[1][2]",
       sources: [
-        { title: "合成手册 1 版", location: "第一章", excerpt: "摘录样本。" },
-        { title: "合成手册 2 版", location: "第二章" },
+        { title: "合成手册 1 版", location: "第一章", excerpt: "示例甲。" },
+        { title: "合成手册 2 版", location: "第二章", excerpt: "示例乙。" },
       ],
     });
     const { user } = await start(ask);
     await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
-    await user.type(field(), "请直接回答。{Enter}");
+    await user.type(field(), "请查资料。{Enter}");
     const log = within(screen.getByRole("log"));
-    expect(log.getByText("DeepSeek 生成，未附资料。")).toBeVisible();
-    expect(log.getByText("自由回答。")).toBeVisible();
+    expect(log.getByText("未找到足够的资料。")).toBeVisible();
     expect(log.queryByText(/查看/)).toBeNull();
-    await user.type(field(), "今天热量多少？再说说不同版本。{Enter}");
+    await user.type(field(), "在哪里查？{Enter}");
+    expect(log.getByText("资料位置")).toBeVisible();
+    await user.click(log.getByText("查看来源（1）"));
+    expect(log.getByText("第三章")).toBeVisible();
+    await user.type(field(), "今天热量多少？{Enter}");
     expect(log.getByText("本机统计")).toBeVisible();
-    expect(log.getByText("DeepSeek 生成")).toBeVisible();
-    expect(log.getByText("对比两版说明。")).toBeVisible();
-    await user.click(log.getByText("查看所附资料（2）"));
-    const rows = within(log.getByRole("list", { name: "所附资料" })).getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("合成手册 1 版原文摘录 · 第一章摘录样本。");
-    expect(rows[1]).toHaveTextContent("合成手册 2 版仅定位 · 第二章");
-    expect(log.getByText("示例记录")).not.toBeVisible();
+    expect(log.queryByText(/DeepSeek 生成/)).toBeNull();
+    await user.type(field(), "比较两个版本。{Enter}");
+    expect(log.getByText(/DeepSeek 生成/)).toBeVisible();
+    expect(log.getByText("对比两版说明。[1][2]")).toBeVisible();
+    await user.click(log.getByText("查看引用资料（2）"));
+    const rows = within(log.getByRole("list", { name: "引用资料" })).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("[1] 合成手册 1 版第一章示例甲。");
+    expect(rows[1]).toHaveTextContent("[2] 合成手册 2 版第二章示例乙。");
+    expect(log.queryByText(/原文摘录/)).toBeNull();
     await user.click(button("关闭"));
     await user.click(button("小序"));
     expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(screen.getByText("DeepSeek 生成，未附资料。")).toBeVisible();
+    expect(screen.getByText(/DeepSeek 生成/)).toBeVisible();
   } finally { vi.unstubAllGlobals(); }
 });
+
+test("本机资料模式展示片段与出处，不出现云端选项，资料可折叠", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ library: true, cloud: false })));
+  try {
+    const ask = vi.fn<Ask>().mockResolvedValue({
+      kind: "library", text: "以下为本机资料片段。", sources: [
+        { title: "示例读物", location: "第一章", excerpt: "本机合成片段。\n<em>纯文本</em>" },
+      ],
+    });
+    const { user } = await start(ask);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(field()).toHaveAccessibleDescription(/^仅查本机资料，不调用生成模型。\s*$/);
+    await user.type(field(), "如何核对？{Enter}");
+    expect(ask).toHaveBeenLastCalledWith("如何核对？", expect.any(AbortSignal), { mode: "library" });
+    const log = within(screen.getByRole("log"));
+    expect(log.getByText("本机检索，未调用生成模型。")).toBeVisible();
+    expect(log.getByText("示例读物")).toBeVisible();
+    expect(log.getByText("第一章")).toBeVisible();
+    expect(log.getByText(/本机合成片段/).textContent).toContain("<em>纯文本</em>");
+    await user.click(log.getByText("查看本机资料片段（1）"));
+    expect(log.getByText(/本机合成片段/)).not.toBeVisible();
+    expect(screen.queryByText(/DeepSeek/)).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+test.each([{ library: true, cloud: true }, { library: "true", cloud: false }])(
+  "冲突或错误的能力声明不能切换到模型或资料模式 %#", async capabilities => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(capabilities)));
+    try {
+      const ask = vi.fn<Ask>().mockResolvedValue(answer);
+      const { user } = await start(ask);
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      await user.type(field(), "如何核对？{Enter}");
+      expect(ask).toHaveBeenLastCalledWith("如何核对？", expect.any(AbortSignal), undefined);
+    } finally { vi.unstubAllGlobals(); }
+  },
+);
 
 test.each([
   ["locate", "资料位置", "请查原文。"],
