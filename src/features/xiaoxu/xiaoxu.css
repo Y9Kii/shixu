@@ -123,6 +123,9 @@
 .xiaoxu-feed svg { width: 20px; height: 20px; color: var(--sx-brand-primary); }
 .xiaoxu-suggestions button svg:last-child { width: 18px; height: 18px; }
 .xiaoxu-turn + .xiaoxu-turn { margin-top: 24px; }
+.xiaoxu-turn { overflow-wrap: anywhere; }
+.xiaoxu-attribution { color: var(--sx-text-secondary); font-size: .875rem; }
+.xiaoxu-sources + .xiaoxu-attribution { margin-top: 8px; }
 .xiaoxu-question {
   width: fit-content;
   max-width: 92%;
@@ -132,7 +135,7 @@
   background: var(--sx-soft);
   border-radius: 16px 16px 4px 16px;
 }
-.xiaoxu-question, .xiaoxu-answer { white-space: pre-wrap; }
+.xiaoxu-question, .xiaoxu-answer, .xiaoxu-sources li p { white-space: pre-wrap; }
 .xiaoxu-feed summary {
   display: flex;
   align-items: center;
@@ -153,6 +156,7 @@
   color: var(--sx-text-secondary);
 }
 .xiaoxu-sources li + li { margin-top: 12px; }
+.xiaoxu-sources ol.xiaoxu-citations { list-style: none; padding-inline-start: 0; }
 .xiaoxu-sources strong { color: var(--sx-text-primary); font-weight: 550; }
 .xiaoxu-more { margin-top: 16px; }
 .xiaoxu-more > summary { margin-left: auto; }

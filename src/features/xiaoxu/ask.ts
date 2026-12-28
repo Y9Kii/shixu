@@ -6,19 +6,35 @@ const unavailable = "暂时没能查到资料，请稍后重试。你的记餐�
 const isText = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.trim().length > 0 && Array.from(value).length <= max;
 
+function validCitations(text: string, count: number) {
+  const cited = new Set<number>();
+  const prose = text.replace(/\[([1-5])\]/g, (_, index) => {
+    cited.add(Number(index));
+    return "";
+  });
+  return /[\p{L}\p{N}]/u.test(prose) && !/[\[\]［］]/.test(prose) &&
+    cited.size === count && [...cited].every(index => index <= count);
+}
+
 function parseReply(data: unknown): Reply {
   if (!data || typeof data !== "object") throw new Error(unavailable);
-  const { kind, text, sources } = data as Reply;
-  if (!["answer", "locate", "clarify", "unknown", "safety"].includes(kind) ||
-      !isText(text, 300) || !Array.isArray(sources) ||
-      sources.length !== (kind === "answer" || kind === "locate" ? 1 : 0) ||
-      sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120) ||
-        (source.excerpt !== undefined && !isText(source.excerpt, 300))) ||
-      (kind === "answer" && !sources.some(s => s.excerpt === text)) ||
-      (kind === "locate" && (!sources.length || sources.some(s => s.excerpt !== undefined)))) {
+  const { kind, mode, text, sources } = data as Record<string, unknown>;
+  if (!Array.isArray(sources) || sources.length > 5 ||
+      sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
     throw new Error(unavailable);
   }
-  return { kind, text, sources };
+  if (mode === "synthesis") {
+    if (kind !== "answer" || !isText(text, 4096) || !sources.length ||
+        sources.some(source => !isText(source.excerpt, 4096)) || !validCitations(text, sources.length)) {
+      throw new Error(unavailable);
+    }
+    return { kind, mode, text, sources };
+  }
+  if (mode !== undefined || !isText(text, 300)) throw new Error(unavailable);
+  if (kind === "answer" && sources.length === 1 && sources[0].excerpt === text) return { kind, text, sources };
+  if (kind === "locate" && sources.length === 1 && sources[0].excerpt === undefined) return { kind, text, sources };
+  if ((kind === "clarify" || kind === "unknown" || kind === "safety") && !sources.length) return { kind, text, sources };
+  throw new Error(unavailable);
 }
 
 async function lookup(question: string, signal: AbortSignal): Promise<Reply> {
@@ -94,6 +110,8 @@ export async function askXiaoxu(
       if (explanation && local.kind === "answer") {
         try {
           const help = await lookup(explanation, signal);
+          // Numbered citations refer only to the generated explanation's source list.
+          if (help.mode === "synthesis") return { ...help, local };
           if (help.kind === "answer") {
             return { kind: "answer", text: local.text + "\n\n" + help.text, sources: [...local.sources, ...help.sources] };
           }
