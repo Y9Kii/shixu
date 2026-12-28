@@ -25,6 +25,23 @@ for (const path of ['/.env','/.git/config','/package.json','/assets/','/api/','/
   assert.equal((await fetch(origin + path)).status, 404, path);
 }
 assert.equal((await fetch(origin + '/', {method:'POST'})).status, 405);
+
+// Exercise the stock image through Nginx, without a knowledge pack or model key.
+const capabilities = await fetch(origin + '/api/xiaoxu/capabilities');
+assert.equal(capabilities.status, 200);
+assert.deepEqual(await capabilities.json(), {cloud: false});
+const help = await fetch(origin + '/api/xiaoxu', {
+  method: 'POST',
+  headers: {'Content-Type': 'application/json', Origin: origin},
+  body: JSON.stringify({question: '缺项为什么不能算零？'}),
+});
+assert.equal(help.status, 200);
+const answer = await help.json();
+assert.equal(answer.kind, 'answer');
+assert.match(answer.text, /只有确认数值为零才填 0/);
+assert.equal(answer.sources[0].title, '食序使用说明');
+assert.equal(answer.sources[0].excerpt, answer.text);
+
 const browser = await chromium.launch({channel:'chrome', headless:true});
 try {
   const page = await browser.newPage({serviceWorkers:'block'});
