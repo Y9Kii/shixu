@@ -27,7 +27,7 @@ function Sources({ sources, mode, library }: {
   sources: Reply["sources"]; mode?: Reply["mode"]; library?: boolean;
 }) {
   if (!sources.length) return null;
-  const label = library ? "本机资料片段" : mode === "model" ? "引用资料" : mode === "synthesis" ? "引用原文" : "来源";
+  const label = library ? "本机资料片段" : mode === "model" ? "参考资料" : mode === "synthesis" ? "引用原文" : "来源";
   return <details className="xiaoxu-sources" open={library} onToggle={event => {
     if (!library && event.currentTarget.open) event.currentTarget.scrollIntoView?.({ block: "nearest" });
   }}>
@@ -36,7 +36,7 @@ function Sources({ sources, mode, library }: {
     </summary>
     <ol className={mode ? "xiaoxu-citations" : undefined} role="list" aria-label={label}>
       {sources.map(({ title, location, excerpt }, index) => <li key={index}>
-        {mode && <span>[{index + 1}] </span>}<strong>{title}</strong>
+        {mode === "synthesis" && <span>[{index + 1}] </span>}<strong>{title}</strong>
         <p>{location}</p>
         {excerpt && <p>{excerpt}</p>}
       </li>)}
@@ -56,10 +56,9 @@ function Answer({ question, reply, mode }: Turn) {
       <p className="xiaoxu-answer">{local.text}</p>
       <Sources sources={local.sources} />
     </>}
-    {reply.mode === "model" && <p className="xiaoxu-attribution">DeepSeek 生成，请核对引用资料。</p>}
+    {(reply.mode === "model" || reply.kind === "guidance") && <p className="xiaoxu-attribution">DeepSeek 生成</p>}
     {reply.mode === "synthesis" && <p className="xiaoxu-attribution">本机模型生成，请核对原文。</p>}
     {reply.kind === "library" && <p className="xiaoxu-attribution">本机检索，未调用生成模型。</p>}
-    {reply.kind === "guidance" && <p className="xiaoxu-attribution">DeepSeek 回复，请核对。</p>}
     {guide && <p className="xiaoxu-attribution">本机说明</p>}
     {mode && !guide && reply.kind === "answer" && !reply.mode && <p className="xiaoxu-attribution">本机统计</p>}
     {local && !guide && !reply.mode && reply.kind !== "locate" && <p className="xiaoxu-attribution">
@@ -69,10 +68,9 @@ function Answer({ question, reply, mode }: Turn) {
     <p className="xiaoxu-answer"><span className="sr-only">小序回答</span>{reply.text}</p>
     {reply.kind !== "locate" && <Sources sources={reply.sources} mode={reply.mode} library={reply.kind === "library"} />}
     {reply.mode === "model" && reply.guidance && <div className="xiaoxu-guidance" role="note" aria-label="补充建议">
-      <p className="xiaoxu-attribution">DeepSeek 补充建议，需另行核实。</p>
       <p className="xiaoxu-answer">{reply.guidance}</p>
     </div>}
-    {positions && <div className="xiaoxu-sources xiaoxu-positions">
+    {!!positions?.length && <div className="xiaoxu-sources xiaoxu-positions">
       <p className="xiaoxu-attribution">资料位置</p>
       <p className="xiaoxu-attribution" id={positionHintId}>位置仅供查阅，条文及适用条件请核对相应版本原文。</p>
       <ul role="list" aria-label="资料位置" aria-describedby={positionHintId}>

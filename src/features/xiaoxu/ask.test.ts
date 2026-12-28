@@ -46,43 +46,47 @@ it("资料位置独立于引用，可随云端有据回答、缺证引导和本�
   }
 });
 
-it("仅带有效正文引用的云端答复可附补充建议，两者独立验证", async () => {
+it("云端按原样展示正文和追问，长度、编号和参考资料数量均不决定答复能否显示", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
-  for (const reply of [{ ...model, guidance: "短" }, { ...model, positions, guidance: "𠀀".repeat(4096) }]) {
+  const many = Array.from({ length: 8 }, (_, i) => ({
+    title: "题".repeat(81) + i, location: "章".repeat(121), excerpt: "文".repeat(4097),
+  }));
+  for (const reply of [
+    { ...model, text: "无编号。\n第二段。", sources: many, positions: many.map(({ title, location }) => ({ title, location })) },
+    { ...model, text: "只有一个[1]", guidance: "另".repeat(4097) },
+    { ...model, text: "［7］[1,2][999]", sources: [] },
+    { ...model, text: "长".repeat(4097) },
+    { ...guidance, text: "𠀀".repeat(4097) },
+    { kind: "clarify", text: "追问".repeat(160), sources: [] },
+  ]) {
     fetch.mockResolvedValueOnce(Response.json(reply));
     expect(await cloud("如何核对？")).toEqual(reply);
   }
-  for (const bad of [null, 1, [], {}, " ", "字".repeat(4097)]) {
-    fetch.mockResolvedValueOnce(Response.json({ ...model, guidance: bad }));
-    await expect(cloud("如何核对？")).rejects.toThrow("暂时没能查到资料");
-  }
-  for (const [request, reply] of [
-    [cloud, { ...model, text: "缺少第二条引用。[1]" }], [cloud, guidance], [cloud, unknown],
-    [library, fragments], [ask, synthesis], [ask, entry],
-  ] as const) {
-    fetch.mockResolvedValueOnce(Response.json({ ...reply, guidance: "建议核对版本。[2]" }));
-    await expect(request("如何核对？")).rejects.toThrow("暂时没能查到资料");
-  }
 });
 
-it("定位不替代正文引用，缺证引导不接受伪造摘录或错误模式", async () => {
+it("参考资料独立解析，缺失、无效或多余字段不影响原答，也不把定位当摘录", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
-  const invalid = [
-    { ...model, positions, sources: [] }, { ...model, positions, text: "只对应一条。[1]" },
-    { ...guidance, sources: [source] }, { ...guidance, mode: "model" },
-    { ...guidance, text: " " }, { ...guidance, text: "字".repeat(4097) },
-    { ...unknown, positions },
-    ...[[], null, {}, [null], Array(6).fill(positions[0]), [source], [{ ...positions[0], location: " " }],
-      [{ ...positions[0], location: "章".repeat(121) }], [{ ...positions[0], title: "题".repeat(81) }],
-      [{ ...positions[0], terms: "检索词" }]].map(bad => ({ ...guidance, positions: bad })),
-  ];
-  for (const reply of invalid) {
-    fetch.mockResolvedValueOnce(Response.json(reply));
-    await expect(cloud("手册怎么查？")).rejects.toThrow("暂时没能查到资料");
+  for (const sources of [undefined, null, [], [null, positions[0], { ...source, excerpt: {} }]]) {
+    fetch.mockResolvedValueOnce(Response.json({ ...model, sources, positions: {}, guidance: 1 }));
+    expect(await cloud("如何核对？")).toEqual({ ...model, sources: [] });
   }
-  for (const request of [ask, library]) {
+  fetch.mockResolvedValueOnce(Response.json({
+    ...model, sources: [null, { ...source, note: "其他内容" }, { ...source, excerpt: " " }],
+    positions: [null, { ...positions[0], terms: "检索词" }, { ...positions[1], location: " " }],
+  }));
+  expect(await cloud("手册怎么查？")).toEqual({ ...model, sources: [source], positions: [positions[0]] });
+  fetch.mockResolvedValueOnce(Response.json({ ...guidance, sources: [source] }));
+  expect(await cloud("手册怎么查？")).toEqual(guidance);
+});
+
+it("本机模式不接受云端说明或附加建议", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  for (const [request, reply] of [[library, fragments], [ask, synthesis], [ask, entry]] as const) {
+    fetch.mockResolvedValueOnce(Response.json({ ...reply, guidance: "补充文本。" }));
+    await expect(request("如何核对？")).rejects.toThrow("暂时没能查到资料");
     fetch.mockResolvedValueOnce(Response.json(guidance));
     await expect(request("手册怎么查？")).rejects.toThrow("暂时没能查到资料");
   }
@@ -105,19 +109,13 @@ it("云端只发送这次原问和模式，允许带版本日期的通用问题�
   expect(fetch).toHaveBeenCalledTimes(questions.length);
 });
 
-it("云端拒收无据回答、缺少或越界的引用、纯定位冒充正文及其他协议的回退", async () => {
+it("云端不接受错误的正文类型或冒充其他模式的回复", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const invalid = [
     entry, synthesis, fragments, { kind: "chat", text, sources: [] }, { kind: "personal", text, sources: [] },
-    { ...model, sources: [] }, { ...model, sources: null }, { ...model, sources: [source, null] },
-    { ...model, text: [] }, { ...model, text: "没有编号" }, { ...model, text: "只有一个[1]" },
-    { ...model, text: "编号越界[1][2][3]" }, { ...model, text: "[1][2]。" },
-    { ...model, text: "长".repeat(4091) + "[1][2]" }, { ...model, kind: "locate" },
-    { ...model, sources: Array(6).fill(source) },
-    ...[{ title: "无正文", location: "页" }, { ...source, excerpt: " " }, { ...source, excerpt: {} },
-      { ...source, excerpt: "文".repeat(4097) }, { ...source, token: "额外字段" }]
-      .map(item => ({ ...model, sources: [source, item] })),
+    { ...model, text: [] }, { ...model, kind: "locate" }, { ...guidance, mode: "model" },
+    { ...guidance, text: " " }, { ...model, text: null },
   ];
   for (const bad of invalid) {
     fetch.mockResolvedValueOnce(Response.json(bad));
@@ -157,19 +155,21 @@ it("显式云端模式仍拒绝具体身份、身体测量与凭证披露", asyn
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it.each(["cloud", "library"] as const)("%s 接受无据和跨标题的纯定位，严格限制条数及字段", async mode => {
-  const send = mode === "cloud" ? cloud : library;
+it("云端和本机资料兼容旧版未命中与纯定位，离线条数和字段限制保持不变", async () => {
   const card = { title: "合成手册", location: "第一节" };
   const locate = { kind: "locate", text: "请查阅原文。", sources: Array.from({ length: 5 }, (_, i) =>
     ({ ...card, title: "合成手册" + i })) };
-  const fetch = vi.fn().mockResolvedValueOnce(Response.json(unknown)).mockResolvedValueOnce(Response.json(locate));
+  const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
-  expect(await send("什么是小计？")).toEqual(unknown);
-  expect(await send("去哪查？")).toEqual(locate);
+  for (const send of [cloud, library]) {
+    fetch.mockResolvedValueOnce(Response.json(unknown)).mockResolvedValueOnce(Response.json(locate));
+    expect(await send("什么是小计？")).toEqual(unknown);
+    expect(await send("去哪查？")).toEqual(locate);
+  }
   for (const bad of [{ ...unknown, sources: [card] }, { ...unknown, text: "文".repeat(301) },
     ...[[], [source], [{ ...card, note: "正文" }], Array(6).fill(card)].map(sources => ({ ...locate, sources }))]) {
     fetch.mockResolvedValueOnce(Response.json(bad));
-    await expect(send("去哪查？")).rejects.toThrow("暂时没能查到资料");
+    await expect(library("去哪查？")).rejects.toThrow("暂时没能查到资料");
   }
 });
 
@@ -195,7 +195,7 @@ it("生成回答保留乱序与重复引用，服务端不能冒充本机统计"
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-it("最多五条来源，生成正文与摘录按 Unicode 字符计数，允许多行", async () => {
+it("本机生成最多五条来源，正文与摘录按 Unicode 字符计数，允许多行", async () => {
   const long = {
     ...synthesis, text: "𠀀".repeat(4080) + "\n[1][2][3][4][5]",
     sources: Array.from({ length: 5 }, (_, i) => ({

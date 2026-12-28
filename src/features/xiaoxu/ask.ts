@@ -4,10 +4,20 @@ import type { AskOptions, Reply, SearchMode } from "./types";
 
 type Context = Parameters<typeof personalAnswer>[1];
 const unavailable = "暂时没能查到资料，请稍后重试。你的记餐记录没有变化。";
-const isText = (value: unknown, max: number): value is string =>
-  typeof value === "string" && value.trim().length > 0 && Array.from(value).length <= max;
+const isText = (value: unknown, max?: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && (max === undefined || Array.from(value).length <= max);
 
-function validCitations(text: string, count: number) {
+function cloudReferences(rows: unknown, field: "sources" | "positions"): Reply["sources"] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap(row => {
+    if (!row || !isText(row.title) || !isText(row.location)) return [];
+    const { title, location, excerpt } = row;
+    if (field === "positions") return [{ title, location }];
+    return isText(excerpt) ? [{ title, location, excerpt }] : [];
+  });
+}
+
+function validOfflineCitations(text: string, count: number) {
   const cited = new Set<number>();
   const prose = text.replace(/\[([1-5])\]/g, (_, index) => {
     cited.add(Number(index));
@@ -20,6 +30,25 @@ function validCitations(text: string, count: number) {
 function parseReply(data: unknown, requested?: SearchMode): Reply {
   if (!data || typeof data !== "object") throw new Error(unavailable);
   const { kind, mode, text, sources, positions, guidance } = data as Record<string, unknown>;
+  if (requested === "cloud") {
+    if (!isText(text)) throw new Error(unavailable);
+    // The server binds references to original documents. Their availability never gates the answer.
+    const places = cloudReferences(positions, "positions");
+    const extra = places.length ? { positions: places } : {};
+    if (kind === "answer" && mode === "model") {
+      return { kind, mode, text, sources: cloudReferences(sources, "sources"), ...extra,
+        ...(isText(guidance) ? { guidance } : {}) };
+    }
+    if (mode !== undefined) throw new Error(unavailable);
+    if (kind === "guidance" || kind === "clarify" || kind === "unknown" || kind === "safety") {
+      return { kind, text, sources: [], ...extra };
+    }
+    if (kind === "locate") return { kind, text, sources: cloudReferences(sources, "positions") };
+    throw new Error(unavailable);
+  }
+
+  // Keep the existing local library and offline synthesis protocols separate.
+  if (guidance !== undefined) throw new Error(unavailable);
   if (!Array.isArray(sources) || sources.length > 5 ||
       sources.some(source => !source || !isText(source.title, 80) || !isText(source.location, 120))) {
     throw new Error(unavailable);
@@ -34,18 +63,13 @@ function parseReply(data: unknown, requested?: SearchMode): Reply {
           Object.keys(p).length !== 2)) throw new Error(unavailable);
     extra.positions = positions;
   }
-  if (guidance !== undefined && (mode !== "model" || !isText(guidance, 4096))) throw new Error(unavailable);
-  // Only an explicitly requested generator may answer, with a complete citation map.
-  if (mode === "model" || mode === "synthesis") {
-    if (kind !== "answer" || requested !== (mode === "model" ? "cloud" : undefined) ||
-        !isText(text, 4096) || !hasExcerpts || !validCitations(text, sources.length)) {
+  if (mode === "synthesis") {
+    if (kind !== "answer" || requested || !isText(text, 4096) || !hasExcerpts ||
+        !validOfflineCitations(text, sources.length)) {
       throw new Error(unavailable);
     }
-    if (mode === "model" && guidance !== undefined) return { kind, mode, text, sources, ...extra, guidance };
-    return { kind, mode, text, sources, ...extra };
+    return { kind, mode, text, sources };
   }
-  if (requested === "cloud" && kind === "guidance" && mode === undefined &&
-      isText(text, 4096) && !sources.length) return { kind, text, sources: [], ...extra };
   if (mode !== undefined || !isText(text, 300)) throw new Error(unavailable);
   if (requested === "library" && kind === "library" && hasExcerpts) return { kind, text, sources, ...extra };
   if (positions !== undefined) throw new Error(unavailable);

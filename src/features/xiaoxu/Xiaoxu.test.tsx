@@ -75,7 +75,7 @@ test("本机说明与统计分别标注，操作指引不作为下一次统计�
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("云端模式中无据、仅定位与本机统计不标模型生成，引用编号对应资料片段", async () => {
+test("云端原答保留原文，参考资料按服务端顺序展示，不补编对应关系", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
   try {
     const ask = vi.fn<Ask>().mockResolvedValueOnce({
@@ -83,7 +83,7 @@ test("云端模式中无据、仅定位与本机统计不标模型生成，引�
     }).mockResolvedValueOnce({
       kind: "locate", text: "请查原文。", sources: [{ title: "合成手册", location: "第三章" }],
     }).mockResolvedValueOnce(answer).mockResolvedValueOnce({
-      kind: "answer", mode: "model", text: "对比两版说明。[1][2]",
+      kind: "answer", mode: "model", text: "对比两版说明。[8]",
       sources: [
         { title: "合成手册 1 版", location: "第一章", excerpt: "示例甲。" },
         { title: "合成手册 2 版", location: "第二章", excerpt: "示例乙。" },
@@ -106,11 +106,11 @@ test("云端模式中无据、仅定位与本机统计不标模型生成，引�
     expect(log.queryByText(/DeepSeek 生成/)).toBeNull();
     await user.type(field(), "比较两个版本。{Enter}");
     expect(log.getByText(/DeepSeek 生成/)).toBeVisible();
-    expect(log.getByText("对比两版说明。[1][2]")).toBeVisible();
-    await user.click(log.getByText("查看引用资料（2）"));
-    const rows = within(log.getByRole("list", { name: "引用资料" })).getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("[1] 合成手册 1 版第一章示例甲。");
-    expect(rows[1]).toHaveTextContent("[2] 合成手册 2 版第二章示例乙。");
+    expect(log.getByText("对比两版说明。[8]")).toBeVisible();
+    await user.click(log.getByText("查看参考资料（2）"));
+    const rows = within(log.getByRole("list", { name: "参考资料" })).getAllByRole("listitem");
+    expect(rows[0].textContent).toBe("合成手册 1 版第一章示例甲。");
+    expect(rows[1].textContent).toBe("合成手册 2 版第二章示例乙。");
     expect(log.queryByText(/原文摘录/)).toBeNull();
     await user.click(button("关闭"));
     await user.click(button("小序"));
@@ -119,14 +119,14 @@ test("云端模式中无据、仅定位与本机统计不标模型生成，引�
   } finally { vi.unstubAllGlobals(); }
 });
 
-test("缺证时展示具体核实建议，资料位置直接可读且独立于引用编号", async () => {
+test("没有参考资料也能读到原答，位置与旧版附加建议保持独立可读", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ cloud: true })));
   try {
     const ask = vi.fn<Ask>().mockResolvedValueOnce({
       kind: "guidance", text: "你使用的是哪一版？请先看封面日期。", sources: [],
       positions: [{ title: "合成目录", location: "附录甲" }],
     }).mockResolvedValueOnce({
-      kind: "answer", mode: "model", text: "按年度列出附录。[1]",
+      kind: "answer", mode: "model", text: "按年度列出附录。",
       guidance: "还需核实年份。\n<em>请看封面。</em>",
       sources: [{ title: "合成索引", location: "第一章", excerpt: "按年度编排。" }],
       positions: [{ title: "合成手册", location: "附录乙" }],
@@ -135,9 +135,9 @@ test("缺证时展示具体核实建议，资料位置直接可读且独立于�
     await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
     await user.type(field(), "哪一页？{Enter}");
     const log = within(screen.getByRole("log"));
-    expect(log.getByText("DeepSeek 回复，请核对。")).toBeVisible();
+    expect(log.getByText("DeepSeek 生成")).toBeVisible();
     expect(log.getByText("你使用的是哪一版？请先看封面日期。")).toBeVisible();
-    expect(log.queryByText(/DeepSeek 生成|查看引用资料/)).toBeNull();
+    expect(log.queryByText(/查看参考资料/)).toBeNull();
     expect(log.queryByRole("note")).toBeNull();
     expect(log.getByText("附录甲")).toBeVisible();
     await user.type(field(), "附录怎样排序？{Enter}");
@@ -148,12 +148,11 @@ test("缺证时展示具体核实建议，资料位置直接可读且独立于�
     expect(log.getByText("按年度编排。")).not.toBeVisible();
     const note = log.getByRole("note", { name: "补充建议" });
     expect(note).toBeVisible();
-    expect(note).toHaveTextContent("DeepSeek 补充建议，需另行核实。");
-    expect(note.textContent).toContain("还需核实年份。\n<em>请看封面。</em>");
+    expect(note.textContent).toBe("还需核实年份。\n<em>请看封面。</em>");
     expect(note).not.toHaveTextContent(/按年度列出附录|附录乙/);
-    await user.click(log.getByText("查看引用资料（1）"));
-    expect(log.getByRole("list", { name: "引用资料" })).toHaveTextContent("[1] 合成索引第一章按年度编排。");
-    expect(log.getByRole("list", { name: "引用资料" })).not.toHaveTextContent("核实年份");
+    await user.click(log.getByText("查看参考资料（1）"));
+    expect(log.getByRole("list", { name: "参考资料" })).toHaveTextContent("合成索引第一章按年度编排。");
+    expect(log.getByRole("list", { name: "参考资料" })).not.toHaveTextContent("核实年份");
     expect(note).toBeVisible();
     expect(log.getByText("附录乙")).toBeVisible();
   } finally { vi.unstubAllGlobals(); }
