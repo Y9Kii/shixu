@@ -2,6 +2,7 @@
 import json
 import re
 import time
+import unicodedata
 from threading import Lock
 
 from .xiaoxu import NOTES, _reply
@@ -25,6 +26,14 @@ _SYSTEM = """你是食序的只读助手小序，不联网、不调用工具、�
 各部分合起来要回答原问题，避免重复和相互矛盾。"""
 
 _PRIVATE = re.compile(r"sk-[\w-]{12,}|[\w.+-]+@[\w.-]+\.\w+|(?<!\d)\d{11,}(?!\d)", re.I)
+# Guard direct API calls as well as requests from the bundled browser.
+_SENSITIVE = re.compile(
+    r"身份证|手机号|住址|我叫|我的姓名|我住在|(?:\d[-()]?){11}|(?:密钥|密码|apikey|token)[:=]|"
+    r"(?:身高|体重|腰围|体脂率?|年龄|BMI|血压|血糖|血脂|尿酸|心率|糖化血红蛋白|胆固醇)"
+    r"(?:实测|测出|为|是|有|:|约|大概|现在|目前|值|最近)*"
+    r"(?:\d+(?:\.\d+)?(?![\d.])(?:岁|厘米|公斤|千克|斤|kg|cm|%|mmol|mmhg|次|(?=[,?。!;/]|$))|[一二三四五六七八九十百两]+(?:岁|厘米|公斤|千克|斤|次))|"
+    r"(?:我|本人|家人|父母|妈妈|爸爸|孩子)(?:现在|目前|今年|最近|刚|已经|大概|约|是|有|重|才|只有|大约|差不多|,)*"
+    r"(?:\d+(?:\.\d+)?(?:岁|厘米|公斤|千克|斤|kg|cm)|得了|患有|被诊断|确诊|查出|怀孕|正在服药|病史|糖尿病|肾病|高血压|痛风|哮喘|脂肪肝|贫血|对[^,?。!;]{1,14}过敏)", re.I)
 _HELP = [dict(key=f"APP-{i}", title="食序使用说明", version="本机内置", location=n.location,
               audience="食序用户", text=n.excerpt) for i, n in enumerate(NOTES, 1)]
 
@@ -138,7 +147,9 @@ class CloudReader:
             self._trace(name, data)
 
     def __call__(self, question):
-        if _PRIVATE.search(question):
+        compact = "".join(c for c in unicodedata.normalize("NFKC", question)
+                          if not c.isspace() and unicodedata.category(c) != "Cf")
+        if _PRIVATE.search(compact) or _SENSITIVE.search(compact):
             return _reply("clarify", "请去掉身份信息或敏感内容后再问。")
         if not self._lock.acquire(blocking=False):
             return _reply("unknown", "小序正在处理另一条问题，请稍后再试。")
@@ -161,11 +172,11 @@ class CloudReader:
                 raise PermissionError
 
         check([])
-        complex_query = self.graph.is_complex(question)
-        self._record("route", "graph" if complex_query else "ordinary")
+        self._record("route", "library")
         pool = self.index.search_all([question], limit=20, kind="text")
         self._record("pool", [r["key"] for r in pool])
-        if complex_query:
+        # No model in library mode. Follow named graph endpoints without classifying intent.
+        if self.graph.has_endpoints(question):
             extra, paths = self.graph.expand(question, pool)
             self._record("expansion", paths)
             pool.extend(extra)
@@ -184,9 +195,9 @@ class CloudReader:
         self._record("reranked", [r["key"] for r in ranked])
         ranked = fuse_candidates(pool, ranked, self.graph, question)
         self._record("fused", [r["key"] for r in ranked])
-        texts = self.graph.select(question, ranked) if complex_query else ranked[:5]
+        texts = self.graph.select(question, ranked)
         self._record("selected", [r["key"] for r in texts])
-        paths = self.graph.paths(question, texts) if complex_query else []
+        paths = self.graph.paths(question, texts)
         self._record("paths", paths)
 
         directory = find_positions(question, self.index, self.rerank, limit=12)

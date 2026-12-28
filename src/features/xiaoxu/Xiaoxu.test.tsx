@@ -39,7 +39,7 @@ test("只有明确启用才显示选项，切换和重开都不会自动发送�
     await user.click(button(question));
     await user.click(check());
     expect(ask).toHaveBeenCalledTimes(1);
-    const notice = /每题最多调用 DeepSeek 3 次，可能分别计费。发送通用原问或独立子句、累计最多十二条不同的获准片段和出处，按需附定位索引、本题中间推算和待复核草稿。资料不足时也可能调用。不联网搜索，不附餐史、档案或设置。请勿填写个人信息。/;
+    const notice = /每题最多调用 DeepSeek 3 次，可能分别计费。会发送当前输入全文，包括你填写的用餐细节。按需发送最多十二条获准资料及出处、定位索引、本题推算和草稿。不联网搜索。已保存的餐食、档案、设置和对话历史不上传。请勿填写身份信息、病史或密钥。/;
     expect(field()).toHaveAccessibleDescription(notice);
     expect(check()).toHaveAccessibleDescription(notice);
     await user.type(field(), "已知小计是什么？{Enter}");
@@ -135,7 +135,7 @@ test("缺证时展示具体核实建议，资料位置直接可读且独立于�
     await user.click(screen.getByRole("checkbox", { name: /DeepSeek/ }));
     await user.type(field(), "哪一页？{Enter}");
     const log = within(screen.getByRole("log"));
-    expect(log.getByText("资料不足，以下为 DeepSeek 的核实建议。")).toBeVisible();
+    expect(log.getByText("DeepSeek 回复，请核对。")).toBeVisible();
     expect(log.getByText("你使用的是哪一版？请先看封面日期。")).toBeVisible();
     expect(log.queryByText(/DeepSeek 生成|查看引用资料/)).toBeNull();
     expect(log.queryByRole("note")).toBeNull();
@@ -220,7 +220,7 @@ test.each([
   }
 });
 
-test("suggestions, expandable evidence and a typed follow-up use the last successful question", async () => {
+test("统计按钮有明确参数，后续输入不带上轮原问", async () => {
   const ask = vi.fn<Ask>().mockResolvedValueOnce(answer)
     .mockResolvedValue({ kind: "unknown", text: "没有可用的记录。", sources: [] });
   const { user } = await start(ask);
@@ -229,7 +229,7 @@ test("suggestions, expandable evidence and a typed follow-up use the last succes
   expect(button("发送")).toBeDisabled();
   expect(ask).not.toHaveBeenCalled();
   await user.click(button(question));
-  expect(ask).toHaveBeenCalledWith(question, expect.any(AbortSignal), undefined);
+  expect(ask).toHaveBeenCalledWith(question, expect.any(AbortSignal), { local: { action: "total", ranges: ["today"], meals: [], nutrients: ["protein"] } });
   expect(screen.getByText(answer.text)).toBeVisible();
   expect(screen.getByText("示例记录")).not.toBeVisible();
   await user.click(screen.getByText(/查看来源/));
@@ -237,7 +237,7 @@ test("suggestions, expandable evidence and a typed follow-up use the last succes
   expect(screen.getByText("当天的早餐")).toBeVisible();
   expect(screen.getByText("示例记录")).toBeVisible();
   await user.type(field(), "  那昨天呢？ {Enter}");
-  expect(ask).toHaveBeenLastCalledWith("那昨天呢？", expect.any(AbortSignal), question);
+  expect(ask).toHaveBeenLastCalledWith("那昨天呢？", expect.any(AbortSignal), undefined);
   expect(screen.getByText("没有可用的记录。")).toBeVisible();
   expect(screen.getAllByText(/查看来源/)).toHaveLength(1);
   expect(field()).toHaveValue("");

@@ -37,12 +37,13 @@ def _check_files(path):
             raise ValueError("Unexpected extra reranker file")
 
 
-def _ranker(score):
+def _ranker(score, projection=_search_text):
     def rerank(question: str, rows: list[dict], limit: int = 5) -> list[dict]:
         if not question.strip() or not rows or limit <= 0:
             return []
         candidates = list(_snapshot(rows).values())
-        scores = score(question, [_search_text(row) for row in candidates])
+        # Local context can guide ranking, but only the original records leave this function.
+        scores = score(question, [projection(row) for row in candidates])
         if len(scores) != len(candidates) or not all(math.isfinite(x) for x in scores):
             raise ValueError("Invalid reranker scores")
         # Raw logits can all be negative. Break ties in the original retrieval order.
@@ -71,7 +72,7 @@ def fuse_candidates(candidates, reranked, graph, question):
     return sorted(ordered, key=lambda row: -scores[row["key"]])
 
 
-def load_reranker(path: str | Path):
+def load_reranker(path: str | Path, *, projection=_search_text):
     """Verify local mMARCO weights once and return a reusable CPU ranker."""
     directory = Path(path).absolute()
     _check_files(directory)
@@ -118,4 +119,4 @@ def load_reranker(path: str | Path):
                     maxima[owner] = max(maxima[owner], value)
         return maxima
 
-    return _ranker(score)
+    return _ranker(score, projection)

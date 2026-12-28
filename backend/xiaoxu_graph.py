@@ -26,19 +26,6 @@ _ALIASES = {"subjectAliases", "objectAliases"}
 _HOPS = 3
 _BEAM = 32
 
-# These are question forms, independent of subject matter and corpus vocabulary.
-_COMPOUND = re.compile(
-    r"对比|比较|相比|相较|区别|差异|异同|相同点|不同点|差多少|相差|哪[个种]更|谁更|"
-    r"怎么选|如何选|换算|折合|替换|相互|关系|关联|影响|冲突|兼顾|搭配|一起|同时|"
-    r"分别|各自|既.+又|又.+又|一边.+一边|.+[还又][想要需]|(?:高|低|无).{1,5}(?:高|低|无)|"
-    r"(?:和|与|跟|及|、|\+).+(?:哪|更|有何|各|一样|不同|同吃|同用)|"
-    r"比(?!例|值|率|重|是|为|有).+(?:高|低|多|少|好|更)|(?<![a-z])(?:vs\.?|versus|compare)(?![a-z])"
-)
-_QUANTITY = re.compile(r"\d+(?:\.\d+)?\s*(?:[a-zμ]+|[微毫千公]?[克升斤]|[份包袋杯枚瓶片岁天次])")
-_VERSION = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)|v\d+(?:\.\d+)*|[新旧]版|第?[一二三四五六七八九十\d]+版")
-_QUESTION = re.compile(r"怎么|如何|什么|多少|几|为啥|为何|哪里|谁|哪[些个种]|能否|是否|吗")
-
-
 def _normalize(text):
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
@@ -160,23 +147,8 @@ class KnowledgeGraph:
                 keep.add(i)
         return [ranked[i] for i in sorted(keep)]
 
-    def is_complex(self, question: str) -> bool:
-        """Choose the retrieval strategy only. A single direct fact can name both ends."""
-        text = _normalize(question)
-        if _COMPOUND.search(text) or any(
-            len(form.findall(text)) > 1 for form in (_QUANTITY, _VERSION, _QUESTION)
-        ):
-            return True
-        direct = self.measurements(question)
-        if direct:
-            return len(direct) > 1
-        nodes = self._entities(text)
-        if len(nodes) < 2:
-            return False
-        if len(nodes) > 2:
-            return True
-        left, right = nodes
-        return self._links[left].isdisjoint(self._links[right])
+    def has_endpoints(self, text):
+        return len(self._entities(text)) >= 2
 
     def _keys(self, rows):
         return dict.fromkeys(r["key"] for r in rows if r.get("key") in self._rows

@@ -68,7 +68,7 @@ class PlannerTest(unittest.TestCase):
         self.store = Catalog(self.rows, self.samples, self.hints)
         self.addCleanup(self.store.close)
         self.trace, self.calls = {}, []
-        self.answers = [dict(domains=["家庭生活"], queries=["蓝色", "样品"]),
+        self.answers = [dict(route="knowledge", domains=["家庭生活"], queries=["蓝色", "样品"]),
                         dict(claims=[dict(text="来自样品", supports=[dict(id=1)])])]
 
         def complete(stage, messages, budget):
@@ -81,6 +81,21 @@ class PlannerTest(unittest.TestCase):
                                     catalog=self.store, graph=KnowledgeGraph(self.rows, [], self.samples),
                                     rerank=lambda q, rows, limit: rows[::-1][:limit],
                                     trace=self.trace.__setitem__)
+
+    def test_record_request_ends_after_plan(self):
+        spec = dict(action="list", ranges=["selected"], meals=[], nutrients=[])
+        self.answers[0] = dict(route="records", spec=spec)
+        self.assertEqual(self.reader("查看所选日期的饮食记录"), dict(kind="records", spec=spec))
+        self.assertEqual([x[0] for x in self.calls], ["plan"])
+        self.assertNotIn("retrieve", self.trace)
+
+    def test_invalid_or_write_plan_never_falls_through_to_retrieval(self):
+        for invalid in [dict(route="write"), dict(route="records", spec={"write": True}),
+                        dict(route="records", spec={"food": "虚构名称"}), dict(route="direct")]:
+            self.calls.clear()
+            self.answers[0] = invalid
+            self.assertEqual(self.reader("只读查询")["kind"], "unknown")
+            self.assertEqual(len(self.calls), 1)
 
     def test_direct_and_scoped_fallback(self):
         reply = self.reader("材料里有什么")
@@ -106,12 +121,16 @@ class PlannerTest(unittest.TestCase):
 
     def test_graph_review_and_lookup(self):
         self.answers[0].update(mode="graph", foods=["样品9", "样品10"], fields=["蓝色颗粒"], review=True)
-        self.answers[1].update(math=[instruction("scale", [9, 20, 100], [1, 0, 1])])
+        # Two subquery winners precede the named samples in the card list.
+        calculation = instruction("scale", [9, 20, 100], [3, 0, 3])
+        self.answers[1].update(math=[calculation], claims=[dict(text="来自样品", supports=[dict(id=3)])])
         self.answers.append(self.answers[1])
-        self.reader("20克样品")
+        reply = self.reader("20克样品")
         self.assertEqual(self.trace["route"], "graph")
-        self.assertEqual(self.trace["selected"][:2], ["9", "10"])
-        self.assertEqual(self.calls[2][1]["calculations"][0]["result"], "1.8")
+        self.assertEqual(self.trace["retrieve"]["winners"], ["13", "14"])
+        self.assertEqual(self.trace["selected"][:4], ["13", "14", "9", "10"])
+        self.assertEqual(self.calls[2][1]["calculations"], [dict(calculation, result="1.8")])
+        self.assertEqual(reply["sources"][0]["excerpt"], self.store.rows["9"]["text"])
         self.assertFalse(self.store.lookup(["' OR 1=1"], []))
 
     def test_optional_cross_never_introduces_candidates(self):
@@ -142,14 +161,32 @@ class PlannerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Catalog(self.rows, {}, hints)
 
-    def test_short_sources_only_used_for_review(self):
+    def test_short_sources_bind_once_across_plan_and_review(self):
         item = instruction("sum", [23, 12], [])
         self.answers[0].update(math=[item])
         self.answers[1].update(math=[item])
         self.answers.append(dict(guidance="先核对单位"))
         self.reader("23和12")
-        self.assertEqual(self.calls[1][1]["calculations"], [])
-        self.assertEqual(self.calls[2][1]["calculations"], [dict(item, refs=[0, 0], result="35")])
+        for _, payload in self.calls[1:]:
+            self.assertEqual(payload["calculations"], [dict(item, refs=[0, 0], result="35")])
+
+    def test_direct_uses_question_as_sole_source(self):
+        for refs in ([], [0], [0, 0]):
+            with self.subTest(refs=refs):
+                self.calls.clear()
+                item = instruction("sum", [23, 12], refs)
+                self.answers = [dict(route="direct", math=[item]), dict(guidance="合计35")]
+                self.assertEqual(self.reader("23和12相加")["text"], "合计35")
+                self.assertEqual(self.calls[1][1]["calculations"], [dict(item, refs=[0, 0], result="35")])
+                self.assertNotIn("retrieve", self.trace)
+
+    def test_missing_operand_never_yields_a_partial_direct_answer(self):
+        valid = instruction("sum", [23, 12], [])
+        for other in (instruction("sum", [23, 99], []), instruction("sum", [23, 12], [1])):
+            self.calls.clear()
+            self.answers = [dict(route="direct", math=[valid, other])]
+            self.assertEqual(self.reader("23和12")["kind"], "unknown")
+            self.assertEqual(len(self.calls), 1)
 
     def test_strategy_from_host(self):
         with TemporaryDirectory() as root:
