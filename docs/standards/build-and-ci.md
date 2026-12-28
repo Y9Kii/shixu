@@ -8,7 +8,7 @@
 
 **源码构建**　运行 docker compose up -d --build --wait。首次需要 Docker、npm、Python 包及官方模型源。白名单输入在 Node 构建阶段生成产品、规则和冻结的 OCR，运行阶段以非 root 用户启动 Nginx、FastAPI 和 SQLite。容器断网仍能本地记录，AI 需另配服务端密钥和网络。
 
-**发布边界**　[Docker OCR 工作流](../../.github/workflows/docker.yml) 在 PR、main 更新、手动运行或发布 Release 时构建，导出、重新加载、使用只读文件系统启动，并用 Chrome 对合成纯外语表执行本地安全拒绝检查。另测无网络容器启动。此检查不代表真实图片准确率。只有本仓库正式发布非预览 `v主.次.修订` Release、目标仍是 main 最新提交且对应 Product checks 通过，才将已测试的同一镜像推送为版本号、完整 SHA 和 latest 三个标签。PR 和普通合并不写 GHCR，不创建 tag、Release 或对外服务。首次推送后需核对[包可见性](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)，默认私有，匿名下载需仓库所有者另行决定是否公开。
+**发布边界**　[Docker OCR 工作流](../../.github/workflows/docker.yml) 在 PR、main 更新、手动运行或发布 Release 时构建，导出、重新加载、使用只读文件系统启动，并用 Chrome 对合成纯外语表执行本地安全拒绝检查。同时验证默认镜像经 Nginx 返回小序云端关闭状态、内置说明及一致的原文引用，检查容器重建后记录仍在，并验证无网络容器启动。此检查不代表真实图片准确率。只有本仓库正式发布非预览 `v主.次.修订` Release、目标仍是 main 最新提交且对应 Product checks 通过，才将已测试的同一镜像推送为版本号、完整 SHA 和 latest 三个标签。PR 和普通合并不写 GHCR，不创建 tag、Release 或对外服务。首次推送后需核对[包可见性](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)，默认私有，匿名下载需仓库所有者另行决定是否公开。
 
 ## 包装食品本地识别
 
